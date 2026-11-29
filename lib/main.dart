@@ -143,8 +143,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
                       ? 'assets/branding/splash_dark.png'
                       : 'assets/branding/splash_light.png',
                   key: const ValueKey('connection-branding'),
-                  width: 100,
-                  height: 100,
+                  width: 200,
+                  height: 200,
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) => const Icon(
                     Icons.account_balance_wallet_outlined,
