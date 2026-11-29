@@ -29,11 +29,31 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("SPOOKYFOLIO_KEYSTORE_PATH")
+            val keystorePassword = System.getenv("SPOOKYFOLIO_KEYSTORE_PASSWORD")
+            val keyAliasValue = System.getenv("SPOOKYFOLIO_KEY_ALIAS")
+            val keyPasswordValue = System.getenv("SPOOKYFOLIO_KEY_PASSWORD")
+                ?: keystorePassword
+
+            if (!keystorePath.isNullOrBlank() &&
+                !keystorePassword.isNullOrBlank() &&
+                !keyAliasValue.isNullOrBlank() &&
+                !keyPasswordValue.isNullOrBlank()
+            ) {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+                storeType = "pkcs12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
@@ -41,6 +61,36 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+// Release artifacts must never fall back to debug signing.
+val releaseSigningVariables = listOf(
+    "SPOOKYFOLIO_KEYSTORE_PATH",
+    "SPOOKYFOLIO_KEYSTORE_PASSWORD",
+    "SPOOKYFOLIO_KEY_ALIAS"
+)
+
+tasks.configureEach {
+    if (name == "validateSigningRelease") {
+        doFirst {
+            val missing = releaseSigningVariables.filter {
+                System.getenv(it).isNullOrBlank()
+            }
+
+            check(missing.isEmpty()) {
+                "Missing Spookyfolio release signing configuration: " +
+                    missing.joinToString(", ")
+            }
+
+            val keystore = file(
+                System.getenv("SPOOKYFOLIO_KEYSTORE_PATH")
+            )
+
+            check(keystore.isFile) {
+                "Spookyfolio release keystore file not found"
+            }
+        }
     }
 }
 

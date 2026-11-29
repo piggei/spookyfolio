@@ -27,8 +27,8 @@ void main() {
 
       expect(image.image, isA<AssetImage>());
       expect((image.image as AssetImage).assetName, expectedAsset);
-      expect(image.width, 100);
-      expect(image.height, 100);
+      expect(image.width, 200);
+      expect(image.height, 200);
       expect(image.fit, BoxFit.contain);
     });
   }

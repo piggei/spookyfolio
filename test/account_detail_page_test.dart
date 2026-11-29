@@ -304,6 +304,26 @@ class _FinancialSectionsClient extends FakeAccountClient {
   }
 }
 
+class _NormalizedAllocationClient extends FakeAccountClient {
+  @override
+  Future<PortfolioAccount> getAccountById({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) async {
+    detailCalls++;
+    if (accountId != account.id) {
+      throw const FormatException('Unexpected account');
+    }
+    return PortfolioAccount(
+      id: accountId,
+      name: 'Brokerage',
+      currency: 'USD',
+      allocation: 1.0,
+    );
+  }
+}
+
 void main() {
   testWidgets('financial sections retain order and dividend grouping', (
     tester,
@@ -705,5 +725,98 @@ void main() {
     expect(find.text('Asset from second account'), findsOneWidget);
     expect(find.text('Asset from first account'), findsNothing);
     expect(api.activityAccountIds, [accountId, secondId]);
+  });
+
+  testWidgets('account detail preserves catalog portfolio allocation', (
+    tester,
+  ) async {
+    final api = FakeAccountClient();
+
+    for (final scenario in [
+      (allocation: 0.6389, expected: '63.89%'),
+      (allocation: 0.3611, expected: '36.11%'),
+    ]) {
+      final catalogAccount = PortfolioAccount(
+        id: accountId,
+        name: 'Brokerage',
+        currency: 'USD',
+        allocation: scenario.allocation,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountDetailPage(
+            account: catalogAccount,
+            baseCurrency: 'EUR',
+            serverUrl: serverUrl,
+            jwt: 'jwt-test',
+            client: api,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(scenario.expected), findsOneWidget);
+      expect(find.text('100.00%'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('account detail uses catalog allocation over normalized detail', (
+    tester,
+  ) async {
+    final api = _NormalizedAllocationClient();
+
+    for (final scenario in [
+      (allocation: 0.6389, expected: '63.89%'),
+      (allocation: 0.3611, expected: '36.11%'),
+    ]) {
+      final catalogAccount = PortfolioAccount(
+        id: accountId,
+        name: 'Brokerage',
+        currency: 'USD',
+        allocation: scenario.allocation,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountDetailPage(
+            account: catalogAccount,
+            baseCurrency: 'EUR',
+            serverUrl: serverUrl,
+            jwt: 'jwt-test',
+            client: api,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(scenario.expected), findsOneWidget);
+      expect(find.text('100.00%'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // If the catalog lacks allocation, retain the detail fallback.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AccountDetailPage(
+          account: const PortfolioAccount(
+            id: accountId,
+            name: 'Brokerage',
+            currency: 'USD',
+          ),
+          baseCurrency: 'EUR',
+          serverUrl: serverUrl,
+          jwt: 'jwt-test',
+          client: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('100.00%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

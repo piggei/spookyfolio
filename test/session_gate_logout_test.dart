@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:spookyfolio/activity_models.dart';
+import 'package:spookyfolio/activity_editor_page.dart';
+import 'package:spookyfolio/activity_create_flow.dart';
+import 'package:spookyfolio/auth_client.dart';
+import 'package:spookyfolio/main.dart';
+import 'package:spookyfolio/mobile_shell.dart';
+import 'package:spookyfolio/portfolio_client.dart';
+import 'package:spookyfolio/server_info.dart';
+import 'package:spookyfolio/session_store.dart';
+
+class _FakeSessionStore extends SessionStore {
+  final clearStarted = Completer<void>();
+  final clearFinished = Completer<void>();
+
+  int reads = 0;
+  int clears = 0;
+
+  @override
+  Future<SavedCredentials?> read() async {
+    reads++;
+    return const SavedCredentials(
+      serverUrl: 'https://ng.example',
+      securityToken: 'test-security-token',
+    );
+  }
+
+  @override
+  Future<void> clear() async {
+    clears++;
+    clearStarted.complete();
+    await clearFinished.future;
+  }
+}
+
+class _FakeAuthClient extends AuthClient {
+  int calls = 0;
+
+  @override
+  Future<String> authenticate({
+    required String serverUrl,
+    required String accessToken,
+  }) async {
+    calls++;
+
+    expect(serverUrl, 'https://ng.example');
+    expect(accessToken, 'test-security-token');
+
+    return 'test-jwt';
+  }
+}
+
+class _FakePortfolioClient extends PortfolioClient {
+  @override
+  Future<PortfolioAccountsCatalog> getAccountsCatalog({
+    required String serverUrl,
+    required String jwt,
+  }) async => const PortfolioAccountsCatalog([]);
+
+  @override
+  Future<ActivityBatch> getActivities({
+    required String serverUrl,
+    required String jwt,
+    int skip = 0,
+    int take = 40,
+  }) async => const ActivityBatch(activities: [], count: 0);
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => const GhostfolioProfile(
+    id: 'user-id',
+    baseCurrency: 'EUR',
+    performanceCalculationType: 'ROAI',
+  );
+
+  @override
+  Future<PortfolioSnapshot> getDetails({
+    required String serverUrl,
+    required String jwt,
+  }) async => const PortfolioSnapshot(holdings: []);
+
+  @override
+  Future<PortfolioHistory> getHistory({
+    required String serverUrl,
+    required String jwt,
+    String? range,
+  }) async => const PortfolioHistory([]);
+}
+
+void main() {
+  testWidgets('logout invalidates lease before clearing credentials', (
+    tester,
+  ) async {
+    final store = _FakeSessionStore();
+    final auth = _FakeAuthClient();
+    final portfolio = _FakePortfolioClient();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessionGate(
+          inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
+          sessionStore: store,
+          authClient: auth,
+          portfolioClient: portfolio,
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MobileShell), findsOneWidget);
+    expect(store.reads, 1);
+    expect(auth.calls, 1);
+
+    final shell = tester.widget<MobileShell>(find.byType(MobileShell));
+
+    final lease = shell.sessionLease;
+
+    expect(lease, isNotNull);
+    expect(lease!.isValid, isTrue);
+
+    // Open Settings and trigger the actual logout callback.
+    await tester.tap(find.byKey(const ValueKey('main-navigation')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('section-settings')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('destination-preferences')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('settings-page')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    await tester.tap(find.text('Sign out'));
+
+    await store.clearStarted.future;
+
+    // clear() is suspended: the lease must already be invalid.
+    expect(store.clears, 1);
+    expect(lease.isValid, isFalse);
+
+    // The old shell remains mounted until clear() completes.
+    expect(find.byType(MobileShell), findsOneWidget);
+
+    store.clearFinished.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MobileShell), findsNothing);
+    expect(find.byType(ConnectionPage), findsOneWidget);
+    expect(lease.isValid, isFalse);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('logout dismisses an open activity review', (tester) async {
+    final store = _FakeSessionStore();
+    final auth = _FakeAuthClient();
+    final portfolio = _FakePortfolioClient();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessionGate(
+          inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
+          sessionStore: store,
+          authClient: auth,
+          portfolioClient: portfolio,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final shell = tester.widget<MobileShell>(find.byType(MobileShell));
+    final lease = shell.sessionLease!;
+
+    await tester.tap(find.byKey(const ValueKey('main-navigation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-portfolio')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('destination-activity')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityEditorPage), findsOneWidget);
+
+    await tester.tap(find.text('BUY').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FEE').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Description'),
+      'Stamp duty',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '2.50',
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Review activity'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ActivityEditorPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    await tester.tap(find.text('Review activity'));
+    await tester.pumpAndSettle();
+
+    final flow = tester.widget<ActivityCreateFlow>(
+      find.byType(ActivityCreateFlow),
+    );
+
+    expect(identical(flow.sessionLease, lease), isTrue);
+    expect(flow.payload['fee'], 2.5);
+
+    // Trigger the actual SessionGate logout callback while
+    // the review route is open.
+    final logout = shell.onSignOut();
+
+    await store.clearStarted.future;
+
+    expect(lease.isValid, isFalse);
+    expect(store.clears, 1);
+
+    store.clearFinished.complete();
+    await logout;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityCreateFlow), findsNothing);
+    expect(find.byType(ActivityEditorPage), findsNothing);
+    expect(find.byType(MobileShell), findsNothing);
+    expect(find.byType(ConnectionPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

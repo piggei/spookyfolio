@@ -23,11 +23,30 @@ class GhostfolioProfile {
     this.baseCurrency,
     this.locale,
     this.performanceCalculationType,
+    this.permissions = const [],
+    this.scopes = const [],
+    this.isRestrictedView = true,
   });
   final String id;
   final String? baseCurrency;
   final String? locale;
   final String? performanceCalculationType;
+  final List<String> permissions;
+  final List<String> scopes;
+  final bool isRestrictedView;
+
+  bool canWriteActivity(String operation) {
+    const required = {
+      'create': ('createActivity', 'activity:create'),
+      'update': ('updateActivity', 'activity:update'),
+      'delete': ('deleteActivity', 'activity:delete'),
+    };
+    final pair = required[operation];
+    return pair != null &&
+        !isRestrictedView &&
+        permissions.contains(pair.$1) &&
+        scopes.contains(pair.$2);
+  }
 
   factory GhostfolioProfile.fromJson(Map<String, dynamic> json) {
     final settings = json['settings'];
@@ -36,8 +55,18 @@ class GhostfolioProfile {
         settings is! Map<String, dynamic>) {
       throw const FormatException('Invalid user profile');
     }
+    List<String> validatedStrings(Object? value) {
+      if (value is! List || value.any((item) => item is! String)) {
+        return const [];
+      }
+      return List.unmodifiable(value.cast<String>());
+    }
+
     return GhostfolioProfile(
       id: json['id'] as String,
+      permissions: validatedStrings(json['permissions']),
+      scopes: validatedStrings(json['scopes']),
+      isRestrictedView: settings['isRestrictedView'] == true,
       baseCurrency: settings['baseCurrency'] is String
           ? settings['baseCurrency'] as String
           : null,
@@ -690,6 +719,26 @@ class PortfolioClient {
     return ActivityBatch.fromJson(
       await _get(serverUrl, jwt, '/api/v1/activities', queryParameters: query),
     );
+  }
+
+  /// Returns the full activity response, without the lossy presentation model.
+  /// The same authenticated GET transport and response limits are reused.
+  Future<Map<String, dynamic>> getEditableActivityJson({
+    required String serverUrl,
+    required String jwt,
+    required String activityId,
+  }) async {
+    final validId = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    if (!validId.hasMatch(activityId)) {
+      throw const FormatException('Invalid activity ID');
+    }
+    final json = await _get(serverUrl, jwt, '/api/v1/activities/$activityId');
+    if (json['id'] != activityId) {
+      throw const FormatException('Activity response ID mismatch');
+    }
+    return json;
   }
 
   Future<PortfolioActivity> getActivityById({
