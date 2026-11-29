@@ -152,7 +152,7 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -162,7 +162,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
@@ -176,18 +176,13 @@ void main() {
     expect(find.text('Activity created successfully.'), findsOneWidget);
     expect(client.reads, 1);
 
-    // Return from the completed Flow to the Editor.
-    await tester.binding.handlePopRoute();
+    // Done closes both routes and refreshes the Feed.
+    expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsNothing);
-    expect(find.byType(ActivityEditorPage), findsOneWidget);
-    expect(client.reads, 1);
-
-    // Closing the Editor propagates created to the Feed.
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
     expect(find.byType(ActivityEditorPage), findsNothing);
     expect(client.reads, 2);
     expect(find.text('Activity (1)'), findsOneWidget);
@@ -252,7 +247,7 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -262,7 +257,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
@@ -348,7 +343,7 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -358,7 +353,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
@@ -467,7 +462,7 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -477,7 +472,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);

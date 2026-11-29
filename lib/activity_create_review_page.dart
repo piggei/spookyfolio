@@ -11,11 +11,17 @@ class ActivityCreateReviewPage extends StatelessWidget {
     required Map<String, dynamic> payload,
     this.accountName,
     this.showReadOnlyNotice = true,
+    this.statusContent,
+    this.bottomActions,
+    this.showBackToEditor = true,
   }) : payload = UnmodifiableMapView(Map<String, dynamic>.of(payload));
 
   final Map<String, dynamic> payload;
   final String? accountName;
   final bool showReadOnlyNotice;
+  final Widget? statusContent;
+  final Widget? bottomActions;
+  final bool showBackToEditor;
 
   @override
   Widget build(BuildContext context) {
@@ -33,53 +39,64 @@ class ActivityCreateReviewPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Review activity')),
       body: SafeArea(
-        child: ListView(
-          key: const ValueKey('activity-create-review'),
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
-            Text(
-              'Review the activity before saving',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            item('Activity type', payload['type']),
-            item('Date', payload['date']),
-            item('Instrument', payload['symbol']),
-            item('Data source', payload['dataSource']),
-            item('Currency', currency),
-            item('Quantity', payload['quantity']),
-            item('Unit price', payload['unitPrice']),
-            item('Fee', payload['fee']),
-            if (payload.containsKey('tax')) item('Tax', payload['tax']),
-            item(
-              'Account',
-              accountId == null
-                  ? 'No account'
-                  : accountName == null
-                  ? accountId
-                  : '$accountName ($accountId)',
-            ),
-            if (payload.containsKey('comment'))
-              item('Notes', payload['comment']),
-            item(
-              'Update account balance',
-              payload['updateAccountBalance'] == true ? 'Yes' : 'No',
-            ),
-            const Divider(),
-            const SizedBox(height: 12),
-            if (showReadOnlyNotice)
-              const Text(
-                'Preview only. No activity has been saved.',
-                key: ValueKey('activity-review-read-only'),
+            ?statusContent,
+            Expanded(
+              child: ListView(
+                key: const ValueKey('activity-create-review'),
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    'Review the activity before saving',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  item('Activity type', payload['type']),
+                  item('Date', payload['date']),
+                  item('Instrument', payload['symbol']),
+                  item('Data source', payload['dataSource']),
+                  item('Currency', currency),
+                  item('Quantity', payload['quantity']),
+                  item('Unit price', payload['unitPrice']),
+                  item('Fee', payload['fee']),
+                  if (payload.containsKey('tax')) item('Tax', payload['tax']),
+                  item(
+                    'Account',
+                    accountId == null
+                        ? 'No account'
+                        : accountName == null
+                        ? accountId
+                        : '$accountName ($accountId)',
+                  ),
+                  if (payload.containsKey('comment'))
+                    item('Notes', payload['comment']),
+                  item(
+                    'Update account balance',
+                    payload['updateAccountBalance'] == true ? 'Yes' : 'No',
+                  ),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  if (showReadOnlyNotice)
+                    const Text(
+                      'Preview only. No activity has been saved.',
+                      key: ValueKey('activity-review-read-only'),
+                    ),
+                  const SizedBox(height: 16),
+                  if (showBackToEditor)
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Back to editor'),
+                    ),
+                ],
               ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Back to editor'),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: bottomActions == null
+          ? null
+          : SafeArea(top: false, child: bottomActions!),
     );
   }
 }

@@ -204,8 +204,11 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                 'Holdings value',
                 _money(account.value, widget.baseCurrency),
               ),
-            if (account.allocation != null)
-              _metric('Portfolio allocation', _percent(account.allocation)),
+            if ((widget.account.allocation ?? account.allocation) != null)
+              _metric(
+                'Portfolio allocation',
+                _percent(widget.account.allocation ?? account.allocation),
+              ),
             if (account.activitiesCount != null)
               _metric('Transactions', account.activitiesCount.toString()),
             FutureBuilder<AccountFinancialSummary>(

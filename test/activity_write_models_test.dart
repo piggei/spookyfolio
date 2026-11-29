@@ -210,4 +210,39 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('lookup-compatible data sources survive CREATE serialization', () {
+    for (final source in ['YAHOO', 'YAHOO_1', 'custom_feed']) {
+      final request = ActivityWriteRequest(
+        type: 'BUY',
+        date: '2026-11-29',
+        currency: 'EUR',
+        symbol: 'VWCE.MI',
+        dataSource: source,
+        quantity: '1',
+        unitPrice: '100',
+        fee: '0',
+      );
+
+      final payload = request.toCreateJson();
+
+      expect(payload['symbol'], 'VWCE.MI');
+      expect(payload['dataSource'], source);
+    }
+
+    for (final source in ['', 'YAHOO-1', 'YAHOO\\nBAD']) {
+      final request = ActivityWriteRequest(
+        type: 'BUY',
+        date: '2026-11-29',
+        currency: 'EUR',
+        symbol: 'VWCE.MI',
+        dataSource: source,
+        quantity: '1',
+        unitPrice: '100',
+        fee: '0',
+      );
+
+      expect(request.toCreateJson, throwsFormatException);
+    }
+  });
 }

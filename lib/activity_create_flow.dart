@@ -313,59 +313,65 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
         !_createAttempted &&
         !_writeInProgress;
 
-    return Column(
-      children: [
-        if (sessionExpired)
-          const Material(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Session expired. Return to the connection screen.',
-                key: ValueKey('activity-create-session-expired'),
+    final completed = navigationResult == ActivityEditorResult.created;
+
+    final canReturnToEditor =
+        !_writeInProgress && !_createAttempted && !sessionExpired;
+
+    return PopScope<ActivityEditorResult>(
+      canPop: !_writeInProgress,
+      child: ActivityCreateReviewPage(
+        payload: widget.payload,
+        accountName: widget.accountName,
+        showReadOnlyNotice: !hasWriteContext,
+        showBackToEditor: canReturnToEditor,
+        statusContent: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (sessionExpired)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Session expired. Return to the connection screen.',
+                  key: ValueKey('activity-create-session-expired'),
+                ),
               ),
-            ),
-          ),
-        if (status != null)
-          _ActivityCreateStatusPanel(
-            status: status,
-            canSave: canSave,
-            challenge: effectiveCoordinator?.cashChallenge,
-          ),
-        Expanded(
-          child: ActivityCreateReviewPage(
-            payload: widget.payload,
-            accountName: widget.accountName,
-            showReadOnlyNotice: !hasWriteContext,
-          ),
+            if (status != null)
+              _ActivityCreateStatusPanel(
+                status: status,
+                canSave: canSave,
+                challenge: effectiveCoordinator?.cashChallenge,
+              ),
+          ],
         ),
-        if (canSave || canConfirmCash)
-          Material(
-            child: SafeArea(
-              top: false,
-              child: Padding(
+        bottomActions: (completed || canSave || canConfirmCash)
+            ? Padding(
                 padding: const EdgeInsets.all(16),
                 child: SizedBox(
                   width: double.infinity,
-                  child: canSave
+                  child: completed
+                      ? FilledButton(
+                          key: const ValueKey('activity-create-done'),
+                          onPressed: () =>
+                              Navigator.of(context)
+                                  .pop(ActivityEditorResult.created),
+                          child: const Text('Done'),
+                        )
+                      : canSave
                       ? FilledButton(
                           key: const ValueKey('activity-create-save'),
-                          onPressed: () {
-                            submitCreate();
-                          },
+                          onPressed: submitCreate,
                           child: const Text('Save activity'),
                         )
                       : FilledButton(
                           key: const ValueKey('activity-create-confirm-cash'),
-                          onPressed: () {
-                            confirmCash();
-                          },
+                          onPressed: confirmCash,
                           child: const Text('Confirm negative Cash balance'),
                         ),
                 ),
-              ),
-            ),
-          ),
-      ],
+              )
+            : null,
+      ),
     );
   }
 }

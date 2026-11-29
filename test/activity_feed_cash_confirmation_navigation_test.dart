@@ -196,7 +196,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Fee'), '1.50');
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -206,7 +206,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
@@ -245,15 +245,12 @@ void main() {
     expect(confirmedPayload.remove('cashRevisions'), {_account: 7});
     expect(confirmedPayload, originalPayload);
 
-    await tester.binding.handlePopRoute();
+    expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(ActivityEditorPage), findsOneWidget);
-    expect(client.reads, 1);
-
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
+    expect(find.byType(ActivityCreateFlow), findsNothing);
     expect(find.byType(ActivityEditorPage), findsNothing);
     expect(client.reads, 2);
     expect(find.text('Activity (1)'), findsOneWidget);

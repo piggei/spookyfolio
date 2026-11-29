@@ -100,7 +100,7 @@ Future<void> openLookup(WidgetTester tester) async {
 
 Future<void> validate(WidgetTester tester) async {
   await tester.scrollUntilVisible(
-    find.text('Validate draft'),
+    find.text('Review activity'),
     200,
     scrollable: find
         .descendant(
@@ -109,7 +109,7 @@ Future<void> validate(WidgetTester tester) async {
         )
         .first,
   );
-  await tester.tap(find.text('Validate draft'));
+  await tester.tap(find.text('Review activity'));
   await tester.pumpAndSettle();
 }
 
@@ -160,7 +160,7 @@ void main() {
     expect(client.queries, isEmpty);
   });
 
-  testWidgets('portfolio prelist deduplicates and rejects invalid assets', (
+  testWidgets('portfolio prelist deduplicates and offers metadata resolution', (
     tester,
   ) async {
     final client = EditorLookupClient();
@@ -172,8 +172,22 @@ void main() {
 
     expect(find.text('Portfolio ETF'), findsOneWidget);
     expect(find.text('Duplicate ETF'), findsNothing);
-    expect(find.text('Missing source'), findsNothing);
-    expect(find.text('Missing currency'), findsNothing);
+    expect(find.text('Missing source'), findsOneWidget);
+    expect(find.text('Missing currency'), findsOneWidget);
+
+    final validTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Portfolio ETF'),
+    );
+    final missingSourceTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Missing source'),
+    );
+    final missingCurrencyTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Missing currency'),
+    );
+
+    expect(validTile.enabled, isTrue);
+    expect(missingSourceTile.enabled, isTrue);
+    expect(missingCurrencyTile.enabled, isTrue);
     expect(client.queries, isEmpty);
   });
 

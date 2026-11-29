@@ -193,7 +193,7 @@ class ActivityWriteRequest {
     if (symbol.trim().isEmpty ||
         symbol.length > 255 ||
         symbol.contains(RegExp(r'[\r\n]')) ||
-        !RegExp(r'^[A-Z_]+$').hasMatch(dataSource)) {
+        !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(dataSource)) {
       throw const FormatException('Invalid asset identifier');
     }
     if (!_validCivilDate(date)) {

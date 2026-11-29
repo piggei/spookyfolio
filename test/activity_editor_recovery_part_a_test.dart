@@ -54,7 +54,7 @@ Future<void> selectAccount(WidgetTester tester) async {
 
 Future<void> validate(WidgetTester tester) async {
   await tester.scrollUntilVisible(
-    find.text('Validate draft'),
+    find.text('Review activity'),
     200,
     scrollable: find
         .descendant(
@@ -64,7 +64,7 @@ Future<void> validate(WidgetTester tester) async {
         .first,
   );
 
-  await tester.tap(find.text('Validate draft'));
+  await tester.tap(find.text('Review activity'));
   await tester.pumpAndSettle();
 }
 

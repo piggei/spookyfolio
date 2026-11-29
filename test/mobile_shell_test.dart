@@ -1236,7 +1236,7 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('Validate draft'),
+      find.text('Review activity'),
       200,
       scrollable: find
           .descendant(
@@ -1246,7 +1246,7 @@ void main() {
           .first,
     );
 
-    await tester.tap(find.text('Validate draft'));
+    await tester.tap(find.text('Review activity'));
     await tester.pumpAndSettle();
 
     final flow = tester.widget<ActivityCreateFlow>(

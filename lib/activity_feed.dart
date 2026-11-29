@@ -191,13 +191,6 @@ class ActivityFeedState extends State<ActivityFeed> {
           isGhostfolioNg: widget.isGhostfolioNg,
           sessionLease: widget.sessionLease,
           baseCurrency: widget.profile?.baseCurrency,
-          onDraftReady: (_) {
-            ScaffoldMessenger.of(editorContext).showSnackBar(
-              const SnackBar(
-                content: Text('Draft validated. No activity was saved.'),
-              ),
-            );
-          },
           onResultChanged: (value) {
             if (value == ActivityEditorResult.created &&
                 originalLease != null &&

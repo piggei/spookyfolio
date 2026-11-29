@@ -141,10 +141,16 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         jwt: widget.jwt,
         client: widget.client,
         portfolioAssets: _portfolioAssets,
+        resolveIncompletePortfolioAssets: true,
         title: 'Select instrument',
       ),
     );
-    if (!mounted || item == null || !item.canFilter) return;
+    if (!mounted ||
+        item == null ||
+        !item.canFilter ||
+        !RegExp(r'^[A-Za-z]{3}$').hasMatch(item.currency)) {
+      return;
+    }
     setState(() {
       _asset = item;
       _error = null;
@@ -159,22 +165,21 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       final source = holding.dataSource?.trim();
       final currency = holding.assetProfile?.currency?.trim();
 
-      if (symbol.isEmpty ||
-          source == null ||
-          !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(source) ||
-          currency == null ||
-          !RegExp(r'^[A-Za-z]{3}$').hasMatch(currency)) {
-        continue;
-      }
+      if (symbol.isEmpty) continue;
 
-      final key = '$source:$symbol';
+      final validSource =
+          source != null && RegExp(r'^[A-Za-z0-9_]+$').hasMatch(source);
+      final validCurrency =
+          currency != null && RegExp(r'^[A-Za-z]{3}$').hasMatch(currency);
+
+      final key = '${validSource ? source : ''}:$symbol';
 
       unique.putIfAbsent(
         key,
         () => AssetLookupItem(
           symbol: symbol,
-          dataSource: source,
-          currency: currency.toUpperCase(),
+          dataSource: validSource ? source : null,
+          currency: validCurrency ? currency.toUpperCase() : '',
           name: holding.name,
         ),
       );
@@ -279,6 +284,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
           identical(originalLease, widget.sessionLease)) {
         _navigationResult = ActivityEditorResult.created;
         widget.onResultChanged?.call(_navigationResult);
+        Navigator.of(context).pop(ActivityEditorResult.created);
       }
     } on FormatException catch (error) {
       setState(() => _error = error.message);
@@ -424,7 +430,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _preview,
-                  child: const Text('Validate draft'),
+                  child: const Text('Review activity'),
                 ),
                 const SizedBox(height: 8),
                 const Text('Preview only — no activity is sent to the server.'),

@@ -50,9 +50,15 @@ class HoldingsPage extends StatelessWidget {
           Card(
             child: ListTile(
               key: ValueKey('holding-${holding.symbol}'),
+              isThreeLine: true,
               title: Text(holding.name),
-              subtitle: Text(
-                '${holding.symbol}  ·  ${_percent(holding.allocation)} allocation',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(holding.symbol),
+                  Text('Allocation: ${_percent(holding.allocation)}'),
+                ],
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
