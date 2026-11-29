@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_feed.dart';
+import 'package:spookyfolio/activity_session_lease.dart';
+import 'package:spookyfolio/activity_editor_page.dart';
+import 'package:spookyfolio/activity_create_flow.dart';
 import 'package:spookyfolio/mobile_shell.dart';
 import 'package:spookyfolio/app_version_title.dart';
 import 'package:spookyfolio/return_chart.dart';
@@ -259,10 +262,14 @@ Widget _app(
   PortfolioClient api, {
   String jwt = 'jwt-test',
   String server = 'https://ghostfol.io',
+  bool isGhostfolioNg = false,
+  ActivitySessionLease? sessionLease,
 }) => MaterialApp(
   home: MobileShell(
     serverUrl: server,
     jwt: jwt,
+    isGhostfolioNg: isGhostfolioNg,
+    sessionLease: sessionLease,
     client: api,
     onSignOut: () async {},
   ),
@@ -1051,4 +1058,218 @@ void main() {
       },
     );
   }
+
+  testWidgets('backend edition propagates through session changes', (
+    tester,
+  ) async {
+    final api = _FakePortfolioClient();
+
+    Future<void> mount({
+      required String server,
+      required String jwt,
+      required bool isNg,
+    }) async {
+      await tester.pumpWidget(
+        _app(api, server: server, jwt: jwt, isGhostfolioNg: isNg),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openEditorAndCheck(bool expectedNg) async {
+      await _section(tester, 'Portfolio');
+      await _destination(tester, 'Activity');
+
+      final feed = tester.widget<ActivityFeed>(find.byType(ActivityFeed));
+
+      expect(feed.isGhostfolioNg, expectedNg);
+
+      await tester.tap(find.byKey(const ValueKey('add-activity')));
+      await tester.pumpAndSettle();
+
+      final editor = tester.widget<ActivityEditorPage>(
+        find.byType(ActivityEditorPage),
+      );
+
+      expect(editor.isGhostfolioNg, expectedNg);
+      expect(find.text('New activity'), findsOneWidget);
+    }
+
+    await mount(server: 'https://ng.example', jwt: 'ng-session', isNg: true);
+    await openEditorAndCheck(true);
+
+    // Replacing the session must dismiss the previous editor.
+    await mount(
+      server: 'https://standard.example',
+      jwt: 'standard-session',
+      isNg: false,
+    );
+
+    expect(find.byType(ActivityEditorPage), findsNothing);
+    await openEditorAndCheck(false);
+
+    // Changing back to NG must not retain standard capabilities.
+    await mount(
+      server: 'https://ng.example',
+      jwt: 'new-ng-session',
+      isNg: true,
+    );
+
+    expect(find.byType(ActivityEditorPage), findsNothing);
+    await openEditorAndCheck(true);
+
+    // JWT renewal on the same server preserves the detected edition.
+    await mount(
+      server: 'https://ng.example',
+      jwt: 'renewed-ng-session',
+      isNg: true,
+    );
+
+    expect(find.byType(ActivityEditorPage), findsNothing);
+    await openEditorAndCheck(true);
+  });
+
+  testWidgets('same lease preserves editor across rebuild', (tester) async {
+    final api = _FakePortfolioClient();
+    final lease = ActivitySessionLease();
+
+    await tester.pumpWidget(_app(api, sessionLease: lease));
+    await tester.pumpAndSettle();
+
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Activity');
+
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityEditorPage), findsOneWidget);
+
+    await tester.pumpWidget(_app(api, sessionLease: lease));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityEditorPage), findsOneWidget);
+    expect(lease.isValid, isTrue);
+  });
+
+  testWidgets('same credentials with different lease reset editor', (
+    tester,
+  ) async {
+    final api = _FakePortfolioClient();
+    final oldLease = ActivitySessionLease();
+    final newLease = ActivitySessionLease();
+
+    await tester.pumpWidget(_app(api, sessionLease: oldLease));
+    await tester.pumpAndSettle();
+
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Activity');
+
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+
+    final editor = tester.widget<ActivityEditorPage>(
+      find.byType(ActivityEditorPage),
+    );
+
+    expect(identical(editor.sessionLease, oldLease), isTrue);
+
+    // SessionGate owns lease invalidation.
+    oldLease.invalidate();
+
+    await tester.pumpWidget(_app(api, sessionLease: newLease));
+    await tester.pumpAndSettle();
+
+    expect(oldLease.isValid, isFalse);
+    expect(newLease.isValid, isTrue);
+    expect(find.byType(ActivityEditorPage), findsNothing);
+
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Activity');
+
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+
+    final newEditor = tester.widget<ActivityEditorPage>(
+      find.byType(ActivityEditorPage),
+    );
+
+    expect(identical(newEditor.sessionLease, newLease), isTrue);
+  });
+
+  testWidgets('lease replacement dismisses open activity review', (
+    tester,
+  ) async {
+    final api = _FakePortfolioClient();
+    final oldLease = ActivitySessionLease();
+    final newLease = ActivitySessionLease();
+
+    await tester.pumpWidget(_app(api, sessionLease: oldLease));
+    await tester.pumpAndSettle();
+
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Activity');
+
+    await tester.tap(find.byKey(const ValueKey('add-activity')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActivityEditorPage), findsOneWidget);
+
+    final editor = tester.widget<ActivityEditorPage>(
+      find.byType(ActivityEditorPage),
+    );
+
+    expect(identical(editor.sessionLease, oldLease), isTrue);
+
+    // Select a manual activity, avoiding instrument lookup.
+    await tester.tap(find.text('BUY').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FEE').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Description'),
+      'Stamp duty',
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '2.50',
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Validate draft'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ActivityEditorPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    await tester.tap(find.text('Validate draft'));
+    await tester.pumpAndSettle();
+
+    final flow = tester.widget<ActivityCreateFlow>(
+      find.byType(ActivityCreateFlow),
+    );
+
+    expect(identical(flow.sessionLease, oldLease), isTrue);
+    expect(flow.payload['fee'], 2.5);
+    expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
+
+    // Simulate SessionGate replacing the authenticated session.
+    oldLease.invalidate();
+
+    await tester.pumpWidget(_app(api, sessionLease: newLease));
+    await tester.pumpAndSettle();
+
+    expect(oldLease.isValid, isFalse);
+    expect(newLease.isValid, isTrue);
+
+    expect(find.byType(ActivityCreateFlow), findsNothing);
+    expect(find.byType(ActivityEditorPage), findsNothing);
+    expect(find.byKey(const ValueKey('activity-create-save')), findsNothing);
+    expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

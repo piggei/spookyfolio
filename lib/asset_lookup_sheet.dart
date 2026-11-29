@@ -11,11 +11,15 @@ class AssetLookupSheet extends StatefulWidget {
     required this.serverUrl,
     required this.jwt,
     this.client,
+    this.portfolioAssets = const [],
+    this.title = 'Filter Activity by asset',
   });
 
   final String serverUrl;
   final String jwt;
   final PortfolioClient? client;
+  final List<AssetLookupItem> portfolioAssets;
+  final String title;
 
   @override
   State<AssetLookupSheet> createState() => _AssetLookupSheetState();
@@ -99,6 +103,9 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final showingPortfolio = _controller.text.trim().isEmpty;
+    final visibleItems = showingPortfolio ? widget.portfolioAssets : _items;
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -112,19 +119,20 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Filter Activity by asset',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
               TextField(
                 controller: _controller,
-                autofocus: true,
+                autofocus: widget.portfolioAssets.isEmpty,
                 onChanged: _onQueryChanged,
                 onSubmitted: (query) {
                   _debounce?.cancel();
                   final generation = ++_generation;
-                  _search(query, generation);
+                  if (query.trim().isEmpty) {
+                    _onQueryChanged('');
+                  } else {
+                    _search(query, generation);
+                  }
                 },
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
@@ -146,18 +154,18 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
                     ? Center(child: Text(_error!))
-                    : _items.isEmpty
+                    : visibleItems.isEmpty
                     ? Center(
                         child: Text(
-                          _controller.text.isEmpty
+                          showingPortfolio
                               ? 'Search for an asset.'
                               : 'No matching assets.',
                         ),
                       )
                     : ListView.builder(
-                        itemCount: _items.length,
+                        itemCount: visibleItems.length,
                         itemBuilder: (context, index) {
-                          final item = _items[index];
+                          final item = visibleItems[index];
                           return ListTile(
                             enabled: item.canFilter,
                             title: Text(item.name ?? item.symbol),

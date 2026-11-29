@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_version_title.dart';
 import 'about_page.dart';
 import 'activity_feed.dart';
+import 'activity_session_lease.dart';
 import 'accounts_page.dart';
 import 'portfolio_client.dart';
 import 'holdings_page.dart';
@@ -18,6 +19,8 @@ class MobileShell extends StatefulWidget {
     required this.jwt,
     required this.onSignOut,
     this.edition = 'Ghostfolio',
+    this.isGhostfolioNg = false,
+    this.sessionLease,
     this.client,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
@@ -26,6 +29,8 @@ class MobileShell extends StatefulWidget {
   final String serverUrl;
   final String jwt;
   final String edition;
+  final bool isGhostfolioNg;
+  final ActivitySessionLease? sessionLease;
   final Future<void> Function() onSignOut;
   final PortfolioClient? client;
   final ThemeMode themeMode;
@@ -65,7 +70,8 @@ class _MobileShellState extends State<MobileShell> {
   void didUpdateWidget(covariant MobileShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.jwt != oldWidget.jwt ||
-        widget.serverUrl != oldWidget.serverUrl) {
+        widget.serverUrl != oldWidget.serverUrl ||
+        !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation();
       _accountsRefreshRevision = 0;
       _allocationsRequested = false;
@@ -344,10 +350,14 @@ class _MobileShellState extends State<MobileShell> {
                                   serverUrl: widget.serverUrl,
                                   jwt: widget.jwt,
                                   client: widget.client,
+                                  profile: data.profile,
+                                  isGhostfolioNg: widget.isGhostfolioNg,
+                                  sessionLease: widget.sessionLease,
                                   active:
                                       _navigation.destination ==
                                       _Destination.activity,
                                   accountId: _accountId,
+                                  portfolioHoldings: data.details.holdings,
                                 ),
                                 _Destination.preferences => _settings(data),
                                 _Destination.about =>

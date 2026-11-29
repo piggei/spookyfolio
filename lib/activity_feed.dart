@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'activity_session_lease.dart';
+
 import 'asset_lookup_models.dart';
 import 'activity_detail_page.dart';
+import 'activity_editor_page.dart';
+import 'activity_create_route.dart';
+import 'activity_editor_result.dart';
+import 'activity_management_service.dart';
 import 'asset_lookup_sheet.dart';
 import 'activity_models.dart';
 import 'portfolio_client.dart';
@@ -16,7 +22,12 @@ class ActivityFeed extends StatefulWidget {
     this.enableAssetFilter = false,
     this.baseCurrency = '',
     this.accountId,
+    this.portfolioHoldings = const [],
+    this.isGhostfolioNg = false,
+    this.sessionLease,
+    this.profile,
     this.client,
+    this.activityService,
   });
 
   final String serverUrl;
@@ -25,7 +36,12 @@ class ActivityFeed extends StatefulWidget {
   final bool enableAssetFilter;
   final String baseCurrency;
   final String? accountId;
+  final List<PortfolioHolding> portfolioHoldings;
+  final bool isGhostfolioNg;
+  final ActivitySessionLease? sessionLease;
+  final GhostfolioProfile? profile;
   final PortfolioClient? client;
+  final ActivityManagementService? activityService;
 
   @override
   State<ActivityFeed> createState() => ActivityFeedState();
@@ -57,7 +73,8 @@ class ActivityFeedState extends State<ActivityFeed> {
     final contextChanged =
         widget.jwt != oldWidget.jwt ||
         widget.serverUrl != oldWidget.serverUrl ||
-        widget.accountId != oldWidget.accountId;
+        widget.accountId != oldWidget.accountId ||
+        !identical(widget.sessionLease, oldWidget.sessionLease);
 
     if (contextChanged) {
       _assetDataSource = null;
@@ -155,11 +172,63 @@ class ActivityFeedState extends State<ActivityFeed> {
     );
   }
 
+  Future<void> _openDraftEditor() async {
+    if (widget.profile == null) return;
+
+    final originalLease = widget.sessionLease;
+    ActivityEditorResult? editorResult;
+
+    final result = await Navigator.of(context).push<ActivityEditorResult>(
+      ActivityCreateRoute(
+        result: () => editorResult,
+        builder: (editorContext) => ActivityEditorPage(
+          serverUrl: widget.serverUrl,
+          jwt: widget.jwt,
+          client: widget.client,
+          activityService: widget.activityService,
+          initialAccountId: widget.accountId,
+          portfolioHoldings: widget.portfolioHoldings,
+          isGhostfolioNg: widget.isGhostfolioNg,
+          sessionLease: widget.sessionLease,
+          baseCurrency: widget.profile?.baseCurrency,
+          onDraftReady: (_) {
+            ScaffoldMessenger.of(editorContext).showSnackBar(
+              const SnackBar(
+                content: Text('Draft validated. No activity was saved.'),
+              ),
+            );
+          },
+          onResultChanged: (value) {
+            if (value == ActivityEditorResult.created &&
+                originalLease != null &&
+                originalLease.isValid &&
+                identical(originalLease, widget.sessionLease)) {
+              editorResult = value;
+            }
+          },
+        ),
+      ),
+    );
+
+    if (!mounted ||
+        result != ActivityEditorResult.created ||
+        originalLease == null ||
+        !originalLease.isValid ||
+        !identical(originalLease, widget.sessionLease)) {
+      return;
+    }
+
+    await refresh();
+  }
+
   Future<void> refresh() => _load(refresh: true);
 
   Future<void> _load({bool refresh = false}) async {
-    if (_loading) return;
-    if (refresh) _reset();
+    if (refresh) {
+      _reset();
+    } else if (_loading) {
+      return;
+    }
     final generation = _generation;
     final skip = _offset;
     setState(() {
@@ -225,9 +294,22 @@ class ActivityFeedState extends State<ActivityFeed> {
       key: const ValueKey('activity-page'),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Text(
-          'Activity ($_count)',
-          style: Theme.of(context).textTheme.headlineSmall,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Activity ($_count)',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            if (widget.profile != null)
+              IconButton(
+                key: const ValueKey('add-activity'),
+                tooltip: 'Add activity',
+                onPressed: _openDraftEditor,
+                icon: const Icon(Icons.add),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         if (widget.enableAssetFilter) ...[

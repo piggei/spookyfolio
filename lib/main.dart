@@ -1,7 +1,10 @@
 import 'mobile_shell.dart';
+import 'portfolio_client.dart';
 import 'app_version_title.dart';
 
 import 'package:material_ui/material_ui.dart';
+
+import 'activity_session_lease.dart';
 
 import 'app_theme_controller.dart';
 
@@ -245,11 +248,17 @@ class SessionGate extends StatefulWidget {
   const SessionGate({
     super.key,
     required this.inspect,
+    this.sessionStore,
+    this.authClient,
+    this.portfolioClient,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
   });
 
   final ServerInspector inspect;
+  final SessionStore? sessionStore;
+  final AuthClient? authClient;
+  final PortfolioClient? portfolioClient;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
 
@@ -258,10 +267,12 @@ class SessionGate extends StatefulWidget {
 }
 
 class _SessionGateState extends State<SessionGate> {
-  final _store = SessionStore();
+  ActivitySessionLease? _sessionLease;
+  late final SessionStore _store = widget.sessionStore ?? SessionStore();
   bool _restoring = true;
   String? _serverUrl;
   String? _edition;
+  bool _isGhostfolioNg = false;
   String? _jwt;
   bool _registering = false;
 
@@ -276,7 +287,7 @@ class _SessionGateState extends State<SessionGate> {
       final saved = await _store.read();
       if (saved != null) {
         final info = await widget.inspect(saved.serverUrl);
-        final jwt = await AuthClient().authenticate(
+        final jwt = await (widget.authClient ?? AuthClient()).authenticate(
           serverUrl: saved.serverUrl,
           accessToken: saved.securityToken,
         );
@@ -284,6 +295,9 @@ class _SessionGateState extends State<SessionGate> {
         setState(() {
           _serverUrl = saved.serverUrl;
           _edition = info.edition;
+          _isGhostfolioNg = info.isGhostfolioNg;
+          _sessionLease?.invalidate();
+          _sessionLease = ActivitySessionLease();
           _jwt = jwt;
         });
       }
@@ -296,13 +310,16 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> _logout() async {
+    _sessionLease?.invalidate();
     await _store.clear();
     if (!mounted) return;
     setState(() {
       _jwt = null;
+      _sessionLease = null;
       _registering = false;
       _serverUrl = null;
       _edition = null;
+      _isGhostfolioNg = false;
     });
   }
 
@@ -312,13 +329,21 @@ class _SessionGateState extends State<SessionGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_jwt != null && _serverUrl != null) {
-      return MobileShell(
-        serverUrl: _serverUrl!,
-        jwt: _jwt!,
-        edition: _edition ?? 'Ghostfolio',
-        onSignOut: _logout,
-        themeMode: widget.themeMode,
-        onThemeChanged: widget.onThemeChanged,
+      return Navigator(
+        key: ValueKey(_sessionLease),
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => MobileShell(
+            serverUrl: _serverUrl!,
+            jwt: _jwt!,
+            edition: _edition ?? 'Ghostfolio',
+            isGhostfolioNg: _isGhostfolioNg,
+            sessionLease: _sessionLease,
+            client: widget.portfolioClient,
+            onSignOut: _logout,
+            themeMode: widget.themeMode,
+            onThemeChanged: widget.onThemeChanged,
+          ),
+        ),
       );
     }
     if (_serverUrl != null && _registering) {
@@ -329,6 +354,8 @@ class _SessionGateState extends State<SessionGate> {
           // RegistrationPage has already saved (or disclosed) the token.
           if (!mounted) return;
           setState(() {
+            _sessionLease?.invalidate();
+            _sessionLease = ActivitySessionLease();
             _jwt = jwt;
             _registering = false;
           });
@@ -345,13 +372,18 @@ class _SessionGateState extends State<SessionGate> {
         onBack: () => setState(() {
           _serverUrl = null;
           _edition = null;
+          _isGhostfolioNg = false;
         }),
         onAuthenticated: (token, jwt) async {
           await _store.save(
             SavedCredentials(serverUrl: _serverUrl!, securityToken: token),
           );
           if (!mounted) return;
-          setState(() => _jwt = jwt);
+          setState(() {
+            _sessionLease?.invalidate();
+            _sessionLease = ActivitySessionLease();
+            _jwt = jwt;
+          });
         },
       );
     }
@@ -360,6 +392,7 @@ class _SessionGateState extends State<SessionGate> {
       onConnected: (url, info) => setState(() {
         _serverUrl = url;
         _edition = info.edition;
+        _isGhostfolioNg = info.isGhostfolioNg;
       }),
     );
   }
