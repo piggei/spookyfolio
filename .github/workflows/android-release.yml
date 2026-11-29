@@ -1,0 +1,406 @@
+name: Spookyfolio Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "qualify: build only; publish: create GitHub Release"
+        required: true
+        type: choice
+        options:
+          - qualify
+          - publish
+        default: qualify
+      ref:
+        description: "Existing remote branch or tag to qualify"
+        required: true
+        type: string
+      confirm_publication:
+        description: "Explicitly authorize publication"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spookyfolio-android-release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate release reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    outputs:
+      commit: ${{ steps.resolve.outputs.commit }}
+      version: ${{ steps.resolve.outputs.version }}
+      build_number: ${{ steps.resolve.outputs.build_number }}
+      tag: ${{ steps.resolve.outputs.tag }}
+
+    steps:
+      - name: Checkout workflow revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve and validate reference
+        id: resolve
+        env:
+          REQUESTED_REF: ${{ inputs.ref }}
+          MODE: ${{ inputs.mode }}
+          CONFIRM_PUBLICATION: ${{ inputs.confirm_publication }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Workflow must be dispatched from main"
+            exit 1
+          fi
+
+          REF="$REQUESTED_REF"
+
+          if [ "$MODE" = "publish" ] &&
+             [ "$CONFIRM_PUBLICATION" != "true" ]; then
+            echo "Publishing requires explicit confirmation"
+            exit 1
+          fi
+
+          [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || {
+            echo "Invalid reference syntax"
+            exit 1
+          }
+
+          [[ "$REF" != -* && "$REF" != *".."* ]] || {
+            echo "Invalid reference"
+            exit 1
+          }
+
+          git fetch origin main --tags
+
+          if git show-ref --verify --quiet "refs/tags/$REF"; then
+            SHA=$(git rev-parse --verify "refs/tags/$REF^{commit}")
+            IS_TAG=true
+          else
+            git check-ref-format --branch "$REF" >/dev/null || {
+              echo "Invalid branch name"
+              exit 1
+            }
+
+            git fetch --no-tags origin \
+              "refs/heads/$REF:refs/remotes/origin/$REF" || {
+              echo "Remote branch does not exist or cannot be fetched"
+              exit 1
+            }
+
+            SHA=$(git rev-parse --verify "refs/remotes/origin/$REF^{commit}")
+            IS_TAG=false
+          fi
+
+          git merge-base --is-ancestor "$SHA" origin/main || {
+            echo "Commit is not reachable from origin/main"
+            exit 1
+          }
+
+          SPEC=$(git show "$SHA:pubspec.yaml")
+
+          VERSION=$(printf '%s\n' "$SPEC" |
+            sed -n 's/^version: \([0-9][0-9.]*\)+[0-9][0-9]*$/\1/p')
+
+          BUILD_NUMBER=$(printf '%s\n' "$SPEC" |
+            sed -n 's/^version: [0-9.]*+\([0-9][0-9]*\)$/\1/p')
+
+          [[ -n "$VERSION" && -n "$BUILD_NUMBER" ]] || {
+            echo "Unable to resolve application version"
+            exit 1
+          }
+
+          TAG="v$VERSION"
+
+          if [ "$MODE" = "publish" ]; then
+            [ "$IS_TAG" = true ] || {
+              echo "Publishing requires an existing version tag"
+              exit 1
+            }
+
+            [ "$REF" = "$TAG" ] || {
+              echo "Tag does not match pubspec version: expected $TAG"
+              exit 1
+            }
+
+            TAG_SHA=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+
+            [ "$TAG_SHA" = "$SHA" ] || {
+              echo "Tag commit mismatch"
+              exit 1
+            }
+
+            HTTP_CODE=$(curl --silent --show-error \
+              --output "$RUNNER_TEMP/release-check.json" \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+
+            case "$HTTP_CODE" in
+              404)
+                echo "OK: release does not exist"
+                ;;
+              200)
+                echo "Release already exists"
+                exit 1
+                ;;
+              *)
+                echo "GitHub API check failed: HTTP $HTTP_CODE"
+                exit 1
+                ;;
+            esac
+          fi
+
+          {
+            echo "commit=$SHA"
+            echo "version=$VERSION"
+            echo "build_number=$BUILD_NUMBER"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Validated commit: $SHA"
+          echo "Version: $VERSION+$BUILD_NUMBER"
+          echo "Mode: $MODE"
+
+  build:
+    name: Qualify and sign universal APK
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    environment:
+      name: android-signing
+
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Ensure Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT" ] || {
+            echo "Android SDK directory not found"
+            exit 1
+          }
+
+          SDKMANAGER=$(command -v sdkmanager || true)
+
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
+              -type f -name sdkmanager -print -quit 2>/dev/null || true)
+          fi
+
+          [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ] || {
+            echo "Android SDK manager not found"
+            exit 1
+          }
+
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+          test -x "$SDK_ROOT/build-tools/36.0.0/aapt"
+          test -x "$SDK_ROOT/build-tools/36.0.0/apksigner"
+
+          echo "Android SDK packages verified"
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze --no-pub
+
+      - name: Test
+        run: flutter test --no-pub --concurrency=1
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Build, sign and verify universal APK
+        env:
+          SPOOKYFOLIO_KEYSTORE_BASE64: ${{ secrets.SPOOKYFOLIO_KEYSTORE_BASE64 }}
+          SPOOKYFOLIO_KEYSTORE_PASSWORD: ${{ secrets.SPOOKYFOLIO_KEYSTORE_PASSWORD }}
+          SPOOKYFOLIO_KEY_ALIAS: ${{ secrets.SPOOKYFOLIO_KEY_ALIAS }}
+          SPOOKYFOLIO_KEY_PASSWORD: ${{ secrets.SPOOKYFOLIO_KEY_PASSWORD }}
+          EXPECTED_CERT: "4123c8817e23238caf8cda29d0477cdee68f27c86cedffa9910df503313b16c9"
+          VERSION: ${{ needs.preflight.outputs.version }}
+          BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+          COMMIT_SHA: ${{ needs.preflight.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for NAME in \
+            SPOOKYFOLIO_KEYSTORE_BASE64 \
+            SPOOKYFOLIO_KEYSTORE_PASSWORD \
+            SPOOKYFOLIO_KEY_ALIAS \
+            SPOOKYFOLIO_KEY_PASSWORD; do
+            [ -n "${!NAME:-}" ] || {
+              echo "Missing required signing secret: $NAME"
+              exit 1
+            }
+          done
+
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/spookyfolio-release.p12"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          printf '%s' "$SPOOKYFOLIO_KEYSTORE_BASE64" |
+            base64 --decode > "$KEYSTORE"
+
+          test -s "$KEYSTORE"
+
+          export SPOOKYFOLIO_KEYSTORE_PATH="$KEYSTORE"
+
+          GRADLE_OPTS="-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs=-Xmx3g" \
+            flutter build apk \
+              --release \
+              --no-pub \
+              --target-platform android-arm,android-arm64,android-x64 \
+              --build-name="$VERSION" \
+              --build-number="$BUILD_NUMBER"
+
+          scripts/verify-android-release.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$VERSION" \
+            "$BUILD_NUMBER" \
+            "$COMMIT_SHA" \
+            "$EXPECTED_CERT"
+
+      - name: Upload verified release artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: spookyfolio-android-${{ needs.preflight.outputs.version }}-${{ needs.preflight.outputs.build_number }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    if: inputs.mode == 'publish'
+    needs:
+      - preflight
+      - build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    environment:
+      name: android-production
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout qualified commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Revalidate remote release tag
+        env:
+          TAG: ${{ needs.preflight.outputs.tag }}
+          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
+        run: |
+          set -euo pipefail
+
+          TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG^{}" |
+            awk 'NR == 1 {print $1}')
+
+          if [ -z "$TAG_COMMIT" ]; then
+            TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" |
+              awk 'NR == 1 {print $1}')
+          fi
+
+          [ -n "$TAG_COMMIT" ] || {
+            echo "Remote release tag no longer exists"
+            exit 1
+          }
+
+          [ "$TAG_COMMIT" = "$EXPECTED_COMMIT" ] || {
+            echo "Remote release tag points to a different commit"
+            exit 1
+          }
+
+      - name: Download qualified artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: spookyfolio-android-${{ needs.preflight.outputs.version }}-${{ needs.preflight.outputs.build_number }}
+          path: dist
+
+      - name: Verify artifact integrity
+        env:
+          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
+          EXPECTED_BUILD: ${{ needs.preflight.outputs.build_number }}
+          EXPECTED_CERT: "4123c8817e23238caf8cda29d0477cdee68f27c86cedffa9910df503313b16c9"
+        run: |
+          set -euo pipefail
+
+          cd dist
+
+          APK=$(sed -n 's/^apk=//p' release-manifest.txt)
+          SHA=$(sed -n 's/^apkSha256=//p' release-manifest.txt)
+          COMMIT=$(sed -n 's/^commit=//p' release-manifest.txt)
+          VERSION=$(sed -n 's/^version=//p' release-manifest.txt)
+          BUILD=$(sed -n 's/^versionCode=//p' release-manifest.txt)
+          CERT=$(sed -n 's/^certificateSha256=//p' release-manifest.txt)
+
+          [ "$COMMIT" = "$EXPECTED_COMMIT" ]
+          [ "$VERSION" = "$EXPECTED_VERSION" ]
+          [ "$BUILD" = "$EXPECTED_BUILD" ]
+          [ "$CERT" = "$EXPECTED_CERT" ]
+          [ -s "$APK" ]
+
+          printf '%s  %s\n' "$SHA" "$APK" | sha256sum --check
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          gh release create "$TAG" \
+            dist/*.apk \
+            dist/*.sha256 \
+            dist/release-manifest.txt \
+            --repo "$REPOSITORY" \
+            --verify-tag \
+            --title "Spookyfolio $VERSION" \
+            --notes-file dist/release-notes.md
