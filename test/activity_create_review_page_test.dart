@@ -3,6 +3,51 @@ import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_create_review_page.dart';
 
 void main() {
+  testWidgets('status panel is below review content and above actions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityCreateReviewPage(
+          payload: const {
+            'type': 'BUY',
+            'symbol': 'VWCE.MI',
+            'currency': 'EUR',
+            'quantity': 3,
+            'unitPrice': 99,
+          },
+          statusContent: const Text(
+            'Ready to save',
+            key: ValueKey('test-review-status'),
+          ),
+          bottomActions: const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Save activity', key: ValueKey('test-review-save')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final content = find.byKey(const ValueKey('activity-create-review'));
+    final status = find.byKey(const ValueKey('test-review-status'));
+    final save = find.byKey(const ValueKey('test-review-save'));
+
+    expect(content, findsOneWidget);
+    expect(status, findsOneWidget);
+    expect(save, findsOneWidget);
+
+    expect(
+      tester.getBottomLeft(content).dy,
+      lessThanOrEqualTo(tester.getTopLeft(status).dy),
+    );
+    expect(
+      tester.getBottomLeft(status).dy,
+      lessThan(tester.getTopLeft(save).dy),
+    );
+  });
+
   testWidgets('review displays validated financial payload without saving', (
     tester,
   ) async {
@@ -12,8 +57,8 @@ void main() {
       'symbol': 'VWCE.MI',
       'dataSource': 'YAHOO',
       'currency': 'EUR',
-      'quantity': 2,
-      'unitPrice': 100.25,
+      'quantity': 3,
+      'unitPrice': 99,
       'fee': 1.50,
       'tax': 0.75,
       'accountId': 'account-1',
@@ -32,22 +77,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Review activity'), findsOneWidget);
-    expect(find.text('VWCE.MI'), findsOneWidget);
-    expect(find.text('100.25'), findsOneWidget);
+    expect(find.text('VWCE.MI'), findsNWidgets(2));
+    expect(find.text('297 EUR'), findsOneWidget);
+    expect(find.text('99 EUR'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('0.75'),
+      find.text('0.75 EUR'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('0.75'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Brokerage (account-1)'),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Brokerage (account-1)'), findsOneWidget);
+    expect(find.text('0.75 EUR'), findsOneWidget);
+    expect(find.text('Brokerage'), findsOneWidget);
+    expect(find.text('account-1'), findsNothing);
+    expect(find.text('YAHOO'), findsNothing);
+    expect(find.text('Data source'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('No'),
@@ -56,21 +100,121 @@ void main() {
     );
     expect(find.text('No'), findsOneWidget);
     expect(find.text('Save activity'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('activity-review-read-only')),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(
       find.byKey(const ValueKey('activity-review-read-only')),
+      findsNothing,
+    );
+    expect(
+      find.text('Preview only. No activity has been saved.'),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('activity-review-headline')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey('activity-review-primary-amount')),
+      findsOneWidget,
+    );
+    expect(find.text('Update Cash Balance'), findsOneWidget);
 
     // The review must retain its own copy of the validated payload.
     payload['unitPrice'] = 999;
     await tester.pump();
 
-    expect(find.text('100.25'), findsOneWidget);
-    expect(find.text('999'), findsNothing);
+    expect(find.text('297 EUR'), findsOneWidget);
+    expect(find.text('999 EUR'), findsNothing);
+  });
+
+  testWidgets('FEE review displays description and amount', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityCreateReviewPage(
+          payload: {
+            'type': 'FEE',
+            'date': '2026-11-30',
+            'symbol': 'Custody fee',
+            'currency': 'EUR',
+            'quantity': 0,
+            'unitPrice': 0,
+            'fee': 12.50,
+            'updateAccountBalance': true,
+          },
+          accountName: 'Brokerage',
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Custody fee'), findsNWidgets(2));
+    expect(find.text('Description'), findsOneWidget);
+    expect(find.text('Amount'), findsOneWidget);
+    expect(find.text('12.5 EUR'), findsNWidgets(2));
+    expect(find.text('Quantity'), findsNothing);
+    expect(find.text('Unit price'), findsNothing);
+    expect(find.text('Update Cash Balance'), findsOneWidget);
+    expect(find.text('Yes'), findsOneWidget);
+  });
+
+  testWidgets('INTEREST review displays description and amount', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityCreateReviewPage(
+          payload: {
+            'type': 'INTEREST',
+            'date': '2026-11-30',
+            'symbol': 'Cash interest',
+            'currency': 'EUR',
+            'quantity': 0,
+            'unitPrice': 4.25,
+            'fee': 0,
+            'updateAccountBalance': false,
+          },
+          accountName: 'Brokerage',
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cash interest'), findsNWidgets(2));
+    expect(find.text('Description'), findsOneWidget);
+    expect(find.text('Amount'), findsOneWidget);
+    expect(find.text('4.25 EUR'), findsNWidgets(2));
+    expect(find.text('Quantity'), findsNothing);
+    expect(find.text('Unit price'), findsNothing);
+    expect(find.text('Update Cash Balance'), findsOneWidget);
+    expect(find.text('No'), findsOneWidget);
+  });
+
+  testWidgets('DIVIDEND review identifies gross dividend per unit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityCreateReviewPage(
+          payload: {
+            'type': 'DIVIDEND',
+            'date': '2026-11-30',
+            'symbol': 'VWCE.MI',
+            'currency': 'EUR',
+            'quantity': 10,
+            'unitPrice': 0.25,
+            'fee': 0,
+            'updateAccountBalance': true,
+          },
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gross dividend per unit'), findsOneWidget);
+    expect(find.text('Unit price'), findsNothing);
+    expect(find.text('2.5 EUR'), findsOneWidget);
+    expect(find.text('0.25 EUR'), findsOneWidget);
   });
 }

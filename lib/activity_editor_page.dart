@@ -65,8 +65,36 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   AssetLookupItem? _asset;
   String? _error;
   ActivityEditorResult? _navigationResult;
+  bool _updateAccountBalance = false;
 
   bool get _manual => _type == 'FEE' || _type == 'INTEREST';
+
+  bool get _isCurrentDate {
+    final value = _date.text.trim();
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+      return false;
+    }
+
+    final date = DateTime.tryParse(value);
+    final today = DateTime.now();
+
+    return date != null &&
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
+  }
+
+  bool get _canUpdateAccountBalance =>
+      _isCurrentDate && (!_manual || _accountId != null);
+
+  void _updateBalanceAvailability(VoidCallback update) {
+    setState(() {
+      update();
+      if (!_canUpdateAccountBalance) {
+        _updateAccountBalance = false;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -107,6 +135,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       _type = type;
       _asset = null;
       _error = null;
+      _updateAccountBalance = false;
       _quantity.text = type == 'FEE' ? '0' : '1';
       _unitPrice.text = '0';
       _fee.text = '0';
@@ -198,15 +227,19 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   Widget _field(
     String label,
     TextEditingController controller, {
+    Key? key,
     bool required = true,
     TextInputType? keyboardType,
     int maxLines = 1,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
+      key: key,
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
+      onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
@@ -233,6 +266,9 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         quantity: _quantity.text.trim(),
         unitPrice: _unitPrice.text.trim(),
         fee: _fee.text.trim(),
+        updateAccountBalance: _canUpdateAccountBalance
+            ? _updateAccountBalance
+            : false,
         tax: _tax.text.trim().isEmpty ? null : _tax.text.trim(),
         comment: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         accountId: _accountId,
@@ -343,12 +379,17 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                       ),
                     ),
                   ],
-                  onChanged: (value) => setState(() {
+                  onChanged: (value) => _updateBalanceAvailability(() {
                     _accountId = value;
                   }),
                 ),
                 const SizedBox(height: 12),
-                _field('Date (YYYY-MM-DD)', _date),
+                _field(
+                  'Date (YYYY-MM-DD)',
+                  _date,
+                  key: const ValueKey('activity-date'),
+                  onChanged: (_) => _updateBalanceAvailability(() {}),
+                ),
                 if (_manual)
                   _field('Description', _name)
                 else
@@ -405,6 +446,21 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                       decimal: true,
                     ),
                   ),
+                CheckboxListTile(
+                  key: const ValueKey('activity-update-cash-balance'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Update Cash Balance'),
+                  subtitle: const Text(
+                    'Apply this activity to the account cash balance.',
+                  ),
+                  value: _canUpdateAccountBalance && _updateAccountBalance,
+                  onChanged: _canUpdateAccountBalance
+                      ? (value) => setState(() {
+                          _updateAccountBalance = value ?? false;
+                        })
+                      : null,
+                ),
                 if (widget.isGhostfolioNg)
                   _field(
                     'Tax (optional)',
@@ -432,8 +488,6 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   onPressed: _preview,
                   child: const Text('Review activity'),
                 ),
-                const SizedBox(height: 8),
-                const Text('Preview only — no activity is sent to the server.'),
               ],
             ),
           );

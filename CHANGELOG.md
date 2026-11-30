@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased — 0.1.1+35 development candidate
+
+### Added
+
+- Optional Update Cash Balance during activity creation, subject to date and account eligibility.
+- A transaction-style activity review with account names instead of internal identifiers.
+- Financial review presentation for BUY, SELL, DIVIDEND, FEE and INTEREST.
+- Exact decimal multiplication for the displayed gross transaction amount.
+
+### Changed
+
+- Removed unnecessary datasource and account identifier details from the review.
+- Removed the obsolete preview-only notice.
+- Moved the activity creation status panel immediately above the bottom action area.
+- Preserved the existing authenticated save and Ghostfolio-NG Cash confirmation workflows.
+
+### Validation
+
+- Relevant Flutter widget, model, flow and HTTP integration tests passed.
+- Flutter static analysis and formatting checks passed.
+- Android development builds 0.1.1+33 and 0.1.1+34 were signed with the permanent release certificate and tested on a device. Build 34 includes the relocated status panel.
+- The final status-panel positioning change passed automated tests but requires a subsequent Android device build for final visual qualification.
+
+This development candidate is not yet a published GitHub Release.
+
+## 0.1.0+31 — 2026-11-29 (integrated development build)
+
+### Added
+
+- Authenticated activity creation with explicit user confirmation.
+- Dedicated activity write models, backend capability checks and session-aware coordination.
+- Ghostfolio-NG negative Cash balance confirmation handling.
+- Android release signing configuration and a controlled GitHub Actions qualification and publication pipeline.
+
+### Validation
+
+- Activity creation and Cash confirmation were covered by automated tests.
+- A signed Android 0.1.0 APK was qualified and installed successfully on a device.
+- GitHub Actions qualification was performed. No GitHub Release publication is established by this validation.
+
 Spookyfolio is in early development. Entries refer to development Android build numbers, not stable releases. Validation reports distinguish automated checks from on-device checks.
 
 ## 0.1.0+29 — 2026-11-23

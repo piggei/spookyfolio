@@ -171,21 +171,7 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('activity-create-save')), findsNothing);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('activity-review-read-only')),
-      150,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('activity-create-review')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
 
-    expect(
-      find.byKey(const ValueKey('activity-review-read-only')),
-      findsOneWidget,
-    );
     expect(service.calls, 0);
   });
 

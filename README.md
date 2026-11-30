@@ -2,9 +2,11 @@
 
 Spookyfolio is a native Flutter mobile client for [Ghostfolio](https://github.com/ghostfolio/ghostfolio), designed to connect directly to the REST API rather than embed the web interface.
 
-The current client connects to Ghostfolio Cloud and self-hosted Ghostfolio through the existing REST integration. Ghostfolio-NG-specific extensions are future work; the next functional phase will use only information and REST capabilities available in standard Ghostfolio.
+The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-NG through native REST integration. Standard Ghostfolio capabilities are kept separate from Ghostfolio-NG-specific extensions.
 
-> **Status:** development build `0.1.0+29`. This is an early development preview, not a stable, production-qualified or security-audited release.
+Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and deletion are planned user-facing features; their underlying service infrastructure is already present.
+
+> **Status:** development version `0.1.1+35`. The Android build has been tested locally, but this source revision is not yet a published GitHub Release. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Implemented features
 
@@ -12,13 +14,16 @@ The current client connects to Ghostfolio Cloud and self-hosted Ghostfolio throu
 - Dashboard Overview with server-reported portfolio values, selectable performance ranges and an interactive return chart.
 - Holdings with an allocation chart and read-only holding details and transactions.
 - Accounts overview and account details with Overview, Balances and Activity subsections.
-- Paginated Activity with read-only transaction details, remote asset lookup and a temporary asset filter.
+- Paginated Activity with transaction details, remote asset lookup and a temporary asset filter.
+- Authenticated activity creation for BUY, SELL, DIVIDEND, FEE and INTEREST, with a validated review and explicit Save action.
+- Optional account cash balance updates for eligible activities, with date and account restrictions.
+- Ghostfolio-NG-specific tax support and explicit negative Cash balance confirmation when required by the backend.
 - Shared account selection and server-side filtering for portfolio values, performance and Activity.
 - System, light and dark appearance preferences, an About page and theme-aware native Android splash branding.
 
 Financial values and the displayed performance calculation method come from Ghostfolio; unavailable values are not replaced with invented zeros. Holding details are portfolio-wide and are disabled while an account filter is active.
 
-A dedicated Allocations screen, Invested vs Earned, advanced ROI / ROAI / PnL analysis and Ghostfolio-NG-specific functionality are not implemented. See the [Roadmap](docs/roadmap.md) for priorities.
+A dedicated Allocations screen, Invested vs Earned, advanced ROI / ROAI / PnL analysis, activity editing and deletion, and additional Ghostfolio-NG-specific functionality are not yet implemented. See the [Roadmap](docs/roadmap.md) for priorities.
 
 ## Current navigation
 
