@@ -37,8 +37,7 @@ runtime. Android and iOS builds are separate validation targets.
 
 ## Scope and releases
 
-The repository currently ships development milestones, not a stable public
-mobile release. Do not add automated publishing or change signing practices
+The project remains in early development. Signed Android builds and a controlled release pipeline are available, but a successful build or published release does not establish production or security qualification. Do not add automated publishing or change signing practices
 without prior review. Release builds require a production signing configuration
 and dedicated qualification.
 

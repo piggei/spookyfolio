@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. The navigation described here is implemented in development build `0.1.0+29`.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. The navigation and activity creation workflows described here are implemented in the `0.1.1+35` development candidate.
 
 ## Main responsibilities
 
@@ -10,6 +10,8 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 - **REST client:** authenticated requests, constrained response sizes and timeouts, DTO parsing and explicit errors.
 - **Mobile shell:** section navigation, shared portfolio snapshot, selected performance range and account filter.
 - **Activity feed:** lazy paginated loading, transaction details and temporary asset filtering; stale result protection after account or session changes.
+- **Activity creation:** validated editor, read-only review, explicit authenticated Save action and session-aware write coordination.
+- **Cash integration:** optional activity-linked account balance updates and explicit Ghostfolio-NG negative Cash confirmation when required by the backend.
 - **Holdings:** positions and an allocation chart from server-provided portfolio data; holding details and transactions.
 - **Accounts:** catalog and read-only details, recorded balance history and account-specific Activity, preserving currency distinctions.
 
@@ -78,6 +80,46 @@ These are requests made by [lib/portfolio_client.dart](../lib/portfolio_client.d
 
 The client uses the `accounts` query parameter for portfolio details, performance and Activity filtering. Holding details are portfolio-wide; the Holdings page disables entry to them when an account filter is active rather than displaying global metrics as account-specific metrics. The Accounts catalog itself is not narrowed by the global account filter.
 
+## Activity write architecture
+
+Activity creation is implemented as a separate mutation workflow. The read-only activity presentation models are not reused as write DTOs.
+
+The main components are:
+
+- `ActivityEditorPage`: collects and validates the activity draft without performing HTTP mutations.
+- `ActivityWriteRequest`: validates financial fields and serializes the CREATE payload.
+- `ActivityCreateReviewPage`: displays the validated payload, including the gross transaction amount, account name and cash balance selection.
+- `ActivityCreateFlow`: owns the validated request, session lease, coordinator and explicit Save action.
+- `ActivityCreateCoordinator`: manages the mutation lifecycle and any required Cash confirmation.
+- `ActivityManagementService`: checks current write permissions before calling the authenticated HTTP writer.
+- `ActivityWriteClient`: performs the actual backend mutation.
+
+The review computes its displayed gross amount from quantity and unit price using decimal arithmetic. This is a presentation calculation, not an independent portfolio performance calculation. Fees and taxes remain separate.
+
+### Backend compatibility
+
+`ActivityBackendCapabilities` distinguishes standard Ghostfolio from Ghostfolio-NG.
+
+Standard Ghostfolio activity creation does not assume Ghostfolio-NG-specific tax or Cash confirmation capabilities. Unsupported fields are rejected rather than silently discarded.
+
+Ghostfolio-NG can return a negative Cash balance confirmation challenge. The client validates that challenge and requires a separate explicit user action before sending the confirmation. The backend remains authoritative for authorization and financial state.
+
+The optional `updateAccountBalance` flag is preserved in the serialized request. Its availability in the editor depends on the activity date, type and account selection.
+
+### Session and mutation safety
+
+- The current authenticated profile is checked before a mutation.
+- Session validity is checked after asynchronous authorization.
+- The flow prevents duplicate submissions and does not automatically retry uncertain writes.
+- A completed mutation is not inferred solely from navigation.
+- Cash confirmation is a separate user-authorized operation.
+
+### Editing and deletion
+
+The write DTOs, REST client and management service already provide update and delete infrastructure.
+
+The user-facing editing and deletion workflows are not yet implemented. Their future integration must preserve authorization, session safety, financial semantics and explicit confirmation requirements.
+
 ## Financial data invariants
 
 1. Display server-provided performance values and calculation method; do not calculate ROI, ROAI or PnL independently in the client. Dedicated advanced analysis screens are future work.
@@ -86,7 +128,7 @@ The client uses the `accounts` query parameter for portfolio details, performanc
 4. Use server-side account filtering for portfolio details, performance and Activity.
 5. Reset Activity pagination and reject stale responses after an account or session change.
 
-The next functional phase uses only information and REST capabilities available in standard Ghostfolio. Ghostfolio-NG extensions require later evaluation; the existing integration does not imply that NG-specific functionality is implemented. See the [Roadmap](roadmap.md).
+The next functional phase uses only information and REST capabilities available in standard Ghostfolio. Additional Ghostfolio-NG extensions require separate evaluation. Activity creation already includes the supported NG-specific tax and Cash confirmation integration. See the [Roadmap](roadmap.md).
 
 ## Native resources
 
@@ -94,6 +136,6 @@ Android has its own startup splash, selected before Flutter initialization. Sepa
 
 ## Verification
 
-Navigation regression coverage is in [test/mobile_shell_test.dart](../test/mobile_shell_test.dart), with theme and Refresh integration in [test/theme_refresh_test.dart](../test/theme_refresh_test.dart). Build 29 validation is recorded in the [Changelog](../CHANGELOG.md).
+Navigation regression coverage is in [test/mobile_shell_test.dart](../test/mobile_shell_test.dart), with theme and Refresh integration in [test/theme_refresh_test.dart](../test/theme_refresh_test.dart). Validation history and development build status are recorded in the [Changelog](../CHANGELOG.md).
 
 Use `flutter analyze`, sequential `flutter test --concurrency=1`, then a device build and functional tests. A passing unit/widget suite does not prove Android lifecycle, authentication or financial API behavior on a device.

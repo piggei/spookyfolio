@@ -78,6 +78,18 @@ and release notes.
 
 Qualification artifacts are retained for 14 days.
 
+## Development builds and published releases
+
+A locally compiled APK is not automatically a GitHub Release.
+
+Development builds may be qualified and tested on Android devices before their source commits are merged. Such builds must not be described as published artifacts.
+
+The release workflow operates on committed source revisions reachable from `main`. A qualification artifact is distinct from a published release.
+
+When the source contains uncommitted changes, a local verification manifest may identify the current Git HEAD but does not uniquely identify the complete source used to build the APK.
+
+Before public publication, the source must be committed, integrated, tagged and qualified through the controlled workflow.
+
 ## Manual release procedure
 
 1. Merge the qualified source commits into `main`.
