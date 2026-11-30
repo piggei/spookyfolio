@@ -283,19 +283,6 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
     final coordinator = effectiveCoordinator;
     final status = sessionExpired ? null : coordinator?.status;
 
-    final hasWriteContext =
-        lease != null &&
-        lease.isValid &&
-        widget.coordinator == null &&
-        identical(coordinator, _ownedCoordinator) &&
-        widget.serverUrl != null &&
-        widget.serverUrl!.isNotEmpty &&
-        widget.jwt != null &&
-        widget.jwt!.isNotEmpty &&
-        widget.capabilities != null &&
-        widget.service != null &&
-        coordinator != null;
-
     final canSave =
         !sessionExpired &&
         lease != null &&
@@ -323,7 +310,6 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
       child: ActivityCreateReviewPage(
         payload: widget.payload,
         accountName: widget.accountName,
-        showReadOnlyNotice: !hasWriteContext,
         showBackToEditor: canReturnToEditor,
         statusContent: Column(
           mainAxisSize: MainAxisSize.min,
