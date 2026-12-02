@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased — 0.1.1+35 development candidate
+## 0.2.0+36 — release candidate (publication pending)
+
+- Prepared version 0.2.0+36 for signed Android qualification; no dependency, SDK, signing configuration or publication workflow changes.
+- Includes activity EDIT/DELETE, uniform activity reviews and Cash handling, and pull-to-refresh across all 13 financial views. See the [official release notes](docs/releases/0.2.0.md).
+- The integrated 0.1.1+35 source passed 598 tests and functional Android checks. Three LIABILITY-specific device cases remain untested because no matching activities were available; automated regression coverage is accepted. LIABILITY editing remains unsupported.
+- The signed 0.2.0 APK requires device testing and explicit approval before publication.
+
+## 0.1.1+35 — qualified development candidate (not published)
 
 ### Completion of activity management and detail refresh
 

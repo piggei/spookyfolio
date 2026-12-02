@@ -6,7 +6,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** development version `0.1.1+35`. The Android build has been tested locally, but this source revision is not yet a published GitHub Release. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** release candidate `0.2.0+36`. The integrated application has passed automated and functional Android checks. The signed 0.2.0 release APK still requires device validation and approval before publication. See the [0.2.0 release notes](docs/releases/0.2.0.md). Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Implemented features
 

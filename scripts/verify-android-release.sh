@@ -130,6 +130,16 @@ Android universal APK.
 See the attached release manifest and SHA-256 checksum.
 EOF
 
+# Package the reviewed version-specific release notes with the signed artifact.
+# Retain the generated technical metadata for artifact identification.
+VERSION_NOTES="docs/releases/$VERSION.md"
+if [ -f "$VERSION_NOTES" ]; then
+  cat "$VERSION_NOTES" > "$DIST_DIR/release-notes-reviewed.md"
+  printf '\n---\n\n' >> "$DIST_DIR/release-notes-reviewed.md"
+  cat "$DIST_DIR/release-notes.md" >> "$DIST_DIR/release-notes-reviewed.md"
+  mv "$DIST_DIR/release-notes-reviewed.md" "$DIST_DIR/release-notes.md"
+fi
+
 echo
 echo "=== VERIFIED RELEASE ARTIFACT ==="
 cat "$DIST_DIR/release-manifest.txt"
