@@ -53,6 +53,17 @@ class _AccountsPageState extends State<AccountsPage> {
     );
   }
 
+  Future<void> _refresh() async {
+    setState(_reload);
+    final request = _catalog;
+
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder displays the request error.
+    }
+  }
+
   String _amount(double? value, String? currency) {
     if (value == null) return 'Not available';
     return '${value.toStringAsFixed(2)}${currency == null || currency.isEmpty ? '' : ' $currency'}';
@@ -99,8 +110,9 @@ class _AccountsPageState extends State<AccountsPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final accounts = snapshot.requireData.accounts;
-          return ListView(
+          final list = ListView(
             key: const ValueKey('accounts-overview-page'),
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
               Text(
@@ -181,6 +193,12 @@ class _AccountsPageState extends State<AccountsPage> {
                   ),
                 ),
             ],
+          );
+
+          return RefreshIndicator(
+            key: const ValueKey('accounts-pull-refresh'),
+            onRefresh: _refresh,
+            child: list,
           );
         },
       ),

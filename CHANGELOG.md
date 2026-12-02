@@ -2,6 +2,13 @@
 
 ## Unreleased — 0.1.1+35 development candidate
 
+### Completion of detail refresh
+
+- Added pull-to-refresh to Account Overview and Balances and Holding Analysis, Asset, Activity and Cash, completing all 13 data views.
+- Coordinated account catalog allocation, account detail and financial summary; published holding snapshot and instrument detail together and handled removed positions.
+- Reset transaction pagination on refresh and rejected stale session, instrument and pagination responses.
+- The project owner reported successful Android verification of all 13 pull-to-refresh views in the combined candidate. The feed gesture was also confirmed during the later type-guard smoke check. Standalone automated qualification of this refresh contribution is recorded separately.
+
 ### Added
 
 - The debug variant uses the separate `io.github.piggei.spookyfolio.debug` application ID. No release publication is implied.

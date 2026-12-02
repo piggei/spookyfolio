@@ -11,7 +11,7 @@ Activity creation is supported, including explicit save confirmation and backend
 ## Implemented features
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
-- Dashboard Overview with server-reported portfolio values, selectable performance ranges and an interactive return chart.
+- Dashboard Overview, Allocations and Invested vs Earned, using server-reported values and a shared performance range.
 - Holdings with an allocation chart and read-only holding details and transactions.
 - Accounts overview and account details with Overview, Balances and Activity subsections.
 - Paginated Activity with transaction details, remote asset lookup and a temporary asset filter.
@@ -23,7 +23,7 @@ Activity creation is supported, including explicit save confirmation and backend
 
 Financial values and the displayed performance calculation method come from Ghostfolio; unavailable values are not replaced with invented zeros. Holding details are portfolio-wide and are disabled while an account filter is active.
 
-A dedicated Allocations screen, Invested vs Earned, advanced ROI / ROAI / PnL analysis, activity editing and deletion, and additional Ghostfolio-NG-specific functionality are not yet implemented. See the [Roadmap](docs/roadmap.md) for priorities.
+Advanced ROI / ROAI / PnL analysis, activity editing and deletion, and additional Ghostfolio-NG-specific functionality are not yet implemented. See the [Roadmap](docs/roadmap.md) for priorities.
 
 ## Current navigation
 
@@ -31,13 +31,13 @@ The AppBar retains the application version title. Its **three-dot dropdown menu*
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview |
+| Dashboard | Overview, Allocations, Invested vs Earned |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard has no redundant single-item bottom navigation. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
+A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard, Portfolio and Settings each retain their own subsections. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
 
-Navigation preserves the selected account, performance range and loaded Activity pages. Refresh reloads portfolio data on Overview or Holdings, accounts on Accounts, and the feed on Activity; it is disabled in Settings.
+Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh is available on all 13 data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. Refresh is disabled in Settings. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
 ## Development prerequisites
 

@@ -15,19 +15,24 @@ class AllocationsPage extends StatelessWidget {
     required this.contextRevision,
     required this.onRetry,
     this.accountName,
+    this.onRefresh,
+    this.refreshingFromGesture = false,
   });
   final Future<PortfolioSnapshot> future;
   final String? baseCurrency;
   final String? accountName;
   final Object contextRevision;
   final VoidCallback onRetry;
+  final Future<void> Function()? onRefresh;
+  final bool refreshingFromGesture;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<PortfolioSnapshot>(
     key: ValueKey(contextRevision),
     future: future,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
+      if (snapshot.connectionState != ConnectionState.done &&
+          !(refreshingFromGesture && snapshot.hasData)) {
         return const Center(
           key: ValueKey('allocations-loading'),
           child: CircularProgressIndicator(),
@@ -61,6 +66,7 @@ class AllocationsPage extends StatelessWidget {
         snapshot: snapshot.requireData,
         baseCurrency: baseCurrency,
         accountName: accountName,
+        onRefresh: onRefresh,
       );
     },
   );
@@ -72,10 +78,12 @@ class AllocationsContent extends StatefulWidget {
     required this.snapshot,
     required this.baseCurrency,
     this.accountName,
+    this.onRefresh,
   });
   final PortfolioSnapshot snapshot;
   final String? baseCurrency;
   final String? accountName;
+  final Future<void> Function()? onRefresh;
 
   @override
   State<AllocationsContent> createState() => _AllocationsContentState();
@@ -172,8 +180,11 @@ class _AllocationsContentState extends State<AllocationsContent> {
           data: breakdown,
           currency: baseCurrency,
         );
-    return ListView(
+    final list = ListView(
       key: const PageStorageKey('allocations-page'),
+      physics: widget.onRefresh == null
+          ? null
+          : const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         Text('Allocations', style: Theme.of(context).textTheme.headlineSmall),
@@ -257,6 +268,15 @@ class _AllocationsContentState extends State<AllocationsContent> {
         chart('etf-provider', 'By ETF Provider', data.byEtfProvider),
         _EtfHoldings(data: data.byEtfHolding, currency: baseCurrency),
       ],
+    );
+
+    final refresh = widget.onRefresh;
+    if (refresh == null) return list;
+
+    return RefreshIndicator(
+      key: const ValueKey('allocations-pull-refresh'),
+      onRefresh: refresh,
+      child: list,
     );
   }
 }

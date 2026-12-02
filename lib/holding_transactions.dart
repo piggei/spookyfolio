@@ -35,9 +35,13 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
   int _offset = 0;
   int _count = 0;
   int _generation = 0;
+  int _contextRevision = 0;
   bool _loading = false;
   bool _loaded = false;
   String? _error;
+  bool _refreshing = false;
+  bool _retryRefresh = false;
+  Future<void>? _refreshFuture;
 
   @override
   void initState() {
@@ -52,6 +56,10 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
         oldWidget.jwt != widget.jwt ||
         oldWidget.dataSource != widget.dataSource ||
         oldWidget.symbol != widget.symbol) {
+      _contextRevision++;
+      _refreshFuture = null;
+      _refreshing = false;
+      _retryRefresh = false;
       _generation++;
       _items.clear();
       _seen.clear();
@@ -78,12 +86,28 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
     );
   }
 
-  Future<void> _load() async {
-    if (_loading) return;
+  Future<void> _refresh() {
+    final pending = _refreshFuture;
+    if (pending != null) return pending;
+    late Future<void> request;
+    request = _load(refresh: true).whenComplete(() {
+      if (identical(_refreshFuture, request)) _refreshFuture = null;
+    });
+    _refreshFuture = request;
+    return request;
+  }
+
+  Future<void> _load({bool refresh = false}) async {
+    if (refresh) {
+      _generation++;
+    } else if (_loading) {
+      return;
+    }
     final generation = _generation;
-    final offset = _offset;
+    final offset = refresh ? 0 : _offset;
     setState(() {
       _loading = true;
+      _refreshing = refresh;
       _error = null;
     });
     try {
@@ -98,6 +122,12 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
           );
       if (!mounted || generation != _generation) return;
       setState(() {
+        if (refresh) {
+          _items.clear();
+          _seen.clear();
+          _offset = 0;
+        }
+        _retryRefresh = false;
         _count = batch.count;
         _offset += batch.activities.length;
         for (final item in batch.activities) {
@@ -109,55 +139,67 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
+        _retryRefresh = refresh;
         _error = error is PortfolioApiException
             ? error.message
             : 'Unable to load holding transactions.';
       });
     } finally {
       if (mounted && generation == _generation) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _refreshing = false;
+        });
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Transactions', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 10),
-      if (_loaded)
-        Text(
-          '$_count transactions',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      if (_loaded && _items.isEmpty && _error == null)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text('No transactions for this asset.'),
-        ),
-      for (final item in _items)
-        ActivityCard(activity: item, onTap: () => _openActivity(item)),
-      if (_error != null) ...[
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        TextButton(
-          onPressed: _loading ? null : _load,
-          child: const Text('Retry transactions'),
-        ),
+  Widget build(BuildContext context) => RefreshIndicator(
+    key: ValueKey('holding-transactions-pull-refresh-$_contextRevision'),
+    onRefresh: _refresh,
+    child: ListView(
+      key: const ValueKey('holding-activity-tab'),
+      shrinkWrap: true,
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        Text('Transactions', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 10),
+        if (_loaded)
+          Text(
+            '$_count transactions',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        if (_loaded && _items.isEmpty && _error == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('No transactions for this asset.'),
+          ),
+        for (final item in _items)
+          ActivityCard(activity: item, onTap: () => _openActivity(item)),
+        if (_error != null) ...[
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => _retryRefresh ? _refresh() : _load(),
+            child: const Text('Retry transactions'),
+          ),
+        ],
+        if (_loading && !_refreshing)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (_loaded && !_loading && _error == null && _offset < _count)
+          OutlinedButton(
+            onPressed: _load,
+            child: Text('Load more (${_items.length} of $_count)'),
+          ),
       ],
-      if (_loading)
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      if (_loaded && !_loading && _error == null && _offset < _count)
-        OutlinedButton(
-          onPressed: _load,
-          child: Text('Load more (${_items.length} of $_count)'),
-        ),
-    ],
+    ),
   );
 }

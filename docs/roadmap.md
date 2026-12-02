@@ -7,6 +7,8 @@ This roadmap separates implemented functionality from agreed development priorit
 ```text
 Dashboard
   Overview
+  Allocations
+  Invested vs Earned
 
 Portfolio
   Holdings
@@ -18,7 +20,7 @@ Settings
   About
 ```
 
-The AppBar three-dot dropdown selects the main section and includes Refresh. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard has no redundant single-item bottom navigation. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
+The AppBar three-dot dropdown selects the main section and includes Refresh. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard has three implemented subsections. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
 
 The foundations include server connectivity and authentication, shared portfolio data, an interactive return chart, holdings with an allocation chart, account details and balance history, paginated Activity, transaction details, account and temporary asset filters, appearance preferences and About. An allocation chart within Holdings is not a dedicated Allocations screen. See the [README](../README.md) for the current feature summary and [Architecture](architecture.md) for navigation and state ownership.
 
@@ -42,12 +44,12 @@ The write service and DTO infrastructure already contain update and delete suppo
 | Dashboard subsection | Status |
 |---|---|
 | Overview | Implemented |
-| Allocations | Planned |
-| Invested vs Earned | Planned |
+| Allocations | Implemented |
+| Invested vs Earned | Implemented |
 
-Initially, Dashboard Enhancement must use only information and REST capabilities available in **standard Ghostfolio**. Review the available data and semantics before implementing either planned subsection; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
+Initially, Dashboard Enhancement must use only information and REST capabilities available in **standard Ghostfolio**. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
 
-Further Ghostfolio-NG extensions will be evaluated separately. The existing activity creation integration already supports selected NG-specific capabilities, including tax fields and negative Cash balance confirmation. Additional NG extensions are not a prerequisite for Dashboard Enhancement. Planned subsections must not appear as empty navigation destinations before their functionality is implemented.
+Further Ghostfolio-NG extensions will be evaluated separately. The existing activity creation integration already supports selected NG-specific capabilities, including tax fields and negative Cash balance confirmation. Additional NG extensions are not a prerequisite for Dashboard Enhancement. Additional subsections must not appear as empty navigation destinations before their functionality is implemented.
 
 ## Subsequent development directions
 

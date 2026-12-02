@@ -21,11 +21,11 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview |
+| Dashboard | Overview, Allocations, Invested vs Earned |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section and offers Refresh. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders Overview directly, without a single-item bar. There is no top TabBar or swipe between main sections.
+The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section and offers Refresh. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders its three subsections with the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
 
 ### Definitions and state
 
@@ -54,7 +54,8 @@ Refresh dispatches according to the active destination:
 
 | Destination | Refresh behavior |
 |---|---|
-| Overview or Holdings | Reload the shared profile, portfolio details and performance history |
+| Overview, Invested vs Earned or Holdings | Reload the shared profile, portfolio details and performance history |
+| Allocations | Reload enriched portfolio details; preserve the current account and share compatible details with the shell |
 | Accounts | Increment the embedded Accounts page's refresh revision to reload its catalog |
 | Activity | Refresh the retained feed using its current filters |
 | Preferences or About | Refresh is disabled |
@@ -79,6 +80,14 @@ These are requests made by [lib/portfolio_client.dart](../lib/portfolio_client.d
 | Holding detail | `GET /api/v1/portfolio/holding/:dataSource/:symbol` |
 
 The client uses the `accounts` query parameter for portfolio details, performance and Activity filtering. Holding details are portfolio-wide; the Holdings page disables entry to them when an account filter is active rather than displaying global metrics as account-specific metrics. The Accounts catalog itself is not narrowed by the global account filter.
+
+## Detail refresh coordination
+
+Account Overview gestures await account detail, the global account catalog and the complete account activity summary before publishing the refreshed view. Catalog allocation takes precedence over a possibly normalized account-detail allocation. A missing catalog identity or failed required source produces a local error with Retry rather than a partial refresh. The initial route continues to use the account passed by the catalog. Account Balances refreshes only recorded balances; Account Activity reuses its existing feed indicator.
+
+Holding Analysis and Asset share a single pending refresh of portfolio details and instrument detail. The route publishes the matching position and detail together, retains the previous pair only within the same context and explicitly handles a removed position, including a holding-detail 404. Cash requests only portfolio details. No performance formula is synthesized and no independent history request is introduced.
+
+HoldingTransactions owns its scroll view and refresh indicator. Refresh starts at offset zero, preserves exact symbol/dataSource filters, replaces the prior page set on success and invalidates pending pagination via a generation. Session/instrument changes reset both data and indicator context. Refresh errors have an explicit first-page Retry; ordinary pagination errors retry the existing offset. All detail refreshes ignore late responses after context change or disposal.
 
 ## Activity write architecture
 

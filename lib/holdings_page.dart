@@ -15,6 +15,7 @@ class HoldingsPage extends StatelessWidget {
     required this.jwt,
     this.accountFiltered = false,
     this.client,
+    this.onRefresh,
   });
 
   final List<PortfolioHolding> holdings;
@@ -23,13 +24,15 @@ class HoldingsPage extends StatelessWidget {
   final String jwt;
   final bool accountFiltered;
   final PortfolioClient? client;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final sorted = [...holdings]
       ..sort((a, b) => (b.allocation ?? -1).compareTo(a.allocation ?? -1));
-    return ListView(
+    final list = ListView(
       key: const ValueKey('holdings-page'),
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
@@ -105,6 +108,15 @@ class HoldingsPage extends StatelessWidget {
           AllocationDonut(holdings: sorted),
         ],
       ],
+    );
+
+    final refresh = onRefresh;
+    if (refresh == null) return list;
+
+    return RefreshIndicator(
+      key: const ValueKey('holdings-pull-refresh'),
+      onRefresh: refresh,
+      child: list,
     );
   }
 }
