@@ -4,18 +4,18 @@ Spookyfolio is a native Flutter mobile client for [Ghostfolio](https://github.co
 
 The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-NG through native REST integration. Standard Ghostfolio capabilities are kept separate from Ghostfolio-NG-specific extensions.
 
-Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and deletion are planned user-facing features; their underlying service infrastructure is already present.
+Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** development version `0.1.1+35`. The Android build has been tested locally, but this source revision is not yet a published GitHub Release. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** release candidate `0.2.0+36`. The integrated application has passed automated and functional Android checks. The signed 0.2.0 release APK still requires device validation and approval before publication. See the [0.2.0 release notes](docs/releases/0.2.0.md). Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Implemented features
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
-- Dashboard Overview with server-reported portfolio values, selectable performance ranges and an interactive return chart.
+- Dashboard Overview, Allocations and Invested vs Earned, using server-reported values and a shared performance range.
 - Holdings with an allocation chart and read-only holding details and transactions.
 - Accounts overview and account details with Overview, Balances and Activity subsections.
 - Paginated Activity with transaction details, remote asset lookup and a temporary asset filter.
-- Authenticated activity creation for BUY, SELL, DIVIDEND, FEE and INTEREST, with a validated review and explicit Save action.
+- Authenticated activity creation and editing for BUY, SELL, DIVIDEND, FEE and INTEREST, with a validated review and explicit Save action; confirmed deletion from the main feed.
 - Optional account cash balance updates for eligible activities, with date and account restrictions.
 - Ghostfolio-NG-specific tax support and explicit negative Cash balance confirmation when required by the backend.
 - Shared account selection and server-side filtering for portfolio values, performance and Activity.
@@ -23,7 +23,7 @@ Activity creation is supported, including explicit save confirmation and backend
 
 Financial values and the displayed performance calculation method come from Ghostfolio; unavailable values are not replaced with invented zeros. Holding details are portfolio-wide and are disabled while an account filter is active.
 
-A dedicated Allocations screen, Invested vs Earned, advanced ROI / ROAI / PnL analysis, activity editing and deletion, and additional Ghostfolio-NG-specific functionality are not yet implemented. See the [Roadmap](docs/roadmap.md) for priorities.
+Advanced ROI / ROAI / PnL analysis and additional Ghostfolio-NG-specific functionality remain future work. See the [Roadmap](docs/roadmap.md) for priorities.
 
 ## Current navigation
 
@@ -31,13 +31,13 @@ The AppBar retains the application version title. Its **three-dot dropdown menu*
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview |
+| Dashboard | Overview, Allocations, Invested vs Earned |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard has no redundant single-item bottom navigation. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
+A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard, Portfolio and Settings each retain their own subsections. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
 
-Navigation preserves the selected account, performance range and loaded Activity pages. Refresh reloads portfolio data on Overview or Holdings, accounts on Accounts, and the feed on Activity; it is disabled in Settings.
+Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh is available on all 13 data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. Refresh is disabled in Settings. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
 ## Development prerequisites
 

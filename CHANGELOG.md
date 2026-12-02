@@ -1,6 +1,26 @@
 # Changelog
 
-## Unreleased — 0.1.1+35 development candidate
+## 0.2.0+36 — release candidate (publication pending)
+
+- Prepared version 0.2.0+36 for signed Android qualification; no dependency, SDK, signing configuration or publication workflow changes.
+- Includes activity EDIT/DELETE, uniform activity reviews and Cash handling, and pull-to-refresh across all 13 financial views. See the [official release notes](docs/releases/0.2.0.md).
+- The integrated 0.1.1+35 source passed 598 tests and functional Android checks. Three LIABILITY-specific device cases remain untested because no matching activities were available; automated regression coverage is accepted. LIABILITY editing remains unsupported.
+- The signed 0.2.0 APK requires device testing and explicit approval before publication.
+
+## 0.1.1+35 — qualified development candidate (not published)
+
+### Completion of activity management and detail refresh
+
+- Preserved transaction currency through EDIT, including nullable-currency fallback, and made account/note/NG-tax removal explicit according to the inspected API contracts.
+- Expanded all numeric prefill without scientific notation or arbitrary rounding; retained exact round-trip backend double values for EDIT.
+- Added pull-to-refresh to Account Overview and Balances and Holding Analysis, Asset, Activity and Cash, completing all 13 data views.
+- Coordinated account catalog allocation, account detail and financial summary; published holding snapshot and instrument detail together and handled removed positions.
+- Reset transaction pagination on refresh and rejected stale session, instrument and pagination responses.
+- Removed the unused activity-detail callback and temporary EDIT diagnostic logging; corrected misleading integration-test names.
+- Edit availability and the fresh GET response use the shared editor type definition. LIABILITY and unknown types do not enable editing; their display and DELETE authorization remain unchanged.
+- The project owner reported successful Android checks of BUY Edit availability, editor operation, DELETE cancellation without mutations and return to the feed in the combined candidate containing this contribution. The three LIABILITY-specific device checks were not run because no such activity was available; their automated regression coverage is accepted for this phase.
+- The project owner reported successful Android verification of all 13 pull-to-refresh views in the combined candidate. The feed gesture was also confirmed during the later type-guard smoke check. Standalone automated qualification of this refresh contribution is recorded separately.
+- The debug variant uses the separate `io.github.piggei.spookyfolio.debug` application ID. No release publication is implied.
 
 ### Added
 
@@ -21,7 +41,7 @@
 - Relevant Flutter widget, model, flow and HTTP integration tests passed.
 - Flutter static analysis and formatting checks passed.
 - Android development builds 0.1.1+33 and 0.1.1+34 were signed with the permanent release certificate and tested on a device. Build 34 includes the relocated status panel.
-- The final status-panel positioning change passed automated tests but requires a subsequent Android device build for final visual qualification.
+- At the earlier status-panel milestone, automated tests passed and final device qualification was pending. Subsequent combined-candidate device results and the accepted automated-only LIABILITY checks are recorded in the completion notes above.
 
 This development candidate is not yet a published GitHub Release.
 

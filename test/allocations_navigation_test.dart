@@ -159,7 +159,177 @@ String currentMarker(WidgetTester tester) => tester
     .single
     .name!;
 
+Future<void> pullAllocations(WidgetTester tester) async {
+  final page = find.byKey(const PageStorageKey('allocations-page'));
+
+  expect(page, findsOneWidget);
+
+  final scrollable = find
+      .descendant(
+        of: page,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      )
+      .first;
+
+  final position = tester.state<ScrollableState>(scrollable).position;
+
+  position.jumpTo(position.minScrollExtent);
+  await tester.pumpAndSettle();
+
+  expect(position.pixels, position.minScrollExtent);
+
+  final bounds = tester.getRect(page);
+  final gesture = await tester.startGesture(
+    Offset(bounds.left + 25, bounds.top + 55),
+  );
+
+  for (var i = 0; i < 10; i++) {
+    await gesture.moveBy(const Offset(0, 35));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+
+  await gesture.up();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
+  testWidgets('allocation gesture failure stops indicator and permits retry', (
+    tester,
+  ) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+    final pending = Completer<http.Response>();
+    api.allocations = (_) => pending.future;
+    await pullAllocations(tester);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    pending.complete(http.Response('', 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load allocations.'), findsOneWidget);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(tester.takeException(), isNull);
+    api.allocations = (_) async => response(body('Recovered allocation'));
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(currentMarker(tester), 'Recovered allocation');
+    expect(api.allocationRequests, hasLength(3));
+    expect(api.ordinaryDetails, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('allocation gesture preserves account filter', (tester) async {
+    final api = Api();
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await chooseAccount(tester);
+    await allocations(tester);
+
+    expect(api.allocationRequests, hasLength(1));
+
+    final profiles = api.count('/api/v1/user');
+    final performance = api.count('/api/v2/portfolio/performance');
+    final ordinary = api.ordinaryDetails;
+
+    api.allocations = (_) async => response(body('Gesture allocation'));
+
+    await pullAllocations(tester);
+    await tester.pumpAndSettle();
+
+    expect(api.allocationRequests, hasLength(2));
+    expect(api.allocationRequests.last.url.queryParameters, {
+      'withMarkets': 'true',
+      'accounts': account,
+    });
+    expect(currentMarker(tester), 'Gesture allocation');
+    expect(find.text('Account: Brokerage filter'), findsOneWidget);
+    expect(api.count('/api/v1/user'), profiles);
+    expect(api.count('/api/v2/portfolio/performance'), performance);
+    expect(api.ordinaryDetails, ordinary);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('allocation gesture retains content during pending refresh', (
+    tester,
+  ) async {
+    final api = Api();
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    final content = find.byType(AllocationsContent);
+    final originalState = tester.state(content);
+
+    final pending = Completer<http.Response>();
+    api.allocations = (_) => pending.future;
+
+    await pullAllocations(tester);
+
+    expect(api.allocationRequests, hasLength(2));
+    expect(content, findsOneWidget);
+    expect(tester.state(content), same(originalState));
+    expect(currentMarker(tester), 'Current allocation');
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('allocations-loading')), findsNothing);
+
+    pending.complete(response(body('Updated allocation')));
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'Updated allocation');
+    expect(tester.state(content), same(originalState));
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(api.allocationRequests, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('allocation gesture cannot publish previous account data', (
+    tester,
+  ) async {
+    final api = Api();
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    final old = Completer<http.Response>();
+    final filtered = Completer<http.Response>();
+
+    api.allocations = (request) =>
+        request.url.queryParameters['accounts'] == account
+        ? filtered.future
+        : old.future;
+
+    await pullAllocations(tester);
+
+    expect(api.allocationRequests, hasLength(2));
+    expect(currentMarker(tester), 'Current allocation');
+
+    await chooseAccount(tester, settle: false);
+
+    expect(api.allocationRequests, hasLength(3));
+
+    filtered.complete(response(body('Filtered allocation')));
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'Filtered allocation');
+    expect(find.text('Account: Brokerage filter'), findsOneWidget);
+
+    old.complete(response(body('Stale allocation')));
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'Filtered allocation');
+    expect(api.allocationRequests, hasLength(3));
+    expect(api.ordinaryDetails, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Dashboard navigation loads lazily and retains Allocations without duplicate requests',
     (tester) async {

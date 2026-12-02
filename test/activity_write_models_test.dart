@@ -91,6 +91,44 @@ void main() {
     expect(json.containsKey('tags'), isFalse);
   });
 
+  test('editable activity resolves nullable transaction currency', () {
+    final json = <String, dynamic>{
+      'id': '11111111-2222-3333-4444-555555555555',
+      'type': 'BUY',
+      'date': '2026-11-28T00:00:00.000Z',
+      'currency': null,
+      'quantity': 3,
+      'unitPrice': 99,
+      'fee': 1.25,
+      'assetProfile': {
+        'symbol': 'TEST',
+        'dataSource': 'YAHOO',
+        'currency': 'USD',
+      },
+    };
+
+    final inherited = EditableActivity.fromJson(json);
+    expect(inherited.currency, 'USD');
+    expect(inherited.assetCurrency, 'USD');
+
+    final explicit = EditableActivity.fromJson({...json, 'currency': 'EUR'});
+    expect(explicit.currency, 'EUR');
+    expect(explicit.assetCurrency, 'USD');
+
+    expect(
+      () => EditableActivity.fromJson({
+        ...json,
+        'assetProfile': {'symbol': 'TEST', 'dataSource': 'YAHOO'},
+      }),
+      throwsFormatException,
+    );
+
+    expect(
+      () => EditableActivity.fromJson({...json, 'currency': ''}),
+      throwsFormatException,
+    );
+  });
+
   test('editable activity reads original amounts and tag identifiers', () {
     final activity = EditableActivity.fromJson({
       'id': 'activity-1',

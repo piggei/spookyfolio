@@ -297,7 +297,337 @@ Future<void> _refresh(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class _GestureRefreshClient extends _FakePortfolioClient {
+  Completer<PortfolioAccountsCatalog>? pendingCatalog;
+  Completer<PortfolioSnapshot>? pendingDetails;
+
+  @override
+  Future<PortfolioAccountsCatalog> getAccountsCatalog({
+    required String serverUrl,
+    required String jwt,
+  }) {
+    final pending = pendingCatalog;
+    if (pending == null) {
+      return super.getAccountsCatalog(serverUrl: serverUrl, jwt: jwt);
+    }
+    catalogs++;
+    return pending.future;
+  }
+
+  @override
+  Future<PortfolioSnapshot> getDetails({
+    required String serverUrl,
+    required String jwt,
+  }) {
+    final pending = pendingDetails;
+    if (pending == null) {
+      return super.getDetails(serverUrl: serverUrl, jwt: jwt);
+    }
+    details++;
+    return pending.future;
+  }
+}
+
 void main() {
+  for (final accounts in [true, false]) {
+    testWidgets(
+      '${accounts ? 'Accounts' : 'Holdings'} gesture recovers after failure',
+      (tester) async {
+        final api = _GestureRefreshClient();
+        await tester.pumpWidget(_app(api));
+        await tester.pumpAndSettle();
+        await _section(tester, 'Portfolio');
+        await _destination(tester, accounts ? 'Accounts' : 'Holdings');
+        final catalog = Completer<PortfolioAccountsCatalog>();
+        final details = Completer<PortfolioSnapshot>();
+        if (accounts) {
+          api.pendingCatalog = catalog;
+        } else {
+          api.pendingDetails = details;
+        }
+        await tester.drag(
+          find.byKey(
+            ValueKey(accounts ? 'accounts-overview-page' : 'holdings-page'),
+          ),
+          const Offset(0, 350),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+        if (accounts) {
+          catalog.completeError(const PortfolioApiException('Offline'));
+          api.pendingCatalog = null;
+        } else {
+          details.completeError(const PortfolioApiException('Offline'));
+          api.pendingDetails = null;
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(RefreshProgressIndicator), findsNothing);
+        expect(
+          find.text(
+            accounts
+                ? 'Could not load accounts.'
+                : 'Could not update portfolio data.',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(accounts ? 'No accounts found.' : 'Holdings (0)'),
+          findsOneWidget,
+        );
+        expect(api.catalogs, accounts ? 3 : 0);
+        expect(api.details, accounts ? 1 : 3);
+        expect(api.activities, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final (destination, pageKey) in [
+    ('overview', 'overview-page'),
+    ('investedEarned', 'invested-earned-page'),
+  ]) {
+    testWidgets('dashboard pull-to-refresh reloads $destination', (
+      tester,
+    ) async {
+      final api = _FakePortfolioClient();
+
+      await tester.pumpWidget(_app(api));
+      await tester.pumpAndSettle();
+      await _section(tester, 'Dashboard');
+      final navigation = find.byKey(ValueKey('destination-$destination'));
+
+      expect(navigation, findsOneWidget);
+      await tester.ensureVisible(navigation);
+      await tester.tap(navigation);
+      await tester.pumpAndSettle();
+
+      expect(api.details, 1);
+
+      final range = find.widgetWithText(ChoiceChip, 'YTD');
+      await tester.ensureVisible(range);
+      await tester.tap(range);
+      await tester.pumpAndSettle();
+
+      expect(api.details, 2);
+      expect(api.ranges, ['max', 'ytd']);
+
+      final page = find.byKey(ValueKey(pageKey));
+      expect(page, findsOneWidget);
+
+      final scrollable = find
+          .descendant(
+            of: page,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+
+      final position = tester.state<ScrollableState>(scrollable).position;
+
+      position.jumpTo(position.minScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(position.pixels, position.minScrollExtent);
+
+      final bounds = tester.getRect(page);
+      final gesture = await tester.startGesture(
+        Offset(bounds.left + 25, bounds.top + 55),
+      );
+
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, 35));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(api.details, 3);
+      expect(api.profiles, 3);
+      expect(api.ranges, ['max', 'ytd', 'ytd']);
+      expect(api.catalogs, 0);
+      expect(api.activities, 0);
+      expect(tester.widget<ChoiceChip>(range).selected, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Holdings gesture keeps content visible without overlay', (
+    tester,
+  ) async {
+    final api = _GestureRefreshClient();
+
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Holdings');
+
+    final pending = Completer<PortfolioSnapshot>();
+    api.pendingDetails = pending;
+
+    await tester.drag(
+      find.byKey(const ValueKey('holdings-page')),
+      const Offset(0, 350),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(api.details, 2);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    expect(
+      find.byKey(const ValueKey('holdings-page')).hitTestable(),
+      findsOneWidget,
+    );
+
+    pending.complete(const PortfolioSnapshot(holdings: []));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(api.details, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pull-to-refresh reloads only Accounts', (tester) async {
+    final api = _FakePortfolioClient();
+
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Accounts');
+
+    expect(api.catalogs, 1);
+    expect(api.details, 1);
+    expect(find.text('No accounts found.'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const ValueKey('accounts-overview-page')),
+      const Offset(0, 350),
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.catalogs, 2);
+    expect(api.details, 1);
+    expect(api.profiles, 1);
+    expect(api.activities, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pull-to-refresh reloads the Holdings snapshot', (tester) async {
+    final api = _FakePortfolioClient();
+
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Holdings');
+
+    expect(api.details, 1);
+    expect(find.text('Holdings (0)'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const ValueKey('holdings-page')),
+      const Offset(0, 350),
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.details, 2);
+    expect(api.profiles, 2);
+    expect(api.ranges, ['max', 'max']);
+    expect(api.catalogs, 0);
+    expect(api.activities, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Accounts gesture awaits the pending catalog request', (
+    tester,
+  ) async {
+    final api = _GestureRefreshClient();
+
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Accounts');
+
+    final pending = Completer<PortfolioAccountsCatalog>();
+    api.pendingCatalog = pending;
+
+    await tester.drag(
+      find.byKey(const ValueKey('accounts-overview-page')),
+      const Offset(0, 350),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(api.catalogs, 2);
+    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+    pending.complete(
+      const PortfolioAccountsCatalog([
+        PortfolioAccount(
+          id: 'refreshed-account',
+          name: 'Updated account',
+          currency: 'EUR',
+        ),
+      ]),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Updated account'), findsOneWidget);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(api.catalogs, 2);
+    expect(api.details, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Holdings gesture awaits one shared snapshot request', (
+    tester,
+  ) async {
+    final api = _GestureRefreshClient();
+
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+    await _section(tester, 'Portfolio');
+    await _destination(tester, 'Holdings');
+
+    final pending = Completer<PortfolioSnapshot>();
+    api.pendingDetails = pending;
+
+    await tester.drag(
+      find.byKey(const ValueKey('holdings-page')),
+      const Offset(0, 350),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(api.details, 2);
+    expect(api.profiles, 2);
+
+    pending.complete(
+      const PortfolioSnapshot(
+        holdings: [
+          PortfolioHolding(symbol: 'TEST', name: 'Updated holding', value: 150),
+        ],
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Updated holding'), findsOneWidget);
+    expect(api.details, 2);
+    expect(api.profiles, 2);
+    expect(api.ranges, ['max', 'max']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'AppBar preserves its title and opens the menu with the three-dot icon',
     (tester) async {

@@ -1,3 +1,40 @@
+/// Types supported by the shared CREATE/EDIT form, independent of permissions
+/// and backend-specific tax/Cash capabilities. Other types remain readable.
+const activityEditorSupportedTypes = <String>[
+  'BUY',
+  'SELL',
+  'DIVIDEND',
+  'FEE',
+  'INTEREST',
+];
+
+bool isActivityEditorTypeSupported(String? type) =>
+    activityEditorSupportedTypes.contains(type);
+
+/// Expands the shortest round-trip double representation without rounding.
+String formatActivityNumber(num value) {
+  if (value == 0) return '0';
+  final text = value.toString();
+  if (!text.contains(RegExp('[eE]'))) {
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+  final parts = text.toLowerCase().split('e');
+  final negative = parts.first.startsWith('-');
+  final mantissa = negative ? parts.first.substring(1) : parts.first;
+  final dot = mantissa.indexOf('.');
+  final digits = mantissa.replaceAll('.', '');
+  final point = (dot < 0 ? mantissa.length : dot) + int.parse(parts.last);
+  final String result;
+  if (point <= 0) {
+    result = '0.${'0' * -point}$digits';
+  } else if (point >= digits.length) {
+    result = digits + '0' * (point - digits.length);
+  } else {
+    result = '${digits.substring(0, point)}.${digits.substring(point)}';
+  }
+  return '${negative ? '-' : ''}$result';
+}
+
 /// DTOs for Ghostfolio activity writes. These are deliberately independent
 /// of the read-only PortfolioActivity presentation model.
 class EditableActivity {
@@ -74,11 +111,16 @@ class EditableActivity {
     if (DateTime.tryParse(date) == null) {
       throw const FormatException('Invalid date');
     }
+    final transactionCurrency = json['currency'];
+    final currency = transactionCurrency == null
+        ? string(asset, 'currency')
+        : string(json, 'currency');
+
     return EditableActivity(
       id: string(json, 'id'),
       type: string(json, 'type'),
       date: date,
-      currency: string(json, 'currency'),
+      currency: currency,
       symbol: string(asset, 'symbol'),
       dataSource: string(asset, 'dataSource'),
       assetName: asset['name'] is String ? asset['name'] as String : null,
@@ -115,9 +157,12 @@ class ActivityWriteRequest {
     this.comment,
     this.accountId,
     this.customCurrency,
+    this.clearComment = false,
+    this.clearTax = false,
     this.updateAccountBalance,
   });
 
+  final bool clearComment, clearTax;
   final String type, date, currency, symbol, dataSource;
   final String quantity, unitPrice, fee;
   final String? tax, comment, accountId, customCurrency;
@@ -135,22 +180,28 @@ class ActivityWriteRequest {
     'LIABILITY',
   };
 
-  static num _amount(String input, String field) {
+  static num _amount(String input, String field, {bool updating = false}) {
     if (!_decimal.hasMatch(input)) {
       throw FormatException('Invalid $field');
     }
-    // JSON numeric values use binary floating point. Refuse inputs whose
-    // significant precision would be silently rounded at serialization.
     final digits = input.replaceFirst('.', '').replaceFirst(RegExp(r'^0+'), '');
-    if (digits.length > 15) {
-      throw FormatException('Excessive decimal precision in $field');
-    }
     final result = num.tryParse(input);
     if (result == null ||
         !result.isFinite ||
         result < 0 ||
         (result == 0 && digits.isNotEmpty)) {
       throw FormatException('Invalid $field');
+    }
+    // CREATE retains its existing precision bound. EDIT also accepts the
+    // exact shortest round-trip representation of an existing backend double.
+    String canonical(String text) => text.contains('.')
+        ? text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+        : text;
+    if (digits.length > 15 &&
+        (!updating ||
+            canonical(formatActivityNumber(result.toDouble())) !=
+                canonical(input))) {
+      throw FormatException('Excessive decimal precision in $field');
     }
     return result;
   }
@@ -183,6 +234,9 @@ class ActivityWriteRequest {
     String? activityId,
     bool clearAccount = false,
   }) {
+    if ((clearComment || clearTax) && activityId == null) {
+      throw const FormatException('Removal requires an existing activity');
+    }
     if (!_types.contains(type)) {
       throw const FormatException('Invalid activity type');
     }
@@ -220,11 +274,18 @@ class ActivityWriteRequest {
       'currency': currency,
       'symbol': symbol.trim(),
       'dataSource': dataSource,
-      'quantity': _amount(quantity, 'quantity'),
-      'unitPrice': _amount(unitPrice, 'unitPrice'),
-      'fee': _amount(fee, 'fee'),
-      if (tax != null) 'tax': _amount(tax!, 'tax'),
-      if (comment != null) 'comment': comment,
+      'quantity': _amount(quantity, 'quantity', updating: activityId != null),
+      'unitPrice': _amount(
+        unitPrice,
+        'unitPrice',
+        updating: activityId != null,
+      ),
+      'fee': _amount(fee, 'fee', updating: activityId != null),
+      if (clearTax) 'tax': 0,
+      if (!clearTax && tax != null)
+        'tax': _amount(tax!, 'tax', updating: activityId != null),
+      if (clearComment) 'comment': '',
+      if (!clearComment && comment != null) 'comment': comment,
       if (clearAccount) 'accountId': null,
       if (!clearAccount && accountId != null) 'accountId': accountId,
       if (customCurrency != null) 'customCurrency': customCurrency,

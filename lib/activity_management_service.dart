@@ -77,6 +77,7 @@ class ActivityManagementService {
     required ActivityWriteRequest request,
     bool clearAccount = false,
     CashWriteConfirmation? confirmation,
+    bool Function()? isSessionValid,
   }) async {
     final payload = request.toUpdateJson(
       activityId,
@@ -84,6 +85,11 @@ class ActivityManagementService {
     );
     if (confirmation != null) payload.addAll(confirmation.toJson());
     await _authorize(serverUrl: serverUrl, jwt: jwt, operation: 'update');
+
+    if (isSessionValid != null && !isSessionValid()) {
+      throw const ActivityCreateSessionExpiredException();
+    }
+
     return _writer.update(
       serverUrl: serverUrl,
       jwt: jwt,
@@ -97,8 +103,14 @@ class ActivityManagementService {
     required String jwt,
     required String activityId,
     CashWriteConfirmation? confirmation,
+    bool Function()? isSessionValid,
   }) async {
     await _authorize(serverUrl: serverUrl, jwt: jwt, operation: 'delete');
+
+    if (isSessionValid != null && !isSessionValid()) {
+      throw const ActivityCreateSessionExpiredException();
+    }
+
     return _writer.delete(
       serverUrl: serverUrl,
       jwt: jwt,

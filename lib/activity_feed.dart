@@ -159,7 +159,11 @@ class ActivityFeedState extends State<ActivityFeed> {
   }
 
   Future<void> _openActivity(PortfolioActivity activity) async {
-    await Navigator.of(context).push<void>(
+    final originalLease = widget.sessionLease;
+    final originalServerUrl = widget.serverUrl;
+    final originalJwt = widget.jwt;
+
+    final result = await Navigator.of(context).push<ActivityEditorResult>(
       MaterialPageRoute(
         builder: (_) => ActivityDetailPage(
           activityId: activity.id,
@@ -167,9 +171,24 @@ class ActivityFeedState extends State<ActivityFeed> {
           jwt: widget.jwt,
           baseCurrency: widget.baseCurrency,
           client: widget.client,
+          profile: widget.profile,
+          sessionLease: widget.sessionLease,
+          isGhostfolioNg: widget.isGhostfolioNg,
+          activityService: widget.activityService,
         ),
       ),
     );
+
+    if ((result == ActivityEditorResult.updated ||
+            result == ActivityEditorResult.deleted) &&
+        mounted &&
+        originalLease != null &&
+        originalLease.isValid &&
+        identical(originalLease, widget.sessionLease) &&
+        originalServerUrl == widget.serverUrl &&
+        originalJwt == widget.jwt) {
+      await refresh();
+    }
   }
 
   Future<void> _openDraftEditor() async {
@@ -283,93 +302,98 @@ class ActivityFeedState extends State<ActivityFeed> {
   @override
   Widget build(BuildContext context) {
     final more = _offset < _count;
-    return ListView(
-      key: const ValueKey('activity-page'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Activity ($_count)',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-            if (widget.profile != null)
-              IconButton(
-                key: const ValueKey('add-activity'),
-                tooltip: 'Add activity',
-                onPressed: _openDraftEditor,
-                icon: const Icon(Icons.add),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (widget.enableAssetFilter) ...[
+    return RefreshIndicator(
+      key: const ValueKey('activity-pull-refresh'),
+      onRefresh: refresh,
+      child: ListView(
+        key: const ValueKey('activity-page'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _openAssetFilter,
-                  icon: const Icon(Icons.filter_alt_outlined),
-                  label: Text(_assetName ?? 'Filter by asset'),
+                child: Text(
+                  'Activity ($_count)',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
-              if (_assetDataSource != null)
+              if (widget.profile != null)
                 IconButton(
-                  tooltip: 'Clear asset filter',
-                  onPressed: _removeAssetFilter,
-                  icon: const Icon(Icons.close),
+                  key: const ValueKey('add-activity'),
+                  tooltip: 'Add activity',
+                  onPressed: _openDraftEditor,
+                  icon: const Icon(Icons.add),
                 ),
             ],
           ),
-          if (_assetDataSource != null)
+          const SizedBox(height: 10),
+          if (widget.enableAssetFilter) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _openAssetFilter,
+                    icon: const Icon(Icons.filter_alt_outlined),
+                    label: Text(_assetName ?? 'Filter by asset'),
+                  ),
+                ),
+                if (_assetDataSource != null)
+                  IconButton(
+                    tooltip: 'Clear asset filter',
+                    onPressed: _removeAssetFilter,
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
+            ),
+            if (_assetDataSource != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  '$_assetSymbol · $_assetDataSource',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+          ],
+          if (_items.isEmpty && !_loading && _error == null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                '$_assetSymbol · $_assetDataSource',
-                style: Theme.of(context).textTheme.bodySmall,
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  _assetDataSource != null
+                      ? 'No transactions for this asset.'
+                      : 'No transactions yet.',
+                ),
               ),
             ),
-        ],
-        if (_items.isEmpty && !_loading && _error == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                _assetDataSource != null
-                    ? 'No transactions for this asset.'
-                    : 'No transactions yet.',
-              ),
+          for (final activity in _items)
+            ActivityCard(
+              activity: activity,
+              onTap: () => _openActivity(activity),
             ),
-          ),
-        for (final activity in _items)
-          ActivityCard(
-            activity: activity,
-            onTap: () => _openActivity(activity),
-          ),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-          TextButton(
-            onPressed: _loading ? null : _load,
-            child: const Text('Retry'),
-          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            TextButton(
+              onPressed: _loading ? null : _load,
+              child: const Text('Retry'),
+            ),
+          ],
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (more && !_loading && _error == null)
+            OutlinedButton(
+              onPressed: _load,
+              child: Text('Load more (${_items.length} of $_count)'),
+            ),
         ],
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        if (more && !_loading && _error == null)
-          OutlinedButton(
-            onPressed: _load,
-            child: Text('Load more (${_items.length} of $_count)'),
-          ),
-      ],
+      ),
     );
   }
 }

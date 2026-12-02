@@ -33,6 +33,12 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<AccountFinancialSummary>? _financialSummary;
 
   int _section = 0;
+  int _contextRevision = 0;
+  PortfolioAccount? _catalogAccount;
+  Future<PortfolioAccount>? _pendingOverview;
+  Future<PortfolioAccount>? _gestureOverview;
+  Future<PortfolioAccountBalances>? _pendingBalances;
+  Future<PortfolioAccountBalances>? _gestureBalances;
 
   PortfolioClient get _api => widget.client ?? PortfolioClient();
 
@@ -40,6 +46,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   void initState() {
     super.initState();
     _pages = PageController();
+    _catalogAccount = widget.account;
     _loadAccount();
   }
 
@@ -50,6 +57,12 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     if (oldWidget.account.id != widget.account.id ||
         oldWidget.serverUrl != widget.serverUrl ||
         oldWidget.jwt != widget.jwt) {
+      _contextRevision++;
+      _catalogAccount = widget.account;
+      _pendingOverview = null;
+      _gestureOverview = null;
+      _pendingBalances = null;
+      _gestureBalances = null;
       _loadAccount();
       _balances = null;
       _financialSummary = null;
@@ -86,11 +99,97 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     );
   }
 
+  Future<void> _refreshOverview({bool gesture = false}) async {
+    if (!mounted) return;
+    var request = _pendingOverview;
+    if (request == null) {
+      final revision = _contextRevision;
+      final api = _api;
+      final server = widget.serverUrl;
+      final jwt = widget.jwt;
+      final id = widget.account.id;
+      late Future<PortfolioAccount> next;
+      next = () async {
+        final values = await Future.wait<Object>([
+          api.getAccountById(serverUrl: server, jwt: jwt, accountId: id),
+          api.getAccountsCatalog(serverUrl: server, jwt: jwt),
+          loadAccountFinancialSummary(
+            client: api,
+            serverUrl: server,
+            jwt: jwt,
+            accountId: id,
+          ),
+        ]);
+        final account = values[0] as PortfolioAccount;
+        if (account.id != id) {
+          throw const FormatException('Account identity mismatch');
+        }
+        final catalog = values[1] as PortfolioAccountsCatalog;
+        final matches = catalog.accounts.where((account) => account.id == id);
+        if (matches.length != 1) {
+          throw const FormatException('Account missing from catalog');
+        }
+        if (mounted &&
+            revision == _contextRevision &&
+            identical(_account, next)) {
+          _catalogAccount = matches.single;
+          _financialSummary = Future.value(
+            values[2] as AccountFinancialSummary,
+          );
+        }
+        return account;
+      }();
+      request = next;
+      setState(() {
+        _account = next;
+        _pendingOverview = next;
+        _gestureOverview = gesture ? next : null;
+      });
+    }
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder displays errors; never publish partial enrichment.
+    } finally {
+      if (mounted && identical(_pendingOverview, request)) {
+        setState(() {
+          _pendingOverview = null;
+          _gestureOverview = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _refreshBalances({bool gesture = false}) async {
+    if (!mounted) return;
+    var request = _pendingBalances;
+    if (request == null) {
+      setState(() {
+        _loadBalances();
+        request = _balances!;
+        _pendingBalances = request;
+        _gestureBalances = gesture ? request : null;
+      });
+    }
+    try {
+      await request;
+    } catch (_) {
+      // The FutureBuilder displays the request error.
+    } finally {
+      if (mounted && identical(_pendingBalances, request)) {
+        setState(() {
+          _pendingBalances = null;
+          _gestureBalances = null;
+        });
+      }
+    }
+  }
+
   void _refresh() {
     if (_section == 0) {
-      setState(_loadAccount);
+      _refreshOverview();
     } else if (_section == 1) {
-      setState(_loadBalances);
+      _refreshBalances();
     } else {
       _activityKey.currentState?.refresh();
     }
@@ -152,14 +251,15 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     return FutureBuilder<PortfolioAccount>(
       future: _account,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (snapshot.connectionState != ConnectionState.done &&
+            !(identical(_gestureOverview, _account) && snapshot.hasData)) {
           return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError) {
           return _errorPage(
             'Could not load account details.',
-            () => setState(_loadAccount),
+            () => _refreshOverview(),
           );
         }
 
@@ -168,7 +268,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
         if (account.id != widget.account.id) {
           return _errorPage(
             'Account details do not match the selected account.',
-            () => setState(_loadAccount),
+            () => _refreshOverview(),
           );
         }
 
@@ -178,111 +278,116 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
           jwt: widget.jwt,
           accountId: account.id,
         );
-        return ListView(
-          key: const ValueKey('account-detail-overview'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            Text(
-              account.name,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            if (account.platformName != null) Text(account.platformName!),
-            const SizedBox(height: 16),
-            Text(
-              'Account details',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            _metric('Currency', account.currency),
-            if (account.balance != null)
-              _metric(
-                'Cash balance',
-                _money(account.balance, account.currency),
+        return RefreshIndicator(
+          key: const ValueKey('account-overview-pull-refresh'),
+          onRefresh: () => _refreshOverview(gesture: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            key: const ValueKey('account-detail-overview'),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              Text(
+                account.name,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-            if (account.value != null)
-              _metric(
-                'Holdings value',
-                _money(account.value, widget.baseCurrency),
+              if (account.platformName != null) Text(account.platformName!),
+              const SizedBox(height: 16),
+              Text(
+                'Account details',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            if ((widget.account.allocation ?? account.allocation) != null)
-              _metric(
-                'Portfolio allocation',
-                _percent(widget.account.allocation ?? account.allocation),
-              ),
-            if (account.activitiesCount != null)
-              _metric('Transactions', account.activitiesCount.toString()),
-            FutureBuilder<AccountFinancialSummary>(
-              future: _financialSummary,
-              builder: (context, summarySnapshot) {
-                final summary = summarySnapshot.data;
-                final taxesReconciled =
-                    account.dividends != null &&
-                    summary?.dividendTaxes != null &&
-                    summary?.dividendGross != null &&
-                    dividendsReconcile(
-                      account.dividends!,
-                      summary!.dividendGross!,
-                    );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (summary?.tradingFees != null) ...[
-                      const Divider(height: 24),
-                      Text(
-                        'Fees paid',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      _metric(
-                        'Trading fees',
-                        _money(summary!.tradingFees, widget.baseCurrency),
-                      ),
-                    ],
-                    if (account.interest != null) ...[
-                      const Divider(height: 24),
-                      Text(
-                        'Interest',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      _metric(
-                        'Interest received',
-                        _money(account.interest, widget.baseCurrency),
-                      ),
-                    ],
-                    if (account.dividends != null) ...[
-                      const Divider(height: 24),
-                      Text(
-                        'Dividends',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      _metric(
-                        'Gross dividends',
-                        _money(account.dividends, widget.baseCurrency),
-                      ),
-                      if (taxesReconciled) ...[
-                        _metric(
-                          'Of which taxes',
-                          _money(summary.dividendTaxes, widget.baseCurrency),
+              const SizedBox(height: 8),
+              _metric('Currency', account.currency),
+              if (account.balance != null)
+                _metric(
+                  'Cash balance',
+                  _money(account.balance, account.currency),
+                ),
+              if (account.value != null)
+                _metric(
+                  'Holdings value',
+                  _money(account.value, widget.baseCurrency),
+                ),
+              if ((_catalogAccount?.allocation ?? account.allocation) != null)
+                _metric(
+                  'Portfolio allocation',
+                  _percent(_catalogAccount?.allocation ?? account.allocation),
+                ),
+              if (account.activitiesCount != null)
+                _metric('Transactions', account.activitiesCount.toString()),
+              FutureBuilder<AccountFinancialSummary>(
+                future: _financialSummary,
+                builder: (context, summarySnapshot) {
+                  final summary = summarySnapshot.data;
+                  final taxesReconciled =
+                      account.dividends != null &&
+                      summary?.dividendTaxes != null &&
+                      summary?.dividendGross != null &&
+                      dividendsReconcile(
+                        account.dividends!,
+                        summary!.dividendGross!,
+                      );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (summary?.tradingFees != null) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'Fees paid',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                         _metric(
-                          'Net dividends',
-                          _money(
-                            account.dividends! - summary.dividendTaxes!,
-                            widget.baseCurrency,
-                          ),
+                          'Trading fees',
+                          _money(summary!.tradingFees, widget.baseCurrency),
                         ),
                       ],
+                      if (account.interest != null) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'Interest',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        _metric(
+                          'Interest received',
+                          _money(account.interest, widget.baseCurrency),
+                        ),
+                      ],
+                      if (account.dividends != null) ...[
+                        const Divider(height: 24),
+                        Text(
+                          'Dividends',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        _metric(
+                          'Gross dividends',
+                          _money(account.dividends, widget.baseCurrency),
+                        ),
+                        if (taxesReconciled) ...[
+                          _metric(
+                            'Of which taxes',
+                            _money(summary.dividendTaxes, widget.baseCurrency),
+                          ),
+                          _metric(
+                            'Net dividends',
+                            _money(
+                              account.dividends! - summary.dividendTaxes!,
+                              widget.baseCurrency,
+                            ),
+                          ),
+                        ],
+                      ],
                     ],
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Cash balance is shown in the account currency. '
-              'Holdings value and dividends are shown in the '
-              'portfolio base currency.',
-            ),
-          ],
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Cash balance is shown in the account currency. '
+                'Holdings value and dividends are shown in the '
+                'portfolio base currency.',
+              ),
+            ],
+          ),
         );
       },
     );
@@ -298,75 +403,81 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     return FutureBuilder<PortfolioAccountBalances>(
       future: future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (snapshot.connectionState != ConnectionState.done &&
+            !(identical(_gestureBalances, _balances) && snapshot.hasData)) {
           return const Center(child: CircularProgressIndicator());
         }
 
         if (snapshot.hasError) {
           return _errorPage(
             'Could not load account balance history.',
-            () => setState(_loadBalances),
+            () => _refreshBalances(),
           );
         }
 
         final balances = [...snapshot.requireData.balances]
           ..sort((a, b) => b.date.compareTo(a.date));
 
-        return ListView(
-          key: const ValueKey('account-detail-balances'),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            Text(
-              'Balance history (${balances.length})',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'These are recorded account balances, '
-              'not necessarily deposits or withdrawals.',
-            ),
-            const SizedBox(height: 12),
-            if (balances.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No recorded balances.'),
+        return RefreshIndicator(
+          key: const ValueKey('account-balances-pull-refresh'),
+          onRefresh: () => _refreshBalances(gesture: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            key: const ValueKey('account-detail-balances'),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              Text(
+                'Balance history (${balances.length})',
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
-            for (final balance in balances)
-              Card(
-                key: ValueKey('balance-${balance.id}'),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _date(balance.date),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      _metric(
-                        'Balance',
-                        _money(balance.value, widget.account.currency),
-                      ),
-                      if (widget.baseCurrency.isNotEmpty)
+              const SizedBox(height: 8),
+              const Text(
+                'These are recorded account balances, '
+                'not necessarily deposits or withdrawals.',
+              ),
+              const SizedBox(height: 12),
+              if (balances.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('No recorded balances.'),
+                ),
+              for (final balance in balances)
+                Card(
+                  key: ValueKey('balance-${balance.id}'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _date(balance.date),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
                         _metric(
-                          'Base currency value',
-                          _money(
-                            balance.valueInBaseCurrency,
-                            widget.baseCurrency,
+                          'Balance',
+                          _money(balance.value, widget.account.currency),
+                        ),
+                        if (widget.baseCurrency.isNotEmpty)
+                          _metric(
+                            'Base currency value',
+                            _money(
+                              balance.valueInBaseCurrency,
+                              widget.baseCurrency,
+                            ),
                           ),
-                        ),
-                      if (balance.comment != null &&
-                          balance.comment!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(balance.comment!),
-                        ),
-                    ],
+                        if (balance.comment != null &&
+                            balance.comment!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(balance.comment!),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );

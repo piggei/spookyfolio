@@ -52,8 +52,10 @@ class _MobileShellState extends State<MobileShell> {
   int _accountsRefreshRevision = 0;
   bool _allocationsRequested = false;
   Future<PortfolioSnapshot>? _allocationsData;
+  Future<PortfolioSnapshot>? _gestureAllocations;
   int _snapshotRevision = 0;
   bool _snapshotPending = false;
+  Future<_Snapshot>? _gestureSnapshot;
   String _range = 'max';
   String? _accountId;
   String? _accountName;
@@ -222,6 +224,37 @@ class _MobileShellState extends State<MobileShell> {
     _requestAllocations();
   });
 
+  Future<void> _refreshAllocationsFromGesture() async {
+    if (!mounted) return;
+
+    if (_gestureAllocations != null &&
+        identical(_gestureAllocations, _allocationsData)) {
+      try {
+        await _gestureAllocations;
+      } catch (_) {
+        // The page displays the request error.
+      }
+      return;
+    }
+
+    late Future<PortfolioSnapshot> request;
+
+    setState(() {
+      request = _requestAllocations();
+      _gestureAllocations = request;
+    });
+
+    try {
+      await request;
+    } catch (_) {
+      // The page displays the request error.
+    } finally {
+      if (mounted && identical(_gestureAllocations, request)) {
+        setState(() => _gestureAllocations = null);
+      }
+    }
+  }
+
   void _changeRange(String range) {
     if (range == _range) return;
     setState(() {
@@ -333,6 +366,11 @@ class _MobileShellState extends State<MobileShell> {
                                   contextRevision:
                                       '$_sessionRevision:${_accountId ?? 'all'}',
                                   onRetry: _refreshAllocations,
+                                  onRefresh: _refreshAllocationsFromGesture,
+                                  refreshingFromGesture: identical(
+                                    _gestureAllocations,
+                                    _allocationsData,
+                                  ),
                                 ),
                                 _Destination.holdings => _holdings(data),
                                 _Destination.accounts => AccountsPage(
@@ -368,7 +406,8 @@ class _MobileShellState extends State<MobileShell> {
                       ),
                     ),
                   ),
-                  if (loading || snapshot.hasError)
+                  if ((loading && !identical(_gestureSnapshot, _data)) ||
+                      snapshot.hasError)
                     Positioned.fill(
                       child: ColoredBox(
                         color: Theme.of(context).colorScheme.surface,
@@ -594,8 +633,9 @@ class _MobileShellState extends State<MobileShell> {
             .toList() ??
         <PortfolioPoint>[];
     points.sort((a, b) => a.date.compareTo(b.date));
-    return ListView(
+    final list = ListView(
       key: const ValueKey('overview-page'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
       children: [
         if (_accountName != null) ...[
@@ -663,6 +703,12 @@ class _MobileShellState extends State<MobileShell> {
         ],
       ],
     );
+
+    return RefreshIndicator(
+      key: const ValueKey('overview-pull-refresh'),
+      onRefresh: _refreshPortfolioFromGesture,
+      child: list,
+    );
   }
 
   Widget _rangeSelector() => SingleChildScrollView(
@@ -682,26 +728,34 @@ class _MobileShellState extends State<MobileShell> {
     ),
   );
 
-  Widget _investedEarned(_Snapshot data) => ListView(
-    key: const ValueKey('invested-earned-page'),
-    padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-    children: [
-      Text('Invested vs Earned', style: Theme.of(context).textTheme.titleLarge),
-      if (_accountName != null) Text('Account: $_accountName'),
-      const SizedBox(height: 12),
-      _rangeSelector(),
-      const SizedBox(height: 14),
-      if (data.historyIssue != null)
-        Text(data.historyIssue!)
-      else if (data.history == null)
-        const Text('Historical monetary data unavailable')
-      else
-        InteractiveInvestedEarnedChart(
-          history: data.history!,
-          baseCurrency: data.profile.baseCurrency,
-          contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:$_range',
+  Widget _investedEarned(_Snapshot data) => RefreshIndicator(
+    key: const ValueKey('invested-earned-pull-refresh'),
+    onRefresh: _refreshPortfolioFromGesture,
+    child: ListView(
+      key: const ValueKey('invested-earned-page'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+      children: [
+        Text(
+          'Invested vs Earned',
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-    ],
+        if (_accountName != null) Text('Account: $_accountName'),
+        const SizedBox(height: 12),
+        _rangeSelector(),
+        const SizedBox(height: 14),
+        if (data.historyIssue != null)
+          Text(data.historyIssue!)
+        else if (data.history == null)
+          const Text('Historical monetary data unavailable')
+        else
+          InteractiveInvestedEarnedChart(
+            history: data.history!,
+            baseCurrency: data.profile.baseCurrency,
+            contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:$_range',
+          ),
+      ],
+    ),
   );
 
   Widget _tile(String label, String value, double width) {
@@ -728,6 +782,29 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  Future<void> _refreshPortfolioFromGesture() async {
+    if (!mounted) return;
+
+    if (!_snapshotPending) {
+      setState(() {
+        _refresh();
+        _gestureSnapshot = _data;
+      });
+    }
+
+    final request = _data;
+
+    try {
+      await request;
+    } catch (_) {
+      // The snapshot FutureBuilder handles request errors.
+    } finally {
+      if (identical(_gestureSnapshot, request)) {
+        _gestureSnapshot = null;
+      }
+    }
+  }
+
   Widget _holdings(_Snapshot data) => HoldingsPage(
     holdings: data.details.holdings,
     baseCurrency: data.profile.baseCurrency ?? '',
@@ -735,6 +812,7 @@ class _MobileShellState extends State<MobileShell> {
     jwt: widget.jwt,
     client: widget.client,
     accountFiltered: _accountId != null,
+    onRefresh: _refreshPortfolioFromGesture,
   );
 
   Widget _settings(_Snapshot data) => ListView(
