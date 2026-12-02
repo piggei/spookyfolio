@@ -4,6 +4,7 @@
 
 ### Added
 
+- The debug variant uses the separate `io.github.piggei.spookyfolio.debug` application ID. No release publication is implied.
 - Optional Update Cash Balance during activity creation, subject to date and account eligibility.
 - A transaction-style activity review with account names instead of internal identifiers.
 - Financial review presentation for BUY, SELL, DIVIDEND, FEE and INTEREST.
