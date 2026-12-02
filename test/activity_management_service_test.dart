@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:spookyfolio/activity_backend_capabilities.dart';
+import 'package:spookyfolio/activity_create_coordinator.dart';
 import 'package:spookyfolio/activity_management_service.dart';
 import 'package:spookyfolio/activity_write_client.dart';
 import 'package:spookyfolio/activity_write_models.dart';
@@ -249,6 +251,94 @@ void main() {
     expect(profileReads, 1);
     expect(writes, 1);
   });
+
+  test('DELETE does not send HTTP request after session expires during authorization', () async {
+    final authorization = Completer<GhostfolioProfile>();
+    var writes = 0;
+
+    final reader = _DelayedUpdateProfileClient(authorization.future);
+
+    final writer = ActivityWriteClient(
+      clientFactory: () => MockClient((req) async {
+        writes++;
+        fail('DELETE must not be sent after session expiration');
+      }),
+    );
+
+    var sessionValid = true;
+
+    final pending = ActivityManagementService(reader: reader, writer: writer)
+        .delete(
+          serverUrl: server,
+          jwt: 'jwt',
+          activityId: id,
+          isSessionValid: () => sessionValid,
+        );
+
+    sessionValid = false;
+
+    authorization.complete(
+      const GhostfolioProfile(
+        id: 'user',
+        isRestrictedView: false,
+        permissions: ['deleteActivity'],
+        scopes: ['activity:delete'],
+      ),
+    );
+
+    await expectLater(
+      pending,
+      throwsA(isA<ActivityCreateSessionExpiredException>()),
+    );
+
+    expect(writes, 0);
+  });
+
+  test(
+    'UPDATE does not send PUT after session expires during authorization',
+    () async {
+      final authorization = Completer<GhostfolioProfile>();
+      var writes = 0;
+
+      final reader = _DelayedUpdateProfileClient(authorization.future);
+
+      final writer = ActivityWriteClient(
+        clientFactory: () => MockClient((req) async {
+          writes++;
+          fail('PUT must not be sent after session expiration');
+        }),
+      );
+
+      var sessionValid = true;
+
+      final pending = ActivityManagementService(reader: reader, writer: writer)
+          .update(
+            serverUrl: server,
+            jwt: 'jwt',
+            activityId: id,
+            request: request,
+            isSessionValid: () => sessionValid,
+          );
+
+      sessionValid = false;
+
+      authorization.complete(
+        const GhostfolioProfile(
+          id: 'user',
+          isRestrictedView: false,
+          permissions: ['updateActivity'],
+          scopes: ['activity:update'],
+        ),
+      );
+
+      await expectLater(
+        pending,
+        throwsA(isA<ActivityCreateSessionExpiredException>()),
+      );
+
+      expect(writes, 0);
+    },
+  );
 
   test('authorized PUT preserves tag omission and account clearing', () async {
     var writes = 0;
@@ -498,4 +588,16 @@ void main() {
     expect(reads, 1);
     expect(writes, 1);
   });
+}
+
+class _DelayedUpdateProfileClient extends PortfolioClient {
+  _DelayedUpdateProfileClient(this.profileFuture);
+
+  final Future<GhostfolioProfile> profileFuture;
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) => profileFuture;
 }

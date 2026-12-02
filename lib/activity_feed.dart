@@ -159,7 +159,11 @@ class ActivityFeedState extends State<ActivityFeed> {
   }
 
   Future<void> _openActivity(PortfolioActivity activity) async {
-    await Navigator.of(context).push<void>(
+    final originalLease = widget.sessionLease;
+    final originalServerUrl = widget.serverUrl;
+    final originalJwt = widget.jwt;
+
+    final result = await Navigator.of(context).push<ActivityEditorResult>(
       MaterialPageRoute(
         builder: (_) => ActivityDetailPage(
           activityId: activity.id,
@@ -167,9 +171,24 @@ class ActivityFeedState extends State<ActivityFeed> {
           jwt: widget.jwt,
           baseCurrency: widget.baseCurrency,
           client: widget.client,
+          profile: widget.profile,
+          sessionLease: widget.sessionLease,
+          isGhostfolioNg: widget.isGhostfolioNg,
+          activityService: widget.activityService,
         ),
       ),
     );
+
+    if ((result == ActivityEditorResult.updated ||
+            result == ActivityEditorResult.deleted) &&
+        mounted &&
+        originalLease != null &&
+        originalLease.isValid &&
+        identical(originalLease, widget.sessionLease) &&
+        originalServerUrl == widget.serverUrl &&
+        originalJwt == widget.jwt) {
+      await refresh();
+    }
   }
 
   Future<void> _openDraftEditor() async {

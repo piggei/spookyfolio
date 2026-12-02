@@ -32,12 +32,9 @@ The creation flow supports eligible account cash balance updates. Ghostfolio-NG 
 
 The following work remains:
 
-- User-facing editing of existing activities.
-- User-facing deletion with explicit confirmation.
-- Integration and regression testing for update and delete operations.
 - Additional account cash management workflows beyond activity creation.
 
-The write service and DTO infrastructure already contain update and delete support. This does not mean that the corresponding user-facing workflows are complete.
+Editing and explicitly confirmed deletion from the main feed are implemented and covered by integration and regression tests. Final device qualification of newly added detail refreshes is recorded separately from automated coverage.
 
 ## Dashboard Enhancement
 

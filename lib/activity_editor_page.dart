@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'activity_session_lease.dart';
 
 import 'activity_create_flow.dart';
+import 'activity_update_flow.dart';
 import 'activity_create_route.dart';
 import 'activity_editor_result.dart';
 import 'activity_management_service.dart';
@@ -29,6 +30,7 @@ class ActivityEditorPage extends StatefulWidget {
     this.onDraftReady,
     this.onResultChanged,
     this.activityService,
+    this.initialActivity,
   });
 
   final String serverUrl;
@@ -43,13 +45,14 @@ class ActivityEditorPage extends StatefulWidget {
   final ValueChanged<ActivityWriteRequest>? onDraftReady;
   final ValueChanged<ActivityEditorResult?>? onResultChanged;
   final ActivityManagementService? activityService;
+  final EditableActivity? initialActivity;
 
   @override
   State<ActivityEditorPage> createState() => _ActivityEditorPageState();
 }
 
 class _ActivityEditorPageState extends State<ActivityEditorPage> {
-  static const _types = ['BUY', 'SELL', 'DIVIDEND', 'FEE', 'INTEREST'];
+  static const _types = activityEditorSupportedTypes;
   final _form = GlobalKey<FormState>();
   final _date = TextEditingController();
   final _name = TextEditingController();
@@ -66,6 +69,11 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   String? _error;
   ActivityEditorResult? _navigationResult;
   bool _updateAccountBalance = false;
+
+  bool get _editing => widget.initialActivity != null;
+
+  bool get _unsupportedActivityType =>
+      _editing && !isActivityEditorTypeSupported(widget.initialActivity!.type);
 
   bool get _manual => _type == 'FEE' || _type == 'INTEREST';
 
@@ -99,19 +107,48 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   @override
   void initState() {
     super.initState();
-    _accountId = widget.initialAccountId;
+    final original = widget.initialActivity;
+    _accountId = original?.accountId ?? widget.initialAccountId;
+
+    if (original != null && !_unsupportedActivityType) {
+      _type = original.type;
+      _date.text = original.date.substring(0, 10);
+      _quantity.text = formatActivityNumber(original.quantity);
+      _unitPrice.text = formatActivityNumber(original.unitPrice);
+      _fee.text = formatActivityNumber(original.fee);
+      _tax.text = original.tax == null
+          ? ''
+          : formatActivityNumber(original.tax!);
+      _notes.text = original.comment ?? '';
+
+      if (_manual) {
+        _name.text = original.symbol;
+      } else {
+        _asset = AssetLookupItem(
+          symbol: original.symbol,
+          dataSource: original.dataSource,
+          currency: original.assetCurrency ?? original.currency,
+          name: original.assetName,
+        );
+      }
+    }
+
     final client = widget.client ?? PortfolioClient();
-    _accounts = widget.accounts != null
+    _accounts = _unsupportedActivityType
+        ? Future.value(const PortfolioAccountsCatalog([]))
+        : widget.accounts != null
         ? Future.value(PortfolioAccountsCatalog(widget.accounts!))
         : client.getAccountsCatalog(
             serverUrl: widget.serverUrl,
             jwt: widget.jwt,
           );
-    final today = DateTime.now();
-    _date.text =
-        '${today.year.toString().padLeft(4, '0')}-'
-        '${today.month.toString().padLeft(2, '0')}-'
-        '${today.day.toString().padLeft(2, '0')}';
+    if (original == null) {
+      final today = DateTime.now();
+      _date.text =
+          '${today.year.toString().padLeft(4, '0')}-'
+          '${today.month.toString().padLeft(2, '0')}-'
+          '${today.day.toString().padLeft(2, '0')}';
+    }
   }
 
   @override
@@ -144,6 +181,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   }
 
   String get _effectiveCurrency {
+    if (_editing) return widget.initialActivity!.currency;
     if (!_manual) {
       return _asset?.currency ?? '';
     }
@@ -251,7 +289,15 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   );
 
   Future<void> _preview() async {
+    if (_unsupportedActivityType) return;
     if (!(_form.currentState?.validate() ?? false)) return;
+
+    if (_editing && widget.sessionLease?.isValid != true) {
+      setState(() {
+        _error = 'Activity write session is unavailable.';
+      });
+      return;
+    }
     try {
       final asset = _asset;
       if (!_manual && (asset == null || !asset.canFilter)) {
@@ -266,18 +312,37 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         quantity: _quantity.text.trim(),
         unitPrice: _unitPrice.text.trim(),
         fee: _fee.text.trim(),
-        updateAccountBalance: _canUpdateAccountBalance
-            ? _updateAccountBalance
-            : false,
-        tax: _tax.text.trim().isEmpty ? null : _tax.text.trim(),
+        updateAccountBalance: _editing
+            ? (_canUpdateAccountBalance && _updateAccountBalance ? true : null)
+            : (_canUpdateAccountBalance ? _updateAccountBalance : false),
+        tax: !widget.isGhostfolioNg || _tax.text.trim().isEmpty
+            ? null
+            : _tax.text.trim(),
+        clearTax:
+            _editing &&
+            widget.isGhostfolioNg &&
+            widget.initialActivity!.tax != null &&
+            _tax.text.trim().isEmpty,
+        clearComment:
+            _editing &&
+            widget.initialActivity!.comment != null &&
+            _notes.text.trim().isEmpty,
         comment: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         accountId: _accountId,
       );
-      final payload = request.toCreateJson();
       final capabilities = widget.isGhostfolioNg
           ? ActivityBackendCapabilities.ghostfolioNg
           : ActivityBackendCapabilities.standard;
-      capabilities.validateCreatePayload(payload);
+
+      if (_editing) {
+        request.toUpdateJson(
+          widget.initialActivity!.id,
+          clearAccount:
+              widget.initialActivity!.accountId != null && _accountId == null,
+        );
+      } else {
+        capabilities.validateCreatePayload(request.toCreateJson());
+      }
       setState(() => _error = null);
       widget.onDraftReady?.call(request);
 
@@ -289,6 +354,45 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
             break;
           }
         }
+      }
+
+      if (_editing) {
+        if (_accountId != null && accountName == null) {
+          accountName = 'Original account (unavailable)';
+        }
+        final original = widget.initialActivity!;
+        final lease = widget.sessionLease!;
+
+        final result = await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (_) => ActivityUpdateFlow(
+              activityId: original.id,
+              request: request,
+              clearAccount: original.accountId != null && _accountId == null,
+              serverUrl: widget.serverUrl,
+              jwt: widget.jwt,
+              sessionLease: lease,
+              service:
+                  widget.activityService ??
+                  ActivityManagementService(reader: widget.client),
+              accountName: accountName,
+              capabilities: capabilities,
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (result == 'updated' &&
+            lease.isValid &&
+            identical(lease, widget.sessionLease) &&
+            widget.initialActivity?.id == original.id) {
+          _navigationResult = ActivityEditorResult.updated;
+          widget.onResultChanged?.call(_navigationResult);
+          Navigator.of(context).pop(ActivityEditorResult.updated);
+        }
+
+        return;
       }
 
       final flowKey = GlobalKey<ActivityCreateFlowState>();
@@ -329,11 +433,16 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('New activity')),
+    appBar: AppBar(title: Text(_editing ? 'Edit activity' : 'New activity')),
     body: SafeArea(
       child: FutureBuilder<PortfolioAccountsCatalog>(
         future: _accounts,
         builder: (context, snapshot) {
+          if (_unsupportedActivityType) {
+            return const Center(
+              child: Text('Editing is not supported for this activity type.'),
+            );
+          }
           if (!snapshot.hasData) {
             return Center(
               child: snapshot.hasError
@@ -342,7 +451,13 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
             );
           }
           final accounts = snapshot.requireData.accounts;
-          final selected = accounts.any((a) => a.id == _accountId)
+          final originalAccountMissing =
+              _editing &&
+              _accountId != null &&
+              _accountId == widget.initialActivity!.accountId &&
+              !accounts.any((a) => a.id == _accountId);
+          final selected =
+              originalAccountMissing || accounts.any((a) => a.id == _accountId)
               ? _accountId
               : null;
           _loadedAccounts = accounts;
@@ -358,9 +473,11 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   items: _types
                       .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                       .toList(),
-                  onChanged: (value) {
-                    if (value != null) _selectType(value);
-                  },
+                  onChanged: _editing
+                      ? null
+                      : (value) {
+                          if (value != null) _selectType(value);
+                        },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
@@ -372,6 +489,11 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                       value: null,
                       child: Text('No account'),
                     ),
+                    if (originalAccountMissing)
+                      DropdownMenuItem<String?>(
+                        value: _accountId,
+                        child: const Text('Original account (unavailable)'),
+                      ),
                     ...accounts.map(
                       (a) => DropdownMenuItem<String?>(
                         value: a.id,
@@ -486,7 +608,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _preview,
-                  child: const Text('Review activity'),
+                  child: Text(_editing ? 'Review changes' : 'Review activity'),
                 ),
               ],
             ),

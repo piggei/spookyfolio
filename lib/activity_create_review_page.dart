@@ -1,8 +1,10 @@
 import 'dart:collection';
 
+import 'activity_write_models.dart';
+
 import 'package:material_ui/material_ui.dart';
 
-/// Read-only review of an already validated CREATE payload.
+/// Read-only review of an already validated CREATE or EDIT payload.
 ///
 /// No HTTP client, credentials or mutation callbacks are available.
 class ActivityCreateReviewPage extends StatelessWidget {
@@ -10,6 +12,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
     super.key,
     required Map<String, dynamic> payload,
     this.accountName,
+    this.title = 'Review activity',
     this.statusContent,
     this.bottomActions,
     this.showBackToEditor = true,
@@ -17,12 +20,16 @@ class ActivityCreateReviewPage extends StatelessWidget {
 
   final Map<String, dynamic> payload;
   final String? accountName;
+  final String title;
   final Widget? statusContent;
   final Widget? bottomActions;
   final bool showBackToEditor;
 
-  String _value(Object? value) =>
-      value == null ? 'Not specified' : value.toString();
+  String _value(Object? value) => value == null
+      ? 'Not specified'
+      : value is num
+      ? formatActivityNumber(value)
+      : value.toString();
 
   String _date(Object? value) {
     if (value == null) return 'Not specified';
@@ -37,7 +44,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
 
   String _money(Object? value, String currency) {
     if (value == null) return 'Not specified';
-    return '$value${currency.isEmpty ? '' : ' $currency'}';
+    return '${_value(value)}${currency.isEmpty ? '' : ' $currency'}';
   }
 
   String _multiplyAmounts(Object? left, Object? right) {
@@ -136,7 +143,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
           );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review activity')),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: Column(
           children: [
@@ -145,57 +152,80 @@ class ActivityCreateReviewPage extends StatelessWidget {
                 key: const ValueKey('activity-create-review'),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
-                  Text(
-                    headline,
-                    key: const ValueKey('activity-review-headline'),
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(type, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  Text(
-                    primaryAmount,
-                    key: const ValueKey('activity-review-primary-amount'),
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
+                  Card(
+                    key: const ValueKey('activity-review-card'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            headline,
+                            key: const ValueKey('activity-review-headline'),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            type,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            primaryAmount,
+                            key: const ValueKey(
+                              'activity-review-primary-amount',
+                            ),
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
 
-                  _sectionTitle(context, 'Transaction'),
-                  _metric('Date', _date(payload['date'])),
-                  if (isManual) ...[
-                    _metric('Description', symbol),
-                    _metric(
-                      'Amount',
-                      _money(
-                        type == 'FEE' ? payload['fee'] : payload['unitPrice'],
-                        currency,
+                          _sectionTitle(context, 'Transaction'),
+                          _metric('Date', _date(payload['date'])),
+                          if (isManual) ...[
+                            _metric('Description', symbol),
+                            _metric(
+                              'Amount',
+                              _money(
+                                type == 'FEE'
+                                    ? payload['fee']
+                                    : payload['unitPrice'],
+                                currency,
+                              ),
+                            ),
+                          ] else ...[
+                            _metric('Symbol', symbol),
+                            _metric('Quantity', _value(payload['quantity'])),
+                            _metric(
+                              type == 'DIVIDEND'
+                                  ? 'Gross dividend per unit'
+                                  : 'Unit price',
+                              _money(payload['unitPrice'], currency),
+                            ),
+                            if (payload['fee'] != null)
+                              _metric('Fee', _money(payload['fee'], currency)),
+                          ],
+                          _metric('Currency', currency),
+                          if (payload['tax'] != null)
+                            _metric('Tax', _money(payload['tax'], currency)),
+                          _metric('Account', accountName ?? 'No account'),
+                          _metric(
+                            'Update Cash Balance',
+                            payload['updateAccountBalance'] == true
+                                ? 'Yes'
+                                : 'No',
+                          ),
+
+                          if (payload['comment'] != null) ...[
+                            _sectionTitle(context, 'Notes'),
+                            Text(
+                              payload['comment'] == ''
+                                  ? 'Removed'
+                                  : payload['comment'].toString(),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ] else ...[
-                    _metric('Symbol', symbol),
-                    _metric('Quantity', _value(payload['quantity'])),
-                    _metric(
-                      type == 'DIVIDEND'
-                          ? 'Gross dividend per unit'
-                          : 'Unit price',
-                      _money(payload['unitPrice'], currency),
-                    ),
-                    if (payload['fee'] != null)
-                      _metric('Fee', _money(payload['fee'], currency)),
-                  ],
-                  _metric('Currency', currency),
-                  if (payload['tax'] != null)
-                    _metric('Tax', _money(payload['tax'], currency)),
-                  _metric('Account', accountName ?? 'No account'),
-                  _metric(
-                    'Update Cash Balance',
-                    payload['updateAccountBalance'] == true ? 'Yes' : 'No',
                   ),
-
-                  if (payload['comment'] != null &&
-                      payload['comment'].toString().isNotEmpty) ...[
-                    _sectionTitle(context, 'Notes'),
-                    Text(payload['comment'].toString()),
-                  ],
 
                   if (showBackToEditor) ...[
                     const SizedBox(height: 20),

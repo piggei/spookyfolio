@@ -127,7 +127,13 @@ The optional `updateAccountBalance` flag is preserved in the serialized request.
 
 The write DTOs, REST client and management service already provide update and delete infrastructure.
 
-The user-facing editing and deletion workflows are not yet implemented. Their future integration must preserve authorization, session safety, financial semantics and explicit confirmation requirements.
+The main Activity feed opens session-aware EDIT and DELETE flows. Confirmed completion returns a typed result and reloads the feed. Review and DELETE preview reuse validated/original data without performing mutations. DELETE blocks Back while a mutation is pending. Other activity entry points remain read-only unless supplied a write profile and session lease.
+
+Edit uses the shared editor type definition both for action availability and after loading the fresh activity. Unsupported types, including LIABILITY, remain readable; DELETE is authorized independently. Direct entry into an unsupported editor is handled without an exception or a catalog request.
+
+EDIT preserves the effective transaction currency separately from the instrument currency. If the transaction currency is absent, the read DTO resolves the asset-currency fallback. Numeric prefill expands the shortest round-trip double representation into ordinary decimal notation without monetary rounding. CREATE retains its existing precision bound; EDIT additionally accepts exact round-trip backend doubles.
+
+Update payload intent is explicit: retained accounts are sent by ID, removal sends `accountId: null`, and removed notes send an empty comment. Both inspected backend controllers disconnect a falsy/omitted account; both services normalize empty comments to null. NG tax is a non-null numeric field: retaining or changing tax sends its value, while clearing a previously present tax sends zero. Standard Ghostfolio receives no NG tax field. Omission is not treated as an interchangeable representation for every field.
 
 ## Financial data invariants
 
