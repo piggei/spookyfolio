@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'account_detail_page.dart';
+import 'account_editor_page.dart';
+import 'account_management_service.dart';
+import 'account_write_models.dart';
+import 'activity_session_lease.dart';
 import 'portfolio_client.dart';
+import 'cash_service.dart';
 
-/// Read-only account overview. Values are supplied by Ghostfolio, never
+/// Account overview with session-authorized management. Values are supplied by Ghostfolio, never
 /// synthesized by adding amounts denominated in different currencies.
 class AccountsPage extends StatefulWidget {
   const AccountsPage({
@@ -14,14 +19,26 @@ class AccountsPage extends StatefulWidget {
     this.client,
     this.embedded = false,
     this.refreshRevision = 0,
+    this.profile,
+    this.sessionLease,
+    this.accountService,
+    this.onAccountChanged,
+    this.isGhostfolioNg = false,
+    this.cashService,
   });
 
+  final bool isGhostfolioNg;
+  final CashService? cashService;
   final String serverUrl;
   final String jwt;
   final String baseCurrency;
   final PortfolioClient? client;
   final bool embedded;
   final int refreshRevision;
+  final GhostfolioProfile? profile;
+  final ActivitySessionLease? sessionLease;
+  final AccountManagementService? accountService;
+  final void Function(AccountMutationResult)? onAccountChanged;
 
   @override
   State<AccountsPage> createState() => _AccountsPageState();
@@ -29,18 +46,50 @@ class AccountsPage extends StatefulWidget {
 
 class _AccountsPageState extends State<AccountsPage> {
   late Future<PortfolioAccountsCatalog> _catalog;
+  int _contextRevision = 0;
+  bool _opening = false;
+  String? _writeError;
+
+  bool _can(String op) =>
+      widget.sessionLease?.isValid == true &&
+      widget.profile?.canWriteAccount(op) == true;
+  void _sessionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.sessionLease?.removeListener(_sessionChanged);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.sessionLease?.addListener(_sessionChanged);
     _reload();
   }
 
   @override
   void didUpdateWidget(covariant AccountsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.sessionLease, widget.sessionLease)) {
+      oldWidget.sessionLease?.removeListener(_sessionChanged);
+      widget.sessionLease?.addListener(_sessionChanged);
+    }
     if (oldWidget.serverUrl != widget.serverUrl ||
         oldWidget.jwt != widget.jwt ||
+        !identical(oldWidget.sessionLease, widget.sessionLease) ||
+        oldWidget.profile?.id != widget.profile?.id) {
+      _contextRevision++;
+      _opening = false;
+      _writeError = null;
+    }
+
+    if (oldWidget.serverUrl != widget.serverUrl ||
+        oldWidget.jwt != widget.jwt ||
+        !identical(oldWidget.sessionLease, widget.sessionLease) ||
+        oldWidget.profile?.id != widget.profile?.id ||
         oldWidget.refreshRevision != widget.refreshRevision) {
       _reload();
     }
@@ -61,6 +110,111 @@ class _AccountsPageState extends State<AccountsPage> {
       await request;
     } catch (_) {
       // The FutureBuilder displays the request error.
+    }
+  }
+
+  bool _current(
+    int revision,
+    ActivitySessionLease lease,
+    String server,
+    String jwt,
+  ) =>
+      mounted &&
+      revision == _contextRevision &&
+      lease.isValid &&
+      identical(lease, widget.sessionLease) &&
+      server == widget.serverUrl &&
+      jwt == widget.jwt;
+
+  Future<void> _openEditor() async {
+    if (!_can('create') || _opening) return;
+    final revision = _contextRevision;
+    final lease = widget.sessionLease!;
+    final server = widget.serverUrl, jwt = widget.jwt;
+    final service =
+        widget.accountService ??
+        AccountManagementService(reader: widget.client);
+    setState(() {
+      _opening = true;
+      _writeError = null;
+    });
+    try {
+      final result = await Navigator.of(context).push<AccountMutationResult>(
+        MaterialPageRoute(
+          builder: (_) => AccountEditorPage(
+            serverUrl: server,
+            jwt: jwt,
+            sessionLease: lease,
+            service: service,
+            client: widget.client,
+            baseCurrency: widget.baseCurrency,
+            isGhostfolioNg: widget.isGhostfolioNg,
+            canConfigureCash:
+                widget.profile?.canWriteAccount('update') == true &&
+                widget.profile!.scopes.contains('portfolio:read:values'),
+            cashService: widget.cashService,
+            isContextValid: () => _current(revision, lease, server, jwt),
+          ),
+        ),
+      );
+      if (_current(revision, lease, server, jwt) && result != null) {
+        setState(_reload);
+        widget.onAccountChanged?.call(result);
+      }
+    } catch (_) {
+      if (_current(revision, lease, server, jwt)) {
+        setState(() => _writeError = 'Could not open the account editor.');
+      }
+    } finally {
+      if (mounted && revision == _contextRevision) {
+        setState(() => _opening = false);
+      }
+    }
+  }
+
+  Future<void> _openAccount(PortfolioAccount account) async {
+    final revision = _contextRevision;
+    final lease = widget.sessionLease;
+    final server = widget.serverUrl, jwt = widget.jwt;
+    final result = await Navigator.of(context).push<AccountMutationResult>(
+      MaterialPageRoute(
+        builder: (_) => AccountDetailPage(
+          account: account,
+          baseCurrency: widget.baseCurrency,
+          serverUrl: server,
+          jwt: jwt,
+          client: widget.client,
+          profile: widget.profile,
+          sessionLease: lease,
+          accountService: widget.accountService,
+          isGhostfolioNg: widget.isGhostfolioNg,
+          cashService: widget.cashService,
+          onCashChanged: () {
+            if (mounted && revision == _contextRevision) {
+              setState(_reload);
+              widget.onAccountChanged?.call(
+                AccountMutationResult(account.id, 'cash'),
+              );
+            }
+          },
+          isContextValid: () =>
+              mounted &&
+              revision == _contextRevision &&
+              server == widget.serverUrl &&
+              jwt == widget.jwt &&
+              identical(lease, widget.sessionLease),
+        ),
+      ),
+    );
+    if (mounted &&
+        revision == _contextRevision &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt &&
+        lease?.isValid == true &&
+        identical(lease, widget.sessionLease) &&
+        result != null) {
+      setState(_reload);
+      widget.onAccountChanged?.call(result);
     }
   }
 
@@ -113,12 +267,26 @@ class _AccountsPageState extends State<AccountsPage> {
           final list = ListView(
             key: const ValueKey('accounts-overview-page'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              Text(
-                'Accounts (${accounts.length})',
-                style: Theme.of(context).textTheme.headlineSmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Accounts (${accounts.length})',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  if (_can('create'))
+                    IconButton(
+                      key: const ValueKey('account-create'),
+                      tooltip: 'Add account',
+                      onPressed: _opening ? null : _openEditor,
+                      icon: const Icon(Icons.add),
+                    ),
+                ],
               ),
+              if (_writeError != null) Text(_writeError!),
               const SizedBox(height: 8),
               const Text('Amounts are reported in their indicated currencies.'),
               const SizedBox(height: 12),
@@ -144,17 +312,7 @@ class _AccountsPageState extends State<AccountsPage> {
                             ].join(' · '),
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AccountDetailPage(
-                                account: account,
-                                baseCurrency: widget.baseCurrency,
-                                serverUrl: widget.serverUrl,
-                                jwt: widget.jwt,
-                                client: widget.client,
-                              ),
-                            ),
-                          ),
+                          onTap: () => _openAccount(account),
                         ),
                         const Divider(height: 1),
                         if (account.balance != null)

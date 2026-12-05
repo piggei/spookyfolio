@@ -7,6 +7,7 @@ import 'server_client.dart';
 import 'holding_detail_data.dart';
 import 'asset_lookup_models.dart';
 import 'activity_models.dart';
+import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
 
 class PortfolioApiException implements Exception {
@@ -40,6 +41,19 @@ class GhostfolioProfile {
       'create': ('createActivity', 'activity:create'),
       'update': ('updateActivity', 'activity:update'),
       'delete': ('deleteActivity', 'activity:delete'),
+    };
+    final pair = required[operation];
+    return pair != null &&
+        !isRestrictedView &&
+        permissions.contains(pair.$1) &&
+        scopes.contains(pair.$2);
+  }
+
+  bool canWriteAccount(String operation) {
+    const required = {
+      'create': ('createAccount', 'account:create'),
+      'update': ('updateAccount', 'account:update'),
+      'delete': ('deleteAccount', 'account:delete'),
     };
     final pair = required[operation];
     return pair != null &&
@@ -532,6 +546,23 @@ class PortfolioClient {
   }) async {
     final json = await _get(serverUrl, jwt, '/api/v1/user');
     return GhostfolioProfile.fromJson(json);
+  }
+
+  Future<Map<String, dynamic>> getEditableAccountJson({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) => _get(serverUrl, jwt, '/api/v1/accounts/${_accountId(accountId)}');
+
+  Future<AccountEditorOptions> getAccountEditorOptions({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    final values = await Future.wait([
+      _get(serverUrl, jwt, '/api/v1/info'),
+      _get(serverUrl, jwt, '/api/v1/platforms'),
+    ]);
+    return AccountEditorOptions.fromJson(values[0], values[1]);
   }
 
   Future<PortfolioAccount> getAccountById({

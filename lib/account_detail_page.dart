@@ -1,8 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_feed.dart';
+import 'account_editor_page.dart';
+import 'account_review_page.dart';
+import 'account_management_service.dart';
+import 'account_write_models.dart';
+import 'activity_session_lease.dart';
 import 'account_financial_summary.dart';
 import 'portfolio_client.dart';
+import 'cash_service.dart';
 
 class AccountDetailPage extends StatefulWidget {
   const AccountDetailPage({
@@ -12,13 +18,27 @@ class AccountDetailPage extends StatefulWidget {
     required this.serverUrl,
     required this.jwt,
     this.client,
+    this.profile,
+    this.sessionLease,
+    this.accountService,
+    this.isContextValid,
+    this.isGhostfolioNg = false,
+    this.cashService,
+    this.onCashChanged,
   });
 
+  final bool isGhostfolioNg;
+  final CashService? cashService;
+  final VoidCallback? onCashChanged;
   final PortfolioAccount account;
   final String baseCurrency;
   final String serverUrl;
   final String jwt;
   final PortfolioClient? client;
+  final GhostfolioProfile? profile;
+  final ActivitySessionLease? sessionLease;
+  final AccountManagementService? accountService;
+  final bool Function()? isContextValid;
 
   @override
   State<AccountDetailPage> createState() => _AccountDetailPageState();
@@ -33,6 +53,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<AccountFinancialSummary>? _financialSummary;
 
   int _section = 0;
+  bool _writeReady = false, _writeBusy = false;
+  String? _writeError;
   int _contextRevision = 0;
   PortfolioAccount? _catalogAccount;
   Future<PortfolioAccount>? _pendingOverview;
@@ -47,17 +69,26 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     super.initState();
     _pages = PageController();
     _catalogAccount = widget.account;
+    widget.sessionLease?.addListener(_sessionChanged);
     _loadAccount();
   }
 
   @override
   void didUpdateWidget(covariant AccountDetailPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.sessionLease, widget.sessionLease)) {
+      oldWidget.sessionLease?.removeListener(_sessionChanged);
+      widget.sessionLease?.addListener(_sessionChanged);
+    }
 
     if (oldWidget.account.id != widget.account.id ||
         oldWidget.serverUrl != widget.serverUrl ||
-        oldWidget.jwt != widget.jwt) {
+        oldWidget.jwt != widget.jwt ||
+        !identical(oldWidget.sessionLease, widget.sessionLease) ||
+        oldWidget.profile?.id != widget.profile?.id) {
       _contextRevision++;
+      _writeBusy = false;
+      _writeError = null;
       _catalogAccount = widget.account;
       _pendingOverview = null;
       _gestureOverview = null;
@@ -78,17 +109,125 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
 
   @override
   void dispose() {
+    widget.sessionLease?.removeListener(_sessionChanged);
     _pages.dispose();
     super.dispose();
   }
 
+  void _sessionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool _can(String operation) =>
+      _writeReady &&
+      widget.sessionLease?.isValid == true &&
+      widget.profile?.canWriteAccount(operation) == true &&
+      (widget.isContextValid?.call() ?? true);
+
+  void _watchAccount(Future<PortfolioAccount> request) {
+    final revision = _contextRevision;
+    request.then<void>((value) {
+      if (mounted &&
+          revision == _contextRevision &&
+          identical(_account, request) &&
+          value.id == widget.account.id) {
+        setState(() => _writeReady = true);
+      }
+    }, onError: (Object error, StackTrace stack) {});
+  }
+
+  Future<void> _openWrite({required bool delete}) async {
+    final operation = delete ? 'delete' : 'update';
+    if (!_can(operation) || _writeBusy) return;
+    final lease = widget.sessionLease!;
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    bool current() =>
+        mounted &&
+        revision == _contextRevision &&
+        lease.isValid &&
+        identical(lease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt &&
+        id == widget.account.id &&
+        (widget.isContextValid?.call() ?? true);
+    final service =
+        widget.accountService ??
+        AccountManagementService(reader: widget.client);
+    setState(() {
+      _writeBusy = true;
+      _writeError = null;
+    });
+    try {
+      final original = await service.load(
+        serverUrl: server,
+        jwt: jwt,
+        accountId: id,
+      );
+      if (!mounted || !current() || !_can(operation)) return;
+      final reviewKey = GlobalKey<AccountReviewPageState>();
+      final result = await Navigator.of(context).push<AccountMutationResult>(
+        AccountReviewRoute(
+          result: () => reviewKey.currentState?.navigationResult,
+          builder: (_) => delete
+              ? AccountReviewPage(
+                  key: reviewKey,
+                  operation: 'delete',
+                  serverUrl: server,
+                  jwt: jwt,
+                  sessionLease: lease,
+                  service: service,
+                  original: original,
+                  isContextValid: current,
+                  platformName:
+                      original.platformName ??
+                      (original.platformId == null
+                          ? 'None'
+                          : 'Existing platform'),
+                )
+              : AccountEditorPage(
+                  serverUrl: server,
+                  jwt: jwt,
+                  sessionLease: lease,
+                  service: service,
+                  client: widget.client,
+                  original: original,
+                  baseCurrency: widget.baseCurrency,
+                  isGhostfolioNg: widget.isGhostfolioNg,
+                  canConfigureCash:
+                      widget.profile?.canWriteAccount('update') == true &&
+                      widget.profile!.scopes.contains('portfolio:read:values'),
+                  cashService: widget.cashService,
+                  isContextValid: current,
+                ),
+        ),
+      );
+      if (mounted && current() && result != null) {
+        Navigator.of(context).pop(result);
+      }
+    } catch (_) {
+      if (current()) {
+        setState(
+          () => _writeError =
+              'Could not load the current account. Refresh and try again.',
+        );
+      }
+    } finally {
+      if (mounted && revision == _contextRevision) {
+        setState(() => _writeBusy = false);
+      }
+    }
+  }
+
   void _loadAccount() {
+    _writeReady = false;
     _financialSummary = null;
     _account = _api.getAccountById(
       serverUrl: widget.serverUrl,
       jwt: widget.jwt,
       accountId: widget.account.id,
     );
+    _watchAccount(_account);
   }
 
   void _loadBalances() {
@@ -142,6 +281,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       request = next;
       setState(() {
         _account = next;
+        _writeReady = false;
+        _watchAccount(next);
         _pendingOverview = next;
         _gestureOverview = gesture ? next : null;
       });
@@ -507,6 +648,20 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       appBar: AppBar(
         title: Text(widget.account.name),
         actions: [
+          if (_can('update'))
+            IconButton(
+              key: const ValueKey('account-detail-edit'),
+              tooltip: 'Edit account',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _writeBusy ? null : () => _openWrite(delete: false),
+            ),
+          if (_can('delete'))
+            IconButton(
+              key: const ValueKey('account-detail-delete'),
+              tooltip: 'Delete account',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _writeBusy ? null : () => _openWrite(delete: true),
+            ),
           IconButton(
             tooltip: 'Refresh account section',
             icon: const Icon(Icons.refresh),
@@ -515,22 +670,34 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
         ],
       ),
       body: SafeArea(
-        child: PageView(
-          key: const ValueKey('account-detail-pages'),
-          controller: _pages,
-          onPageChanged: _onPageChanged,
+        child: Column(
           children: [
-            _overview(),
-            _balancesPage(),
-            _AccountActivityKeepAlive(
-              child: ActivityFeed(
-                key: _activityKey,
-                baseCurrency: widget.baseCurrency,
-                serverUrl: widget.serverUrl,
-                jwt: widget.jwt,
-                accountId: widget.account.id,
-                active: _section == 2,
-                client: widget.client,
+            if (_writeBusy) const LinearProgressIndicator(),
+            if (_writeError != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_writeError!),
+              ),
+            Expanded(
+              child: PageView(
+                key: const ValueKey('account-detail-pages'),
+                controller: _pages,
+                onPageChanged: _onPageChanged,
+                children: [
+                  _overview(),
+                  _balancesPage(),
+                  _AccountActivityKeepAlive(
+                    child: ActivityFeed(
+                      key: _activityKey,
+                      baseCurrency: widget.baseCurrency,
+                      serverUrl: widget.serverUrl,
+                      jwt: widget.jwt,
+                      accountId: widget.account.id,
+                      active: _section == 2,
+                      client: widget.client,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -539,13 +706,16 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _section,
         onDestinationSelected: _selectSection,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
             label: 'Overview',
           ),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Balances'),
-          NavigationDestination(
+          const NavigationDestination(
+            icon: Icon(Icons.history),
+            label: 'Balances',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.swap_horiz),
             label: 'Activity',
           ),

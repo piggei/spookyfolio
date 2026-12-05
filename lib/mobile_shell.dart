@@ -1,3 +1,5 @@
+import 'cash_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_version_title.dart';
@@ -5,6 +7,8 @@ import 'about_page.dart';
 import 'activity_feed.dart';
 import 'activity_session_lease.dart';
 import 'accounts_page.dart';
+import 'account_write_models.dart';
+import 'account_management_service.dart';
 import 'portfolio_client.dart';
 import 'holdings_page.dart';
 import 'return_chart.dart';
@@ -22,6 +26,8 @@ class MobileShell extends StatefulWidget {
     this.isGhostfolioNg = false,
     this.sessionLease,
     this.client,
+    this.accountService,
+    this.cashService,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
   });
@@ -33,6 +39,8 @@ class MobileShell extends StatefulWidget {
   final ActivitySessionLease? sessionLease;
   final Future<void> Function() onSignOut;
   final PortfolioClient? client;
+  final AccountManagementService? accountService;
+  final CashService? cashService;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
 
@@ -379,6 +387,12 @@ class _MobileShellState extends State<MobileShell> {
                                   baseCurrency: data.profile.baseCurrency ?? '',
                                   client: widget.client,
                                   embedded: true,
+                                  profile: data.profile,
+                                  sessionLease: widget.sessionLease,
+                                  onAccountChanged: _onAccountChanged,
+                                  accountService: widget.accountService,
+                                  cashService: widget.cashService,
+                                  isGhostfolioNg: widget.isGhostfolioNg,
                                   refreshRevision: _accountsRefreshRevision,
                                 ),
                                 _Destination.activity => ActivityFeed(
@@ -599,6 +613,22 @@ class _MobileShellState extends State<MobileShell> {
         ),
       ),
     );
+  }
+
+  void _onAccountChanged(AccountMutationResult result) {
+    if (!mounted) return;
+    setState(() {
+      _accountsFuture = null;
+      if (_accountId == result.id) {
+        if (result.operation == 'delete' || result.operation == 'reconcile') {
+          _accountId = null;
+          _accountName = null;
+        } else if (result.operation == 'update') {
+          _accountName = result.name;
+        }
+      }
+      _refresh();
+    });
   }
 
   void _chooseAccount(
