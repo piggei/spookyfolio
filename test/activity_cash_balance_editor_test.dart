@@ -12,6 +12,7 @@ const _account = PortfolioAccount(
 Future<void> openEditor(
   WidgetTester tester, {
   List<PortfolioAccount> accounts = const [],
+  String? initialAccountId,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -19,6 +20,7 @@ Future<void> openEditor(
         serverUrl: 'https://ghostfol.io',
         jwt: 'test',
         accounts: accounts,
+        initialAccountId: initialAccountId,
         baseCurrency: 'EUR',
       ),
     ),
@@ -70,19 +72,24 @@ Future<void> selectBrokerage(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('BUY today enables cash balance update by default off', (
-    tester,
-  ) async {
-    await openEditor(tester);
+  testWidgets(
+    'BUY today with an account enables cash balance update by default off',
+    (tester) async {
+      await openEditor(
+        tester,
+        accounts: [_account],
+        initialAccountId: _account.id,
+      );
 
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('activity-update-cash-balance')),
-    );
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('activity-update-cash-balance')),
+      );
+      await tester.pumpAndSettle();
 
-    expect(balanceCheckbox(tester).onChanged, isNotNull);
-    expect(balanceCheckbox(tester).value, isFalse);
-  });
+      expect(balanceCheckbox(tester).onChanged, isNotNull);
+      expect(balanceCheckbox(tester).value, isFalse);
+    },
+  );
 
   testWidgets('historical date disables and clears cash balance update', (
     tester,
@@ -91,7 +98,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await openEditor(tester);
+    await openEditor(
+      tester,
+      accounts: [_account],
+      initialAccountId: _account.id,
+    );
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('activity-update-cash-balance')),
@@ -138,7 +149,11 @@ void main() {
   });
 
   testWidgets('SELL and DIVIDEND allow cash balance update', (tester) async {
-    await openEditor(tester);
+    await openEditor(
+      tester,
+      accounts: [_account],
+      initialAccountId: _account.id,
+    );
 
     for (final type in ['SELL', 'DIVIDEND']) {
       await selectActivityType(tester, type);
@@ -173,7 +188,11 @@ void main() {
   testWidgets('changing activity type resets cash balance selection', (
     tester,
   ) async {
-    await openEditor(tester);
+    await openEditor(
+      tester,
+      accounts: [_account],
+      initialAccountId: _account.id,
+    );
 
     await ensureBalanceVisible(tester);
 
@@ -187,7 +206,7 @@ void main() {
     await selectActivityType(tester, 'FEE');
     await ensureBalanceVisible(tester);
 
-    expect(balanceCheckbox(tester).onChanged, isNull);
+    expect(balanceCheckbox(tester).onChanged, isNotNull);
     expect(balanceCheckbox(tester).value, isFalse);
   });
 }

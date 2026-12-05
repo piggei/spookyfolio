@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'aligned_price_rows.dart';
 import 'display_format.dart';
 
@@ -32,7 +33,9 @@ class HoldingDetailPage extends StatefulWidget {
 }
 
 class _HoldingDetailPageState extends State<HoldingDetailPage>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        ActivityDataObserver<HoldingDetailPage> {
   late final TabController _tabs;
   Future<HoldingDetailData>? _detail;
   HoldingDetailData? _refreshedDetail;
@@ -75,6 +78,13 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
       _transactionsOpened = _tabs.index == 2;
       _load();
     }
+  }
+
+  @override
+  void activityDataInvalidated() {
+    _contextRevision++;
+    _refreshRequest = null;
+    _refresh(gesture: false);
   }
 
   Future<void> _refresh({bool gesture = true}) {

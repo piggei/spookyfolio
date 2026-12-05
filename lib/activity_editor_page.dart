@@ -103,7 +103,13 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
 
   bool get _cashEligible {
     if (!widget.isGhostfolioNg) {
-      return _isCurrentDate && (!_manual || _accountId != null);
+      return !_editing &&
+          _cashAccount != null &&
+          // Exact civil date: DateTime.tryParse also accepts rollover dates.
+          _date.text.trim() ==
+              DateTime.now().toIso8601String().substring(0, 10) &&
+          isActivityEditorTypeSupported(_type) &&
+          !(_type == 'BUY' && _asset?.dataSource == 'MANUAL');
     }
     final settings = _cashAccount?.cashManagement;
     if (settings == null) {
@@ -300,7 +306,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         !isActivityCurrencyCode(item.currency)) {
       return;
     }
-    setState(() {
+    _updateBalanceAvailability(() {
       _asset = item;
       _error = null;
     });

@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'balance_management_service.dart';
 import 'account_balance_color.dart';
@@ -23,6 +24,7 @@ class AccountsPage extends StatefulWidget {
     this.client,
     this.embedded = false,
     this.refreshRevision = 0,
+    this.loadCatalog,
     this.profile,
     this.sessionLease,
     this.accountService,
@@ -41,6 +43,7 @@ class AccountsPage extends StatefulWidget {
   final PortfolioClient? client;
   final bool embedded;
   final int refreshRevision;
+  final Future<PortfolioAccountsCatalog> Function()? loadCatalog;
   final GhostfolioProfile? profile;
   final ActivitySessionLease? sessionLease;
   final AccountManagementService? accountService;
@@ -50,7 +53,8 @@ class AccountsPage extends StatefulWidget {
   State<AccountsPage> createState() => _AccountsPageState();
 }
 
-class _AccountsPageState extends State<AccountsPage> {
+class _AccountsPageState extends State<AccountsPage>
+    with ActivityDataObserver<AccountsPage> {
   late Future<PortfolioAccountsCatalog> _catalog;
   int _contextRevision = 0;
   bool _opening = false;
@@ -101,11 +105,16 @@ class _AccountsPageState extends State<AccountsPage> {
     }
   }
 
+  @override
+  void activityDataInvalidated() => _reload();
+
   void _reload() {
-    _catalog = (widget.client ?? PortfolioClient()).getAccountsCatalog(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-    );
+    _catalog =
+        widget.loadCatalog?.call() ??
+        (widget.client ?? PortfolioClient()).getAccountsCatalog(
+          serverUrl: widget.serverUrl,
+          jwt: widget.jwt,
+        );
   }
 
   Future<void> _refresh() async {

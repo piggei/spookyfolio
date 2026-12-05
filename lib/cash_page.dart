@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 
 import 'dart:async';
@@ -41,13 +42,21 @@ class CashPage extends StatefulWidget {
   State<CashPage> createState() => CashPageState();
 }
 
-class CashPageState extends State<CashPage> {
+class CashPageState extends State<CashPage>
+    with ActivityDataObserver<CashPage> {
   late Future<(CashSnapshot, PortfolioAccount)> _data;
   Future<void>? _pendingRefresh;
   bool _gestureRefresh = false;
   final _activityLabels = <String, Future<PortfolioActivity?>>{};
   final _labelWaiters = Queue<Completer<void>>();
   int _activeLabelReads = 0, _labelGeneration = 0;
+
+  @override
+  void activityDataInvalidated() {
+    if (!_valid) return;
+    _pendingRefresh = null;
+    refresh();
+  }
 
   Future<PortfolioActivity?> _activityLabel(String id) =>
       _activityLabels.putIfAbsent(id, () async {

@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'mobile_shell.dart';
 import 'portfolio_client.dart';
@@ -418,17 +419,29 @@ class _SessionNavigator extends StatefulWidget {
 
 class _SessionNavigatorState extends State<_SessionNavigator> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _activityChanges = ActivityDataChanges();
+
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
-    onPopWithResult: (result) {
-      if (!mounted || !widget.lease.isValid) return;
-      // maybePop honors the active route's PopScope, including shell history
-      // on its initial route and pending mutation guards on pushed routes.
-      _navigatorKey.currentState?.maybePop(result);
-    },
-    child: Navigator(
-      key: _navigatorKey,
-      onGenerateRoute: (_) => MaterialPageRoute<void>(builder: widget.builder),
+  void dispose() {
+    _activityChanges.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ActivityDataScope(
+    changes: _activityChanges,
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) {
+        if (!mounted || !widget.lease.isValid) return;
+        // maybePop honors the active route's PopScope, including shell history
+        // on its initial route and pending mutation guards on pushed routes.
+        _navigatorKey.currentState?.maybePop(result);
+      },
+      child: Navigator(
+        key: _navigatorKey,
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: widget.builder),
+      ),
     ),
   );
 }

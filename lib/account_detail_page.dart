@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'balance_write_models.dart';
 import 'balance_editor_page.dart';
@@ -56,7 +57,8 @@ class AccountDetailPage extends StatefulWidget {
   State<AccountDetailPage> createState() => _AccountDetailPageState();
 }
 
-class _AccountDetailPageState extends State<AccountDetailPage> {
+class _AccountDetailPageState extends State<AccountDetailPage>
+    with ActivityDataObserver<AccountDetailPage> {
   late final PageController _pages;
   final _activityKey = GlobalKey<ActivityFeedState>();
   var _cashKey = GlobalKey<CashPageState>();
@@ -132,6 +134,21 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     widget.sessionLease?.removeListener(_sessionChanged);
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void activityDataInvalidated() {
+    if (widget.sessionLease?.isValid != true) return;
+    final hadBalances = _balances != null;
+    _contextRevision++;
+    _pendingOverview = null;
+    _gestureOverview = null;
+    _pendingBalances = null;
+    _gestureBalances = null;
+    _balances = null;
+    // Existing overview reader also enriches allocation from the catalog.
+    _refreshOverview();
+    if (hadBalances) _loadBalances();
   }
 
   void _sessionChanged() {

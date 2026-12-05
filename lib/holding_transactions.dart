@@ -1,3 +1,5 @@
+import 'activity_data_changes.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_detail_page.dart';
@@ -28,7 +30,8 @@ class HoldingTransactions extends StatefulWidget {
   State<HoldingTransactions> createState() => _HoldingTransactionsState();
 }
 
-class _HoldingTransactionsState extends State<HoldingTransactions> {
+class _HoldingTransactionsState extends State<HoldingTransactions>
+    with ActivityDataObserver<HoldingTransactions> {
   static const _pageSize = 20;
   final _items = <PortfolioActivity>[];
   final _seen = <String>{};
@@ -70,6 +73,12 @@ class _HoldingTransactionsState extends State<HoldingTransactions> {
       _error = null;
       _load();
     }
+  }
+
+  @override
+  void activityDataInvalidated() {
+    _refreshFuture = null;
+    _refresh();
   }
 
   Future<void> _openActivity(PortfolioActivity activity) async {

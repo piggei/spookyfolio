@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'balance_management_service.dart';
 import 'cash_service.dart';
@@ -52,7 +53,8 @@ class MobileShell extends StatefulWidget {
   State<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends State<MobileShell> {
+class _MobileShellState extends State<MobileShell>
+    with ActivityDataObserver<MobileShell> {
   static const _ranges = <String>['1d', 'wtd', 'mtd', 'ytd', '1y', '5y', 'max'];
 
   late Future<_Snapshot> _data;
@@ -106,6 +108,13 @@ class _MobileShellState extends State<MobileShell> {
       });
       _refresh();
     }
+  }
+
+  @override
+  void activityDataInvalidated() {
+    if (widget.sessionLease?.isValid != true) return;
+    _accountsFuture = null;
+    _refresh();
   }
 
   Future<_Snapshot> _fetch({Future<PortfolioSnapshot>? sharedDetails}) async {
@@ -392,6 +401,7 @@ class _MobileShellState extends State<MobileShell> {
                                   profile: data.profile,
                                   sessionLease: widget.sessionLease,
                                   onAccountChanged: _onAccountChanged,
+                                  loadCatalog: _reloadAccountsCatalog,
                                   accountService: widget.accountService,
                                   cashService: widget.cashService,
                                   balanceService: widget.balanceService,
@@ -489,13 +499,16 @@ class _MobileShellState extends State<MobileShell> {
     ),
   );
 
+  Future<PortfolioAccountsCatalog> _reloadAccountsCatalog() =>
+      _accountsFuture = (widget.client ?? PortfolioClient()).getAccountsCatalog(
+        serverUrl: widget.serverUrl,
+        jwt: widget.jwt,
+      );
+
   Future<void> _openAccountSelector() async {
     if (!mounted) return;
     final sessionRevision = _sessionRevision;
-    _accountsFuture ??= (widget.client ?? PortfolioClient()).getAccountsCatalog(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-    );
+    _accountsFuture ??= _reloadAccountsCatalog();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

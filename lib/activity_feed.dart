@@ -1,3 +1,4 @@
+import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'activity_financial_summary.dart';
 
@@ -50,7 +51,8 @@ class ActivityFeed extends StatefulWidget {
   State<ActivityFeed> createState() => ActivityFeedState();
 }
 
-class ActivityFeedState extends State<ActivityFeed> {
+class ActivityFeedState extends State<ActivityFeed>
+    with ActivityDataObserver<ActivityFeed> {
   static const _pageSize = 40;
   final _items = <PortfolioActivity>[];
   final _ids = <String>{};
@@ -92,6 +94,21 @@ class ActivityFeedState extends State<ActivityFeed> {
     }
 
     if (widget.active && !_started) _loadAfterFrame();
+  }
+
+  @override
+  void activityDataInvalidated() {
+    _reset();
+    if (widget.active) _loadAfterFrame();
+  }
+
+  Future<void> _confirmed(ActivityEditorResult result) async {
+    final changes = ActivityDataScope.read(context);
+    if (changes == null) {
+      await refresh();
+    } else {
+      changes.confirmed(result);
+    }
   }
 
   void _loadAfterFrame() {
@@ -190,7 +207,7 @@ class ActivityFeedState extends State<ActivityFeed> {
         identical(originalLease, widget.sessionLease) &&
         originalServerUrl == widget.serverUrl &&
         originalJwt == widget.jwt) {
-      await refresh();
+      await _confirmed(result!);
     }
   }
 
@@ -233,7 +250,7 @@ class ActivityFeedState extends State<ActivityFeed> {
       return;
     }
 
-    await refresh();
+    await _confirmed(result!);
   }
 
   Future<void> refresh() => _load(refresh: true);
