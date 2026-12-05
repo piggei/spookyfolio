@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'portfolio_client.dart';
+import 'financial_read_context.dart';
 import 'portfolio_allocations.dart';
 import 'allocation_chart.dart';
 import 'allocation_world_map.dart';
@@ -17,19 +18,35 @@ class AllocationsPage extends StatelessWidget {
     this.accountName,
     this.onRefresh,
     this.refreshingFromGesture = false,
-  });
-  final Future<PortfolioSnapshot> future;
+    this.parentHasError = false,
+  }) : verifiedFuture = null;
+
+  const AllocationsPage.verified({
+    super.key,
+    required this.verifiedFuture,
+    required this.contextRevision,
+    required this.onRetry,
+    this.accountName,
+    this.onRefresh,
+    this.refreshingFromGesture = false,
+    this.parentHasError = false,
+  }) : future = null,
+       baseCurrency = null;
+
+  final Future<PortfolioSnapshot>? future;
+  final Future<FinancialRead<PortfolioSnapshot>>? verifiedFuture;
   final String? baseCurrency;
   final String? accountName;
   final Object contextRevision;
   final VoidCallback onRetry;
   final Future<void> Function()? onRefresh;
   final bool refreshingFromGesture;
+  final bool parentHasError;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<PortfolioSnapshot>(
+  Widget build(BuildContext context) => FutureBuilder<Object>(
     key: ValueKey(contextRevision),
-    future: future,
+    future: verifiedFuture ?? future,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done &&
           !(refreshingFromGesture && snapshot.hasData)) {
@@ -39,6 +56,9 @@ class AllocationsPage extends StatelessWidget {
         );
       }
       if (snapshot.hasError) {
+        if (parentHasError) {
+          return const SizedBox.shrink();
+        }
         return Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -62,9 +82,14 @@ class AllocationsPage extends StatelessWidget {
           ),
         );
       }
+      final result = snapshot.requireData;
+      final verified = result is FinancialRead<PortfolioSnapshot>
+          ? result
+          : null;
+
       return AllocationsContent(
-        snapshot: snapshot.requireData,
-        baseCurrency: baseCurrency,
+        snapshot: verified?.data ?? result as PortfolioSnapshot,
+        baseCurrency: verified != null ? verified.baseCurrency : baseCurrency,
         accountName: accountName,
         onRefresh: onRefresh,
       );

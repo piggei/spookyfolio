@@ -1,3 +1,5 @@
+import 'support/holding_context_fixture.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -183,7 +185,12 @@ void main() {
     (tester) async {
       await mountAudit(
         tester,
-        const HoldingDetailPage(
+        HoldingDetailPage(
+          client: HoldingContextClient(),
+          financialProfile: const GhostfolioProfile(
+            id: 'test-user',
+            baseCurrency: 'EUR',
+          ),
           holding: PortfolioHolding(
             symbol: 'EUR',
             name: 'EUR',

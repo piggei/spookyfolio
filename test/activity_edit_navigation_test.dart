@@ -27,6 +27,22 @@ const editable = EditableActivity(
 );
 
 class FakeReader extends PortfolioClient {
+  int profileReads = 0;
+
+  GhostfolioProfile currentProfile = const GhostfolioProfile(
+    id: 'user',
+    baseCurrency: 'EUR',
+  );
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    profileReads++;
+    return currentProfile;
+  }
+
   int detailCalls = 0;
   int catalogCalls = 0;
   String type = 'BUY';
@@ -91,18 +107,22 @@ Widget app({
   required FakeManagement management,
   required ActivitySessionLease lease,
   bool permitted = true,
-}) => MaterialApp(
-  home: ActivityDetailPage(
-    activityId: activityId,
-    serverUrl: 'https://example.test',
-    jwt: 'test-token',
-    baseCurrency: 'EUR',
-    client: reader,
-    activityService: management,
-    sessionLease: lease,
-    profile: profile(permitted: permitted),
-  ),
-);
+}) {
+  reader.currentProfile = profile(permitted: permitted);
+
+  return MaterialApp(
+    home: ActivityDetailPage(
+      activityId: activityId,
+      serverUrl: 'https://example.test',
+      jwt: 'test-token',
+      baseCurrency: 'EUR',
+      client: reader,
+      activityService: management,
+      sessionLease: lease,
+      profile: reader.currentProfile,
+    ),
+  );
+}
 
 class GuardManagement extends FakeManagement {
   int updates = 0;
@@ -152,25 +172,30 @@ Widget guardApp(
   required bool ng,
   bool edit = true,
   bool delete = false,
-}) => MaterialApp(
-  home: ActivityDetailPage(
-    activityId: activityId,
-    serverUrl: 'https://example.test',
-    jwt: 'test-token',
+}) {
+  reader.currentProfile = GhostfolioProfile(
+    id: 'user',
     baseCurrency: 'EUR',
-    client: reader,
-    activityService: management,
-    sessionLease: ActivitySessionLease(),
-    isGhostfolioNg: ng,
-    profile: GhostfolioProfile(
-      id: 'user',
+    isRestrictedView: false,
+    permissions: [if (edit) 'updateActivity', if (delete) 'deleteActivity'],
+    scopes: [if (edit) 'activity:update', if (delete) 'activity:delete'],
+  );
+
+  return MaterialApp(
+    home: ActivityDetailPage(
+      activityId: activityId,
+      serverUrl: 'https://example.test',
+      jwt: 'test-token',
       baseCurrency: 'EUR',
-      isRestrictedView: false,
-      permissions: [if (edit) 'updateActivity', if (delete) 'deleteActivity'],
-      scopes: [if (edit) 'activity:update', if (delete) 'activity:delete'],
+      client: reader,
+      activityService: management,
+      sessionLease: ActivitySessionLease(),
+      isGhostfolioNg: ng,
+      profile: reader.currentProfile,
     ),
-  ),
-);
+  );
+}
+
 void expectNoMutations(GuardManagement service) {
   expect(service.updates, 0);
   expect(service.deletes, 0);
@@ -208,6 +233,12 @@ void main() {
       final service = GuardManagement();
       await tester.pumpWidget(guardApp(reader, service, ng: ng));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('activity-detail-content')),
+        findsOneWidget,
+      );
+      expect(reader.detailCalls, 1);
+      expect(reader.profileReads, 2);
       expect(find.byKey(const ValueKey('activity-detail-edit')), findsNothing);
       expect(service.loadCalls, 0);
       expectNoMutations(service);
@@ -306,6 +337,10 @@ void main() {
             find.byKey(const ValueKey('activity-detail-edit')),
             findsNothing,
           );
+          expect(
+            find.byKey(const ValueKey('activity-detail-content')),
+            findsOneWidget,
+          );
           final button = find.byKey(const ValueKey('activity-detail-delete'));
           expect(button, delete ? findsOneWidget : findsNothing);
           if (delete) {
@@ -344,6 +379,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      find.byKey(const ValueKey('activity-detail-content')),
+      findsOneWidget,
+    );
+    expect(reader.detailCalls, 1);
+    expect(reader.profileReads, 2);
     expect(find.byKey(const ValueKey('activity-detail-edit')), findsNothing);
     expect(management.loadCalls, 0);
   });
@@ -368,9 +409,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(reader.profileReads, 2);
+    expect(reader.detailCalls, 1);
+
     await tester.tap(find.byKey(const ValueKey('activity-detail-edit')));
     await tester.pumpAndSettle();
 
+    expect(reader.profileReads, 3);
+    expect(reader.detailCalls, 1);
     expect(management.loadCalls, 1);
     expect(find.byType(ActivityEditorPage), findsOneWidget);
     expect(find.text('Edit activity'), findsOneWidget);

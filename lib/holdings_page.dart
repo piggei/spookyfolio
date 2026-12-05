@@ -16,10 +16,12 @@ class HoldingsPage extends StatelessWidget {
     required this.serverUrl,
     required this.jwt,
     this.accountFiltered = false,
+    this.financialProfile,
     this.client,
     this.onRefresh,
   });
 
+  final GhostfolioProfile? financialProfile;
   final List<PortfolioHolding> holdings;
   final String baseCurrency;
   final String serverUrl;
@@ -94,6 +96,7 @@ class HoldingsPage extends StatelessWidget {
                       MaterialPageRoute<void>(
                         builder: (_) => HoldingDetailPage(
                           holding: holding,
+                          financialProfile: financialProfile,
                           baseCurrency: baseCurrency,
                           serverUrl: serverUrl,
                           jwt: jwt,

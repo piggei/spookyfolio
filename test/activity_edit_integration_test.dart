@@ -36,6 +36,12 @@ class IntegrationReader extends PortfolioClient {
   final BackendState backend;
 
   @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => writableProfile();
+
+  @override
   Future<PortfolioActivity> getActivityById({
     required String serverUrl,
     required String jwt,

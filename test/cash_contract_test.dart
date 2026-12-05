@@ -49,6 +49,7 @@ class Reader extends PortfolioClient {
     required String jwt,
   }) async => GhostfolioProfile(
     id: 'owner',
+    baseCurrency: 'EUR',
     isRestrictedView: false,
     permissions: authorized ? ['updateAccount'] : [],
     scopes: ['account:read', 'account:update', 'portfolio:read:values'],

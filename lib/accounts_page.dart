@@ -1,5 +1,6 @@
 import 'activity_data_changes.dart';
 import 'display_format.dart';
+import 'financial_read_context.dart';
 import 'balance_management_service.dart';
 import 'account_balance_color.dart';
 
@@ -25,6 +26,7 @@ class AccountsPage extends StatefulWidget {
     this.embedded = false,
     this.refreshRevision = 0,
     this.loadCatalog,
+    this.sharedCatalog,
     this.profile,
     this.sessionLease,
     this.accountService,
@@ -43,7 +45,8 @@ class AccountsPage extends StatefulWidget {
   final PortfolioClient? client;
   final bool embedded;
   final int refreshRevision;
-  final Future<PortfolioAccountsCatalog> Function()? loadCatalog;
+  final Future<FinancialRead<PortfolioAccountsCatalog>> Function()? loadCatalog;
+  final Future<FinancialRead<PortfolioAccountsCatalog>>? sharedCatalog;
   final GhostfolioProfile? profile;
   final ActivitySessionLease? sessionLease;
   final AccountManagementService? accountService;
@@ -55,7 +58,7 @@ class AccountsPage extends StatefulWidget {
 
 class _AccountsPageState extends State<AccountsPage>
     with ActivityDataObserver<AccountsPage> {
-  late Future<PortfolioAccountsCatalog> _catalog;
+  late Future<FinancialRead<PortfolioAccountsCatalog>> _catalog;
   int _contextRevision = 0;
   bool _opening = false;
   String? _writeError;
@@ -77,7 +80,7 @@ class _AccountsPageState extends State<AccountsPage>
   void initState() {
     super.initState();
     widget.sessionLease?.addListener(_sessionChanged);
-    _reload();
+    _catalog = widget.sharedCatalog ?? _newCatalog();
   }
 
   @override
@@ -101,7 +104,7 @@ class _AccountsPageState extends State<AccountsPage>
         !identical(oldWidget.sessionLease, widget.sessionLease) ||
         oldWidget.profile?.id != widget.profile?.id ||
         oldWidget.refreshRevision != widget.refreshRevision) {
-      _reload();
+      _catalog = widget.sharedCatalog ?? _newCatalog();
     }
   }
 
@@ -109,11 +112,18 @@ class _AccountsPageState extends State<AccountsPage>
   void activityDataInvalidated() => _reload();
 
   void _reload() {
-    _catalog =
-        widget.loadCatalog?.call() ??
-        (widget.client ?? PortfolioClient()).getAccountsCatalog(
-          serverUrl: widget.serverUrl,
-          jwt: widget.jwt,
+    _catalog = _newCatalog();
+  }
+
+  Future<FinancialRead<PortfolioAccountsCatalog>> _newCatalog() {
+    final api = widget.client ?? PortfolioClient();
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+
+    return widget.loadCatalog?.call() ??
+        readFinancialContext(
+          readProfile: () => api.getProfile(serverUrl: server, jwt: jwt),
+          readData: (_) => api.getAccountsCatalog(serverUrl: server, jwt: jwt),
         );
   }
 
@@ -141,8 +151,10 @@ class _AccountsPageState extends State<AccountsPage>
       server == widget.serverUrl &&
       jwt == widget.jwt;
 
-  Future<void> _openEditor() async {
-    if (!_can('create') || _opening) return;
+  Future<void> _openEditor(GhostfolioProfile profile) async {
+    if (!_can('create') || !profile.canWriteAccount('create') || _opening) {
+      return;
+    }
     final revision = _contextRevision;
     final lease = widget.sessionLease!;
     final server = widget.serverUrl, jwt = widget.jwt;
@@ -154,6 +166,15 @@ class _AccountsPageState extends State<AccountsPage>
       _writeError = null;
     });
     try {
+      profile = await (widget.client ?? PortfolioClient()).getProfile(
+        serverUrl: server,
+        jwt: jwt,
+      );
+      if (!mounted ||
+          !_current(revision, lease, server, jwt) ||
+          !profile.canWriteAccount('create')) {
+        return;
+      }
       final result = await Navigator.of(context).push<AccountMutationResult>(
         MaterialPageRoute(
           builder: (_) => AccountEditorPage(
@@ -162,11 +183,12 @@ class _AccountsPageState extends State<AccountsPage>
             sessionLease: lease,
             service: service,
             client: widget.client,
-            baseCurrency: widget.baseCurrency,
+            baseCurrency: profile.baseCurrency!,
             isGhostfolioNg: widget.isGhostfolioNg,
             canConfigureCash:
                 widget.profile?.canWriteAccount('update') == true &&
-                widget.profile!.scopes.contains('portfolio:read:values'),
+                profile.canWriteAccount('update') &&
+                profile.scopes.contains('portfolio:read:values'),
             cashService: widget.cashService,
             isContextValid: () => _current(revision, lease, server, jwt),
           ),
@@ -187,7 +209,10 @@ class _AccountsPageState extends State<AccountsPage>
     }
   }
 
-  Future<void> _openAccount(PortfolioAccount account) async {
+  Future<void> _openAccount(
+    PortfolioAccount account,
+    GhostfolioProfile profile,
+  ) async {
     final revision = _contextRevision;
     final lease = widget.sessionLease;
     final server = widget.serverUrl, jwt = widget.jwt;
@@ -195,11 +220,11 @@ class _AccountsPageState extends State<AccountsPage>
       MaterialPageRoute(
         builder: (_) => AccountDetailPage(
           account: account,
-          baseCurrency: widget.baseCurrency,
+          baseCurrency: profile.baseCurrency!,
           serverUrl: server,
           jwt: jwt,
           client: widget.client,
-          profile: widget.profile,
+          profile: profile,
           sessionLease: lease,
           accountService: widget.accountService,
           isGhostfolioNg: widget.isGhostfolioNg,
@@ -253,7 +278,7 @@ class _AccountsPageState extends State<AccountsPage>
       ],
     );
     final body = SafeArea(
-      child: FutureBuilder<PortfolioAccountsCatalog>(
+      child: FutureBuilder<FinancialRead<PortfolioAccountsCatalog>>(
         future: _catalog,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
@@ -277,7 +302,10 @@ class _AccountsPageState extends State<AccountsPage>
             }
             return const Center(child: CircularProgressIndicator());
           }
-          final accounts = snapshot.requireData.accounts;
+          final read = snapshot.requireData;
+          final accounts = read.data.accounts;
+          final baseCurrency = read.baseCurrency!;
+          final ready = snapshot.connectionState == ConnectionState.done;
           final list = ListView(
             key: const ValueKey('accounts-overview-page'),
             physics: const AlwaysScrollableScrollPhysics(),
@@ -291,11 +319,13 @@ class _AccountsPageState extends State<AccountsPage>
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
-                  if (_can('create'))
+                  if (_can('create') && read.profile.canWriteAccount('create'))
                     IconButton(
                       key: const ValueKey('account-create'),
                       tooltip: 'Add account',
-                      onPressed: _opening ? null : _openEditor,
+                      onPressed: _opening || !ready
+                          ? null
+                          : () => _openEditor(read.profile),
                       icon: const Icon(Icons.add),
                     ),
                 ],
@@ -326,7 +356,9 @@ class _AccountsPageState extends State<AccountsPage>
                             ].join(' · '),
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () => _openAccount(account),
+                          onTap: ready
+                              ? () => _openAccount(account, read.profile)
+                              : null,
                         ),
                         const Divider(height: 1),
                         if (account.balance != null)
@@ -341,11 +373,7 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.value != null)
                           _metric(
                             'Holdings value',
-                            _amount(
-                              context,
-                              account.value,
-                              widget.baseCurrency,
-                            ),
+                            _amount(context, account.value, baseCurrency),
                           ),
                         if (account.allocation != null)
                           _metric(
@@ -360,20 +388,12 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.dividends != null)
                           _metric(
                             'Dividends',
-                            _amount(
-                              context,
-                              account.dividends,
-                              widget.baseCurrency,
-                            ),
+                            _amount(context, account.dividends, baseCurrency),
                           ),
                         if (account.interest != null)
                           _metric(
                             'Interest',
-                            _amount(
-                              context,
-                              account.interest,
-                              widget.baseCurrency,
-                            ),
+                            _amount(context, account.interest, baseCurrency),
                           ),
                         const SizedBox(height: 6),
                       ],

@@ -1,4 +1,5 @@
 import 'display_format.dart';
+import 'financial_read_context.dart';
 import 'activity_financial_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +48,7 @@ class ActivityDetailPage extends StatefulWidget {
 }
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
-  late Future<PortfolioActivity> _activity;
+  late Future<FinancialRead<PortfolioActivity>> _activity;
   bool _editLoading = false;
   bool _detailReady = false;
   PortfolioActivity? _loadedActivity;
@@ -156,6 +157,16 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     });
 
     try {
+      final profile = await _api.getProfile(serverUrl: serverUrl, jwt: jwt);
+      if (!mounted ||
+          generation != _editGeneration ||
+          !lease.isValid ||
+          !identical(lease, widget.sessionLease) ||
+          activityId != widget.activityId ||
+          serverUrl != widget.serverUrl ||
+          jwt != widget.jwt) {
+        return;
+      }
       final original = await loadEditableActivity();
 
       if (!mounted ||
@@ -192,7 +203,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             initialActivity: original,
             isGhostfolioNg: widget.isGhostfolioNg,
             sessionLease: lease,
-            baseCurrency: widget.profile?.baseCurrency,
+            baseCurrency: profile.baseCurrency,
           ),
         ),
       );
@@ -263,16 +274,24 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     _loadedActivity = null;
 
     final activityId = widget.activityId;
-    final future = _api.getActivityById(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      activityId: activityId,
+    final api = _api;
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+
+    final future = readFinancialContext(
+      readProfile: () => api.getProfile(serverUrl: server, jwt: jwt),
+      readData: (_) => api.getActivityById(
+        serverUrl: server,
+        jwt: jwt,
+        activityId: activityId,
+      ),
     );
 
     _activity = future;
 
     future.then(
-      (activity) {
+      (read) {
+        final activity = read.data;
         if (!mounted ||
             !identical(_activity, future) ||
             activity.id != activityId) {
@@ -334,11 +353,10 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     ),
   );
 
-  Widget _details(PortfolioActivity activity) {
+  Widget _details(PortfolioActivity activity, String baseCurrency) {
     // A null transaction currency inherits the asset unit in Ghostfolio.
     final currency = activity.currency ?? activity.assetCurrency;
     final assetCurrency = activity.assetCurrency;
-    final baseCurrency = widget.baseCurrency;
     final financial = ActivityFinancialSummary.fromActivity(activity);
 
     return ListView(
@@ -373,7 +391,11 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           _metric('Tax', _money(context, activity.tax, currency)),
         _metric('Value', _money(context, activity.value, currency)),
         if (financial != null)
-          _metric(financial.label, '${financial.amount} ${financial.currency}'),
+          _metric(
+            financial.label,
+            DisplayFormat.of(context)
+                .money(financial.amount, financial.currency, detailed: true),
+          ),
         if (activity.accountName != null)
           _metric('Account', activity.accountName!),
         if (activity.comment != null) ...[
@@ -484,7 +506,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                 ),
               ),
             Expanded(
-              child: FutureBuilder<PortfolioActivity>(
+              child: FutureBuilder<FinancialRead<PortfolioActivity>>(
                 future: _activity,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
@@ -501,7 +523,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     return _error(message);
                   }
 
-                  final activity = snapshot.requireData;
+                  final read = snapshot.requireData;
+                  final activity = read.data;
 
                   if (activity.id != widget.activityId) {
                     return _error(
@@ -509,7 +532,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     );
                   }
 
-                  return _details(activity);
+                  return _details(activity, read.baseCurrency!);
                 },
               ),
             ),

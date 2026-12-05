@@ -17,6 +17,7 @@ import 'cash_contract_test.dart' as contract;
 
 GhostfolioProfile profile() => const GhostfolioProfile(
   id: 'owner',
+  baseCurrency: 'EUR',
   isRestrictedView: false,
   permissions: ['createAccount', 'updateAccount', 'deleteAccount'],
   scopes: [

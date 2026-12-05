@@ -59,6 +59,8 @@ class ActivityFeedState extends State<ActivityFeed>
   int _count = 0;
   int _offset = 0;
   bool _started = false;
+  bool _openingEditor = false;
+  int _editorGeneration = 0;
   bool _loading = false;
   String? _error;
   int _generation = 0;
@@ -82,6 +84,8 @@ class ActivityFeedState extends State<ActivityFeed>
         !identical(widget.sessionLease, oldWidget.sessionLease);
 
     if (contextChanged) {
+      _editorGeneration++;
+      _openingEditor = false;
       _assetDataSource = null;
       _assetSymbol = null;
       _assetName = null;
@@ -212,9 +216,45 @@ class ActivityFeedState extends State<ActivityFeed>
   }
 
   Future<void> _openDraftEditor() async {
-    if (widget.profile == null) return;
+    if (widget.profile == null || _openingEditor) return;
 
     final originalLease = widget.sessionLease;
+    final server = widget.serverUrl, jwt = widget.jwt;
+    final generation = ++_editorGeneration;
+    _openingEditor = true;
+    bool sessionCurrent() =>
+        mounted &&
+        (originalLease?.isValid ?? true) &&
+        identical(originalLease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt;
+    bool current() => generation == _editorGeneration && sessionCurrent();
+    GhostfolioProfile profile;
+    try {
+      profile = await (widget.client ?? PortfolioClient()).getProfile(
+        serverUrl: server,
+        jwt: jwt,
+      );
+    } catch (_) {
+      if (mounted && current()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not verify the current financial context.'),
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (generation == _editorGeneration) _openingEditor = false;
+    }
+    if (!mounted ||
+        !current() ||
+        originalLease != null && !originalLease.isValid ||
+        !identical(originalLease, widget.sessionLease) ||
+        server != widget.serverUrl ||
+        jwt != widget.jwt) {
+      return;
+    }
     ActivityEditorResult? editorResult;
 
     final result = await Navigator.of(context).push<ActivityEditorResult>(
@@ -229,9 +269,10 @@ class ActivityFeedState extends State<ActivityFeed>
           portfolioHoldings: widget.portfolioHoldings,
           isGhostfolioNg: widget.isGhostfolioNg,
           sessionLease: widget.sessionLease,
-          baseCurrency: widget.profile?.baseCurrency,
+          baseCurrency: profile.baseCurrency,
           onResultChanged: (value) {
-            if (value == ActivityEditorResult.created &&
+            if (sessionCurrent() &&
+                value == ActivityEditorResult.created &&
                 originalLease != null &&
                 originalLease.isValid &&
                 identical(originalLease, widget.sessionLease)) {
@@ -243,6 +284,7 @@ class ActivityFeedState extends State<ActivityFeed>
     );
 
     if (!mounted ||
+        !sessionCurrent() ||
         result != ActivityEditorResult.created ||
         originalLease == null ||
         !originalLease.isValid ||

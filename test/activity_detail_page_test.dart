@@ -10,6 +10,14 @@ const activityId = '11111111-2222-3333-4444-555555555555';
 const secondId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
 class FakeActivityDetailClient extends PortfolioClient {
+  String profileCurrency = 'USD';
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => GhostfolioProfile(id: 'test-user', baseCurrency: profileCurrency);
+
   int calls = 0;
   final requestedIds = <String>[];
   Future<PortfolioActivity> Function(String id)? response;
@@ -29,34 +37,41 @@ class FakeActivityDetailClient extends PortfolioClient {
   }
 }
 
-PortfolioActivity activity(String id, {bool extended = true}) =>
-    PortfolioActivity(
-      id: id,
-      date: DateTime.utc(2026, 11, 20),
-      type: 'BUY',
-      name: 'Example ETF',
-      symbol: 'EXAMPLE',
-      currency: 'EUR',
-      quantity: 2,
-      unitPrice: 100.25,
-      fee: 1.5,
-      value: 200.5,
-      accountName: 'Brokerage',
-      dataSource: extended ? 'YAHOO' : null,
-      assetCurrency: extended ? 'USD' : null,
-      isin: extended ? 'IE0000000001' : null,
-      comment: extended ? 'Long-term investment' : null,
-      valueInBaseCurrency: extended ? 210.75 : null,
-      feeInBaseCurrency: extended ? 1.65 : null,
-      unitPriceInAssetProfileCurrency: extended ? 98.5 : null,
-      feeInAssetProfileCurrency: extended ? 1.4 : null,
-    );
+PortfolioActivity activity(
+  String id, {
+  bool extended = true,
+  double convertedValue = 210.75,
+}) => PortfolioActivity(
+  id: id,
+  date: DateTime.utc(2026, 11, 20),
+  type: 'BUY',
+  name: 'Example ETF',
+  symbol: 'EXAMPLE',
+  currency: 'EUR',
+  quantity: 2,
+  unitPrice: 100.25,
+  fee: 1.5,
+  value: 200.5,
+  accountName: 'Brokerage',
+  dataSource: extended ? 'YAHOO' : null,
+  assetCurrency: extended ? 'USD' : null,
+  isin: extended ? 'IE0000000001' : null,
+  comment: extended ? 'Long-term investment' : null,
+  valueInBaseCurrency: extended ? convertedValue : null,
+  feeInBaseCurrency: extended ? 1.65 : null,
+  unitPriceInAssetProfileCurrency: extended ? 98.5 : null,
+  feeInAssetProfileCurrency: extended ? 1.4 : null,
+);
 
 Widget detailApp(
   FakeActivityDetailClient api, {
   String id = activityId,
   String jwt = 'jwt-test',
+  Locale locale = const Locale('en', 'US'),
 }) => MaterialApp(
+  locale: locale,
+  supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
   home: ActivityDetailPage(
     activityId: id,
     serverUrl: 'https://ghostfol.io',
@@ -67,6 +82,116 @@ Widget detailApp(
 );
 
 void main() {
+  testWidgets('Activity Detail follows remote base currency', (tester) async {
+    final api = FakeActivityDetailClient();
+
+    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(detailApp(api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('210.75 USD'), findsOneWidget);
+    expect(find.text('100.25 EUR'), findsOneWidget);
+    expect(find.text('98.50 USD'), findsOneWidget);
+
+    api.profileCurrency = 'GBP';
+    api.response = (id) async => activity(id, convertedValue: 175.25);
+
+    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('175.25 GBP'), findsOneWidget);
+    expect(find.text('175.25 USD'), findsNothing);
+    expect(find.text('210.75 USD'), findsNothing);
+    expect(find.text('100.25 EUR'), findsOneWidget);
+    expect(find.text('98.50 USD'), findsOneWidget);
+    expect(api.calls, 2);
+
+    api.profileCurrency = 'USD';
+    api.response = (id) async => activity(id, convertedValue: 215.25);
+
+    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('215.25 USD'), findsOneWidget);
+    expect(find.text('175.25 GBP'), findsNothing);
+    expect(find.text('100.25 EUR'), findsOneWidget);
+    expect(api.calls, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Activity Detail discards unverified currency data', (
+    tester,
+  ) async {
+    final api = FakeActivityDetailClient();
+
+    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(detailApp(api));
+    await tester.pumpAndSettle();
+
+    final pending = Completer<PortfolioActivity>();
+    api.response = (_) => pending.future;
+
+    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pump();
+
+    expect(api.calls, 2);
+
+    api.profileCurrency = 'GBP';
+    api.response = (id) async => activity(id, convertedValue: 175.25);
+
+    pending.complete(activity(activityId, convertedValue: 999.25));
+
+    await tester.pumpAndSettle();
+
+    expect(api.calls, 3);
+    expect(find.text('175.25 GBP'), findsOneWidget);
+    expect(find.text('999.25 USD'), findsNothing);
+    expect(find.text('999.25 GBP'), findsNothing);
+    expect(find.text('100.25 EUR'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final entry in [
+    (const Locale('en', 'US'), '2,002.25 EUR'),
+    (const Locale('it', 'IT'), '2.002,25 EUR'),
+  ]) {
+    testWidgets('Activity total follows locale ${entry.$1}', (tester) async {
+      final api = FakeActivityDetailClient()
+        ..response = (id) async => PortfolioActivity(
+          id: id,
+          date: DateTime.utc(2026, 11, 20),
+          type: 'BUY',
+          name: 'Localized ETF',
+          symbol: 'EXAMPLE',
+          currency: 'EUR',
+          quantity: 2,
+          unitPrice: 1000.25,
+          fee: 1.75,
+          value: 2000.50,
+        );
+
+      tester.view.physicalSize = const Size(600, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(detailApp(api, locale: entry.$1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Total cost'), findsOneWidget);
+      expect(find.text(entry.$2), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('loads and displays transaction details', (tester) async {
     final api = FakeActivityDetailClient();
 

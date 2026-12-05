@@ -213,7 +213,7 @@ void main() {
     testWidgets(
       'Account actions remain exclusive to Overview and Daily Balances preserves short navigation NG=$ng',
       (tester) async {
-        final reader = fixes.BalanceReader();
+        final reader = fixes.BalanceReader()..profile = cash.profile();
         final writer = accounts.AccountWriter(reader);
         final b = cash.Backend();
         await fixes.mount(

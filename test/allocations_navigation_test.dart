@@ -32,6 +32,7 @@ http.Response response(Object json) => http.Response(
 class Api {
   final requests = <http.Request>[];
   bool failProfile = false;
+  String profileCurrency = 'EUR';
   Future<http.Response> Function(http.Request)? allocations;
   late final client = PortfolioClient(
     clientFactory: () => MockClient((request) async {
@@ -42,7 +43,7 @@ class Api {
           return response({
             'id': 'user',
             'settings': {
-              'baseCurrency': 'EUR',
+              'baseCurrency': profileCurrency,
               'performanceCalculationType': 'ROAI',
             },
           });
@@ -197,6 +198,173 @@ Future<void> pullAllocations(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Allocations follows remote base currency', (tester) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    final content = find.byType(AllocationsContent);
+
+    expect(tester.widget<AllocationsContent>(content).baseCurrency, 'EUR');
+
+    api.profileCurrency = 'USD';
+    api.allocations = (_) async => response(body('USD allocation'));
+
+    await pullAllocations(tester);
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'USD allocation');
+    expect(tester.widget<AllocationsContent>(content).baseCurrency, 'USD');
+    expect(api.allocationRequests, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Allocations retries after a mid-read currency change', (
+    tester,
+  ) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    final pending = Completer<http.Response>();
+    api.allocations = (_) => pending.future;
+
+    await pullAllocations(tester);
+
+    expect(api.allocationRequests, hasLength(2));
+
+    api.profileCurrency = 'GBP';
+    api.allocations = (_) async => response(body('Verified GBP allocation'));
+
+    pending.complete(response(body('Discarded allocation')));
+
+    await tester.pumpAndSettle();
+
+    expect(api.allocationRequests, hasLength(3));
+    expect(currentMarker(tester), 'Verified GBP allocation');
+    expect(
+      tester
+          .widget<AllocationsContent>(find.byType(AllocationsContent))
+          .baseCurrency,
+      'GBP',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Allocations retains verified currency during refresh', (
+    tester,
+  ) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    api.profileCurrency = 'USD';
+
+    final pending = Completer<http.Response>();
+    api.allocations = (_) => pending.future;
+
+    await pullAllocations(tester);
+
+    expect(currentMarker(tester), 'Current allocation');
+    expect(
+      tester
+          .widget<AllocationsContent>(find.byType(AllocationsContent))
+          .baseCurrency,
+      'EUR',
+    );
+
+    pending.complete(response(body('Updated allocation')));
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'Updated allocation');
+    expect(
+      tester
+          .widget<AllocationsContent>(find.byType(AllocationsContent))
+          .baseCurrency,
+      'USD',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Allocations rejects data after final profile failure', (
+    tester,
+  ) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    final pending = Completer<http.Response>();
+    api.allocations = (_) => pending.future;
+
+    await pullAllocations(tester);
+
+    api.failProfile = true;
+    pending.complete(response(body('Unverified allocation')));
+
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AllocationsContent), findsNothing);
+    expect(find.text('Could not load allocations.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    api.failProfile = false;
+    api.profileCurrency = 'GBP';
+    api.allocations = (_) async => response(body('Recovered allocation'));
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(currentMarker(tester), 'Recovered allocation');
+    expect(
+      tester
+          .widget<AllocationsContent>(find.byType(AllocationsContent))
+          .baseCurrency,
+      'GBP',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Shared snapshot refresh publishes verified allocations', (
+    tester,
+  ) async {
+    final api = Api();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await allocations(tester);
+
+    await tester.tap(find.byKey(const ValueKey('destination-overview')));
+    await tester.pumpAndSettle();
+
+    final profiles = api.count('/api/v1/user');
+    final histories = api.count('/api/v2/portfolio/performance');
+    final enriched = api.allocationRequests.length;
+    final ordinary = api.ordinaryDetails;
+
+    api.profileCurrency = 'USD';
+    api.allocations = (_) async => response(body('Shared USD allocation'));
+
+    await refresh(tester);
+    await allocations(tester);
+
+    expect(currentMarker(tester), 'Shared USD allocation');
+    expect(
+      tester
+          .widget<AllocationsContent>(find.byType(AllocationsContent))
+          .baseCurrency,
+      'USD',
+    );
+
+    expect(api.count('/api/v1/user'), profiles + 2);
+    expect(api.count('/api/v2/portfolio/performance'), histories + 1);
+    expect(api.allocationRequests, hasLength(enriched + 1));
+    expect(api.ordinaryDetails, ordinary);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('allocation gesture failure stops indicator and permits retry', (
     tester,
   ) async {
@@ -248,7 +416,7 @@ void main() {
     });
     expect(currentMarker(tester), 'Gesture allocation');
     expect(find.text('Account: Brokerage filter'), findsOneWidget);
-    expect(api.count('/api/v1/user'), profiles);
+    expect(api.count('/api/v1/user'), profiles + 2);
     expect(api.count('/api/v2/portfolio/performance'), performance);
     expect(api.ordinaryDetails, ordinary);
     expect(tester.takeException(), isNull);
@@ -366,7 +534,7 @@ void main() {
         2,
       );
       expect(api.allocationRequests, hasLength(1));
-      expect(api.count('/api/v1/user'), 1);
+      expect(api.count('/api/v1/user'), 4);
     },
   );
 
@@ -423,10 +591,9 @@ void main() {
         ),
         isTrue,
       );
-      expect(
-        api.count('/api/v1/user'),
-        2,
-      ); // Initial load and account change only.
+      // Initial snapshot, verified selector catalog, filtered snapshot,
+      // allocations and shared refresh: five reads, two observations each.
+      expect(api.count('/api/v1/user'), 10);
       expect(api.ordinaryDetails, 2);
     },
   );
@@ -459,7 +626,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(currentMarker(tester), 'Filtered allocation');
       expect(api.ordinaryDetails, 1);
-      expect(api.count('/api/v1/user'), 2);
+      // Snapshot 2 + obsolete allocation first observation 1 + selector 2
+      // + replacement snapshot 2. Superseded request makes no final call.
+      expect(api.count('/api/v1/user'), 7);
     },
   );
 
@@ -478,7 +647,7 @@ void main() {
       pending.complete(response(body('Latest refresh')));
       await tester.pumpAndSettle();
       expect(currentMarker(tester), 'Latest refresh');
-      expect(api.count('/api/v1/user'), 1);
+      expect(api.count('/api/v1/user'), 6);
       expect(api.count('/api/v2/portfolio/performance'), 1);
       expect(api.ordinaryDetails, 1);
       expect(api.allocationRequests, hasLength(2));
@@ -499,7 +668,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AllocationsContent), findsOneWidget);
       expect(api.allocationRequests, hasLength(2));
-      expect(api.count('/api/v1/user'), 1);
+      expect(api.count('/api/v1/user'), 5);
       expect(api.count('/api/v2/portfolio/performance'), 1);
     },
   );
@@ -646,6 +815,12 @@ void main() {
       await tester.pumpWidget(app(api));
       await tester.pumpAndSettle();
       await allocations(tester);
+      // Warm the verified selector while profile reads still work. This case
+      // tests a snapshot error after selection, not failure to read the catalog.
+      await tester.tap(find.byTooltip('Select account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'All accounts'));
+      await tester.pumpAndSettle();
       api.failProfile = true;
       await chooseAccount(tester);
       expect(find.text('Could not update portfolio data.'), findsOneWidget);

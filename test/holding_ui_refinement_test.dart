@@ -1,3 +1,5 @@
+import 'support/holding_context_fixture.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/holdings_page.dart';
@@ -27,6 +29,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: HoldingDetailPage(
+          financialProfile: const GhostfolioProfile(
+            id: 'test-user',
+            baseCurrency: 'EUR',
+          ),
+          client: HoldingContextClient(),
           holding: const PortfolioHolding(
             symbol: 'VWCE.MI',
             name: 'World ETF',

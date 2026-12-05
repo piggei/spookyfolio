@@ -173,6 +173,10 @@ void main() {
             changes: clock,
             child: MaterialApp(
               home: HoldingDetailPage(
+                financialProfile: const GhostfolioProfile(
+                  id: 'owner',
+                  baseCurrency: 'EUR',
+                ),
                 holding: api.snapshot().holdings.single,
                 baseCurrency: 'EUR',
                 serverUrl: 'https://example.test',
@@ -303,6 +307,10 @@ void main() {
           changes: clock,
           child: MaterialApp(
             home: HoldingDetailPage(
+              financialProfile: const GhostfolioProfile(
+                id: 'owner',
+                baseCurrency: 'EUR',
+              ),
               holding: api.snapshot().holdings.single,
               baseCurrency: 'EUR',
               serverUrl: 'https://example.test',

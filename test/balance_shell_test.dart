@@ -81,7 +81,8 @@ void main() {
         final catalogBefore = b.reader.catalogCalls;
         await tester.tap(find.byTooltip('Select account'));
         await tester.pumpAndSettle();
-        expect(b.reader.catalogCalls, catalogBefore + 1);
+        // The mutation already reread the catalog; the selector shares that Future.
+        expect(b.reader.catalogCalls, catalogBefore);
         expect(find.text('Brokerage'), findsWidgets);
         expect(tester.takeException(), isNull);
       },

@@ -1,3 +1,6 @@
+import 'support/holding_context_fixture.dart';
+
+import 'package:spookyfolio/portfolio_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/holding_detail.dart';
@@ -88,6 +91,11 @@ void main() {
                   child: child!,
                 ),
                 home: HoldingDetailPage(
+                  client: HoldingContextClient(),
+                  financialProfile: const GhostfolioProfile(
+                    id: 'test-user',
+                    baseCurrency: 'EUR',
+                  ),
                   holding: fixture.position,
                   baseCurrency: 'EUR',
                   serverUrl: 'https://example.test',

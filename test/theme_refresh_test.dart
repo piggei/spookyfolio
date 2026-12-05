@@ -81,7 +81,7 @@ void main() {
           .ignore();
       await tester.pumpAndSettle();
       expect(api.activityCalls, 2);
-      expect(api.profileCalls, 1);
+      expect(api.profileCalls, 2);
     },
   );
 

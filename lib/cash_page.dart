@@ -47,6 +47,7 @@ class CashPageState extends State<CashPage>
   late Future<(CashSnapshot, PortfolioAccount)> _data;
   Future<void>? _pendingRefresh;
   bool _gestureRefresh = false;
+  bool _openingEditor = false;
   final _activityLabels = <String, Future<PortfolioActivity?>>{};
   final _labelWaiters = Queue<Completer<void>>();
   int _activeLabelReads = 0, _labelGeneration = 0;
@@ -207,7 +208,41 @@ class CashPageState extends State<CashPage>
     CashEvent? event,
     String? mode,
   }) async {
-    if (!_valid || !_write) return;
+    if (!_valid || !_write || _openingEditor) return;
+    _openingEditor = true;
+    GhostfolioProfile profile;
+    try {
+      profile = await widget.service.reader.getProfile(
+        serverUrl: _server,
+        jwt: _jwt,
+      );
+      if (profile.baseCurrency == null ||
+          profile.baseCurrency!.trim().isEmpty) {
+        throw const PortfolioApiException(
+          'Portfolio base currency unavailable',
+        );
+      }
+    } catch (_) {
+      if (mounted && _valid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not verify the current financial context.'),
+          ),
+        );
+      }
+      return;
+    } finally {
+      _openingEditor = false;
+    }
+    if (!mounted ||
+        !_valid ||
+        !cashCanWriteProfile(
+          profile.permissions,
+          profile.scopes,
+          profile.isRestrictedView,
+        )) {
+      return;
+    }
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => CashEditorPage(
@@ -217,7 +252,7 @@ class CashPageState extends State<CashPage>
           mode: mode,
           serverUrl: _server,
           jwt: _jwt,
-          baseCurrency: widget.baseCurrency,
+          baseCurrency: profile.baseCurrency!,
           lease: _lease,
           service: widget.service,
           isContextValid: () => _valid,

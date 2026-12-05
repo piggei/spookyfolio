@@ -168,12 +168,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(client.reads, 1);
+    expect(client.authorizations, 0);
     expect(payloads, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityEditorPage), findsOneWidget);
+    expect(client.authorizations, 1);
+    expect(client.reads, 1);
+    expect(payloads, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('activity-account-null')));
     await tester.pumpAndSettle();
@@ -222,7 +226,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payloads, hasLength(1));
-    expect(client.authorizations, 1);
+    expect(client.authorizations, 2);
     expect(client.reads, 1);
 
     await revealReviewControl(
@@ -248,7 +252,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(payloads, hasLength(2));
-    expect(client.authorizations, 2);
+    expect(client.authorizations, 3);
     expect(find.text('Activity created successfully.'), findsOneWidget);
     expect(client.reads, 1);
 
@@ -275,6 +279,7 @@ void main() {
     expect(find.byType(ActivityCreateFlow), findsNothing);
     expect(find.byType(ActivityEditorPage), findsNothing);
     expect(client.reads, 2);
+    expect(client.authorizations, 3);
     expect(find.text('Activity (1)'), findsOneWidget);
     expect(payloads, hasLength(2));
     expect(tester.takeException(), isNull);

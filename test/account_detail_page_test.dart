@@ -26,6 +26,12 @@ const account = PortfolioAccount(
 
 class FakeAccountClient extends PortfolioClient {
   @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => const GhostfolioProfile(id: 'test-user', baseCurrency: 'EUR');
+
+  @override
   Future<PortfolioHistory> getAccountOverviewPerformance({
     required String serverUrl,
     required String jwt,
@@ -148,6 +154,12 @@ Widget detailApp(FakeAccountClient api) => MaterialApp(
 );
 
 class _DelayedAccountClient extends PortfolioClient {
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => const GhostfolioProfile(id: 'test-user', baseCurrency: 'EUR');
+
   _DelayedAccountClient(this.oldResponse, this.newResponse);
 
   final Completer<PortfolioAccount> oldResponse;
@@ -175,6 +187,12 @@ class _DelayedAccountClient extends PortfolioClient {
 }
 
 class _SwitchingAccountClient extends PortfolioClient {
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => const GhostfolioProfile(id: 'test-user', baseCurrency: 'EUR');
+
   final balanceAccountIds = <String>[];
 
   @override

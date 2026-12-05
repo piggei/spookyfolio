@@ -21,6 +21,14 @@ PortfolioHistory performance(double? change, double? ratio) => PortfolioHistory(
 );
 
 class PerformanceReader extends fixture.FakeAccountClient {
+  String profileCurrency = 'EUR';
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => GhostfolioProfile(id: 'test-user', baseCurrency: profileCurrency);
+
   PortfolioHistory value = performance(1234.5, 0.125);
   Completer<PortfolioHistory>? pending;
   Completer<PortfolioAccount>? accountPending;
@@ -100,6 +108,97 @@ Future<void> mount(WidgetTester tester, Widget widget) async {
 }
 
 void main() {
+  testWidgets('Overview follows remote base currency without reopening', (
+    tester,
+  ) async {
+    final reader = PerformanceReader()..value = performance(100, 0.1);
+
+    await mount(tester, app(reader));
+
+    expect(value(tester, 'Change incl. FX').data, '100.00 EUR');
+
+    reader.profileCurrency = 'USD';
+    reader.value = performance(123, 0.1);
+
+    await pull(tester, 'account-detail-overview');
+    await tester.pumpAndSettle();
+
+    expect(value(tester, 'Change incl. FX').data, '123.00 USD');
+    expect(value(tester, 'Return incl. FX').data, '10.00%');
+
+    reader.profileCurrency = 'EUR';
+    reader.value = performance(105, 0.105);
+
+    await pull(tester, 'account-detail-overview');
+    await tester.pumpAndSettle();
+
+    expect(value(tester, 'Change incl. FX').data, '105.00 EUR');
+    expect(value(tester, 'Return incl. FX').data, '10.50%');
+    expect(reader.contexts, hasLength(3));
+    expect(reader.balanceCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Overview discards performance from changed currency context', (
+    tester,
+  ) async {
+    final reader = PerformanceReader()..value = performance(100, 0.1);
+
+    await mount(tester, app(reader));
+
+    final pending = Completer<PortfolioHistory>();
+    reader.pending = pending;
+
+    await pull(tester, 'account-detail-overview');
+
+    expect(reader.contexts, hasLength(2));
+    expect(value(tester, 'Change incl. FX').data, '—');
+
+    reader.profileCurrency = 'USD';
+    reader.value = performance(123, 0.1);
+    reader.pending = null;
+
+    pending.complete(performance(999, 0.99));
+
+    await tester.pumpAndSettle();
+
+    expect(reader.contexts, hasLength(3));
+    expect(value(tester, 'Change incl. FX').data, '123.00 USD');
+    expect(value(tester, 'Return incl. FX').data, '10.00%');
+    expect(find.text('999.00 EUR'), findsNothing);
+    expect(find.text('999.00 USD'), findsNothing);
+    expect(reader.balanceCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Overview invalidation reloads the remote currency context', (
+    tester,
+  ) async {
+    final reader = PerformanceReader()..value = performance(100, 0.1);
+
+    final clock = ActivityDataChanges();
+    addTearDown(clock.dispose);
+
+    final lease = ActivitySessionLease();
+
+    await mount(tester, app(reader, changes: clock, lease: lease));
+
+    expect(value(tester, 'Change incl. FX').data, '100.00 EUR');
+
+    reader.profileCurrency = 'GBP';
+    reader.value = performance(80, 0.08);
+
+    clock.confirmed(ActivityEditorResult.updated);
+
+    await tester.pumpAndSettle();
+
+    expect(value(tester, 'Change incl. FX').data, '80.00 GBP');
+    expect(value(tester, 'Return incl. FX').data, '8.00%');
+    expect(reader.contexts, hasLength(2));
+    expect(reader.balanceCalls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final edition in ['standard', 'NG']) {
     test(
       'web $edition account performance query and exact authoritative fields',
@@ -255,6 +354,7 @@ void main() {
       expect(value(tester, 'Change incl. FX').data, '0.000000001 EUR');
       expect(value(tester, 'Return incl. FX').data, '12.35%');
       reader.value = performance(1.23456, 0.125);
+      reader.profileCurrency = 'KWD';
       await tester.pumpWidget(app(reader, jwt: 'new', currency: 'KWD'));
       await tester.pumpAndSettle();
       expect(value(tester, 'Change incl. FX').data, '1.235 KWD');

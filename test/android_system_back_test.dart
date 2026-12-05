@@ -1,3 +1,5 @@
+import 'package:spookyfolio/portfolio_client.dart';
+
 import 'invested_earned_navigation_test.dart' as shell;
 
 import 'package:spookyfolio/account_review_page.dart';
@@ -146,6 +148,11 @@ void main() {
       client: accounts.FakeAccountClient(),
     ),
     'Holding detail' => HoldingDetailPage(
+      client: holdings.RefreshHoldings(),
+      financialProfile: const GhostfolioProfile(
+        id: 'test-user',
+        baseCurrency: 'EUR',
+      ),
       holding: holdings.position,
       baseCurrency: 'EUR',
       serverUrl: 'https://example.test',

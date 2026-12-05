@@ -1,0 +1,169 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spookyfolio/financial_read_context.dart';
+import 'package:spookyfolio/portfolio_client.dart';
+
+GhostfolioProfile profile(
+  String? currency, {
+  String id = 'user-1',
+  String calculation = 'TWR',
+}) => GhostfolioProfile(
+  id: id,
+  baseCurrency: currency,
+  performanceCalculationType: calculation,
+);
+
+void main() {
+  test('stable context associates data with verified currency', () async {
+    var profiles = 0;
+    var reads = 0;
+
+    final result = await readFinancialContext<int>(
+      readProfile: () async {
+        profiles++;
+        return profile('EUR');
+      },
+      readData: (_) async {
+        reads++;
+        return 100;
+      },
+    );
+
+    expect(result.data, 100);
+    expect(result.baseCurrency, 'EUR');
+    expect(profiles, 2);
+    expect(reads, 1);
+  });
+
+  test('currency change discards first result and retries', () async {
+    final observations = [
+      profile('EUR'),
+      profile('USD'),
+      profile('USD'),
+      profile('USD'),
+    ].iterator;
+
+    final currencies = <String?>[];
+
+    final result = await readFinancialContext<int>(
+      readProfile: () async {
+        expect(observations.moveNext(), isTrue);
+        return observations.current;
+      },
+      readData: (current) async {
+        currencies.add(current.baseCurrency);
+        return current.baseCurrency == 'EUR' ? 100 : 123;
+      },
+    );
+
+    expect(currencies, ['EUR', 'USD']);
+    expect(result.data, 123);
+    expect(result.baseCurrency, 'USD');
+  });
+
+  test('unstable context stops after two attempts', () async {
+    var profiles = 0;
+    var reads = 0;
+
+    await expectLater(
+      readFinancialContext<int>(
+        readProfile: () async => profile(profiles++ % 2 == 0 ? 'EUR' : 'USD'),
+        readData: (_) async => ++reads,
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+
+    expect(profiles, 4);
+    expect(reads, 2);
+  });
+
+  test('identity change is rejected without retry', () async {
+    var profiles = 0;
+    var reads = 0;
+
+    await expectLater(
+      readFinancialContext<int>(
+        readProfile: () async {
+          profiles++;
+          return profile('EUR', id: profiles == 1 ? 'user-1' : 'user-2');
+        },
+        readData: (_) async => ++reads,
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+
+    expect(profiles, 2);
+    expect(reads, 1);
+  });
+
+  test('missing currency prevents financial read', () async {
+    for (final currency in [null, '', '   ']) {
+      var reads = 0;
+
+      await expectLater(
+        readFinancialContext<int>(
+          readProfile: () async => profile(currency),
+          readData: (_) async => ++reads,
+        ),
+        throwsA(isA<PortfolioApiException>()),
+      );
+
+      expect(reads, 0);
+    }
+  });
+
+  test('calculation method change triggers retry', () async {
+    var profiles = 0;
+    var reads = 0;
+
+    final result = await readFinancialContext<int>(
+      readProfile: () async =>
+          profile('EUR', calculation: profiles++ == 0 ? 'TWR' : 'MWR'),
+      readData: (_) async => ++reads,
+    );
+
+    expect(result.data, 2);
+    expect(result.profile.performanceCalculationType, 'MWR');
+    expect(profiles, 4);
+  });
+
+  test('final profile failure does not publish new data', () async {
+    var profiles = 0;
+
+    await expectLater(
+      readFinancialContext<int>(
+        readProfile: () async {
+          if (++profiles == 2) {
+            throw const PortfolioApiException('Offline');
+          }
+          return profile('EUR');
+        },
+        readData: (_) async => 100,
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+
+    expect(profiles, 2);
+  });
+
+  test('financial read failure propagates without retry', () async {
+    var profiles = 0;
+    var reads = 0;
+
+    await expectLater(
+      readFinancialContext<int>(
+        readProfile: () async {
+          profiles++;
+          return profile('EUR');
+        },
+        readData: (_) async {
+          reads++;
+          throw const PortfolioApiException('Offline');
+        },
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+
+    expect(profiles, 1);
+    expect(reads, 1);
+  });
+}
