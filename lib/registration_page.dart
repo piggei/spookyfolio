@@ -131,103 +131,111 @@ class _RegistrationPageState extends State<RegistrationPage> {
   @override
   Widget build(BuildContext context) {
     final created = _created;
-    return Scaffold(
-      appBar: AppBar(
-        title: const AppVersionTitle(),
-        leading: created == null
-            ? IconButton(
-                tooltip: 'Back',
-                onPressed: _busy ? null : widget.onBack,
-                icon: const Icon(Icons.arrow_back),
-              )
-            : null,
-        automaticallyImplyLeading: false,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                const SizedBox(height: 24),
-                Icon(
-                  created == null ? Icons.person_add_alt_1 : Icons.key,
-                  size: 76,
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  created == null
-                      ? 'Create a new account'
-                      : 'Save your security token',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 16),
-                if (created == null) ...[
-                  const Text(
-                    'This creates a new anonymous Ghostfolio Cloud account. '
-                    'No email address is required. Your security token will be '
-                    'your account credential; losing it may prevent access to '
-                    'your portfolio.',
-                    textAlign: TextAlign.center,
-                  ),
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        // Match the visible Back action. A newly issued token must remain
+        // available until the existing acknowledgement/continue flow finishes.
+        if (!didPop && !_busy && _created == null) widget.onBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const AppVersionTitle(),
+          leading: created == null
+              ? IconButton(
+                  tooltip: 'Back',
+                  onPressed: _busy ? null : widget.onBack,
+                  icon: const Icon(Icons.arrow_back),
+                )
+              : null,
+          automaticallyImplyLeading: false,
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
                   const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _busy ? null : _create,
-                    child: const Text('Create account'),
+                  Icon(
+                    created == null ? Icons.person_add_alt_1 : Icons.key,
+                    size: 76,
                   ),
-                ] else ...[
-                  const Text(
-                    'This is your new account credential. Record it in your '
-                    'password manager before continuing. Never share it.',
+                  const SizedBox(height: 20),
+                  Text(
+                    created == null
+                        ? 'Create a new account'
+                        : 'Save your security token',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: SelectableText(
-                        created.securityToken,
-                        textAlign: TextAlign.center,
+                  if (created == null) ...[
+                    const Text(
+                      'This creates a new anonymous Ghostfolio Cloud account. '
+                      'No email address is required. Your security token will be '
+                      'your account credential; losing it may prevent access to '
+                      'your portfolio.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : _create,
+                      child: const Text('Create account'),
+                    ),
+                  ] else ...[
+                    const Text(
+                      'This is your new account credential. Record it in your '
+                      'password manager before continuing. Never share it.',
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: SelectableText(
+                          created.securityToken,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _stored
-                        ? 'Credentials saved in device secure storage.'
-                        : 'Secure storage not confirmed. Keep a manual copy.',
-                  ),
-                  const SizedBox(height: 16),
-                  CheckboxListTile(
-                    title: const Text('I have saved my security token'),
-                    value: _acknowledged,
-                    onChanged: _busy
-                        ? null
-                        : (value) =>
-                              setState(() => _acknowledged = value ?? false),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _busy || !_acknowledged ? null : _continue,
-                    child: const Text('Continue to Spookyfolio'),
-                  ),
-                ],
-                if (_busy) ...[
-                  const SizedBox(height: 20),
-                  const Center(child: CircularProgressIndicator()),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 20),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    const SizedBox(height: 12),
+                    Text(
+                      _stored
+                          ? 'Credentials saved in device secure storage.'
+                          : 'Secure storage not confirmed. Keep a manual copy.',
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    CheckboxListTile(
+                      title: const Text('I have saved my security token'),
+                      value: _acknowledged,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                                setState(() => _acknowledged = value ?? false),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _busy || !_acknowledged ? null : _continue,
+                      child: const Text('Continue to Spookyfolio'),
+                    ),
+                  ],
+                  if (_busy) ...[
+                    const SizedBox(height: 20),
+                    const Center(child: CircularProgressIndicator()),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

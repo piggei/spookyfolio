@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -125,20 +127,25 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
               children: [
                 _Metric(
                   label: 'Portfolio value',
-                  value: _money(data.history?.portfolioValue, currency),
+                  value: _money(
+                    context,
+                    data.history?.portfolioValue,
+                    currency,
+                  ),
                 ),
                 if (summary.netWorth != null)
                   _Metric(
                     label: 'Net worth',
-                    value: _money(summary.netWorth, currency),
+                    value: _money(context, summary.netWorth, currency),
                   ),
                 _Metric(
                   label: 'Invested',
-                  value: _money(summary.investedValue, currency),
+                  value: _money(context, summary.investedValue, currency),
                 ),
                 _Metric(
                   label: 'Change incl. FX',
                   value: _money(
+                    context,
                     data.history?.changeWithCurrencyEffect,
                     currency,
                   ),
@@ -146,13 +153,16 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 if (summary.netPerformance != null)
                   _Metric(
                     label: 'Net performance',
-                    value: _money(summary.netPerformance, currency),
+                    value: _money(context, summary.netPerformance, currency),
                   ),
                 _Metric(
                   label: 'Return',
-                  value: _percentage(summary.netPerformancePercentage),
+                  value: _percentage(context, summary.netPerformancePercentage),
                 ),
-                _Metric(label: 'Cash', value: _money(summary.cash, currency)),
+                _Metric(
+                  label: 'Cash',
+                  value: _money(context, summary.cash, currency),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -197,14 +207,14 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 child: ListTile(
                   title: Text(holding.name),
                   subtitle: Text(
-                    '${holding.symbol} · ${_percentage(holding.allocation)} allocation',
+                    '${holding.symbol} · ${_percentage(context, holding.allocation)} allocation',
                   ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(_money(holding.value, currency)),
-                      Text(_percentage(holding.netPerformancePercent)),
+                      Text(_money(context, holding.value, currency)),
+                      Text(_percentage(context, holding.netPerformancePercent)),
                     ],
                   ),
                 ),
@@ -237,14 +247,12 @@ class _DashboardData {
   final String? historyIssue;
 }
 
-String _money(double? value, String currency) {
-  if (value == null) return 'Not available';
-  return '${value.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
-}
+String _money(BuildContext context, double? value, String currency) =>
+    DisplayFormat.of(context).money(value, currency);
 
 // Ghostfolio percentage fields are ratios (e.g. 0.125 => 12.5%).
-String _percentage(double? ratio) =>
-    ratio == null ? 'Not available' : '${(ratio * 100).toStringAsFixed(2)}%';
+String _percentage(BuildContext context, double? ratio) =>
+    DisplayFormat.of(context).percent(ratio);
 
 class _Metric extends StatelessWidget {
   const _Metric({required this.label, required this.value});

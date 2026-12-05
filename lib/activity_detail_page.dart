@@ -1,8 +1,13 @@
+import 'display_format.dart';
+import 'financial_read_context.dart';
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_models.dart';
 import 'activity_editor_page.dart';
 import 'activity_delete_flow.dart';
+import 'activity_mutation_route.dart';
 import 'activity_editor_result.dart';
 import 'activity_backend_capabilities.dart';
 import 'activity_management_service.dart';
@@ -43,7 +48,7 @@ class ActivityDetailPage extends StatefulWidget {
 }
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
-  late Future<PortfolioActivity> _activity;
+  late Future<FinancialRead<PortfolioActivity>> _activity;
   bool _editLoading = false;
   bool _detailReady = false;
   PortfolioActivity? _loadedActivity;
@@ -90,9 +95,16 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     });
 
     try {
+      final flowKey = GlobalKey<ActivityDeleteFlowState>();
       final result = await Navigator.of(context).push<String>(
-        MaterialPageRoute(
+        ActivityMutationRoute(
+          result: () =>
+              lease.isValid &&
+                  flowKey.currentState?.status == ActivityDeleteStatus.completed
+              ? 'deleted'
+              : null,
           builder: (_) => ActivityDeleteFlow(
+            key: flowKey,
             activityId: activityId,
             serverUrl: serverUrl,
             jwt: jwt,
@@ -145,6 +157,16 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     });
 
     try {
+      final profile = await _api.getProfile(serverUrl: serverUrl, jwt: jwt);
+      if (!mounted ||
+          generation != _editGeneration ||
+          !lease.isValid ||
+          !identical(lease, widget.sessionLease) ||
+          activityId != widget.activityId ||
+          serverUrl != widget.serverUrl ||
+          jwt != widget.jwt) {
+        return;
+      }
       final original = await loadEditableActivity();
 
       if (!mounted ||
@@ -181,7 +203,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             initialActivity: original,
             isGhostfolioNg: widget.isGhostfolioNg,
             sessionLease: lease,
-            baseCurrency: widget.profile?.baseCurrency,
+            baseCurrency: profile.baseCurrency,
           ),
         ),
       );
@@ -252,16 +274,24 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     _loadedActivity = null;
 
     final activityId = widget.activityId;
-    final future = _api.getActivityById(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      activityId: activityId,
+    final api = _api;
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+
+    final future = readFinancialContext(
+      readProfile: () => api.getProfile(serverUrl: server, jwt: jwt),
+      readData: (_) => api.getActivityById(
+        serverUrl: server,
+        jwt: jwt,
+        activityId: activityId,
+      ),
     );
 
     _activity = future;
 
     future.then(
-      (activity) {
+      (read) {
+        final activity = read.data;
         if (!mounted ||
             !identical(_activity, future) ||
             activity.id != activityId) {
@@ -281,19 +311,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
   void _refresh() => setState(_load);
 
-  String _number(double? value, {int digits = 2}) =>
-      value == null ? 'Not available' : value.toStringAsFixed(digits);
+  String _number(BuildContext context, double? value) =>
+      DisplayFormat.of(context).quantity(value);
 
-  String _money(double? value, String? currency) {
-    if (value == null) return 'Not available';
-    final amount = _number(value);
-    return currency == null || currency.isEmpty ? amount : '$amount $currency';
-  }
+  String _money(BuildContext context, double? value, String? currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
-  String _date(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/'
-      '${date.month.toString().padLeft(2, '0')}/'
-      '${date.year}';
+  String _date(BuildContext context, DateTime date) =>
+      DisplayFormat.of(context).date(date);
 
   Widget _metric(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
@@ -328,10 +353,11 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     ),
   );
 
-  Widget _details(PortfolioActivity activity) {
-    final currency = activity.currency;
+  Widget _details(PortfolioActivity activity, String baseCurrency) {
+    // A null transaction currency inherits the asset unit in Ghostfolio.
+    final currency = activity.currency ?? activity.assetCurrency;
     final assetCurrency = activity.assetCurrency;
-    final baseCurrency = widget.baseCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(activity);
 
     return ListView(
       key: const ValueKey('activity-detail-content'),
@@ -345,25 +371,31 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         Text(activity.type, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),
         Text(
-          _money(activity.value, currency),
+          _money(context, activity.value, currency),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 20),
         Text('Transaction', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        _metric('Date', _date(activity.date)),
+        _metric('Date', _date(context, activity.date)),
         _metric('Type', activity.type),
         if (activity.symbol != null) _metric('Symbol', activity.symbol!),
         if (activity.dataSource != null)
           _metric('Data source', activity.dataSource!),
         if (activity.isin != null) _metric('ISIN', activity.isin!),
-        _metric('Quantity', _number(activity.quantity, digits: 4)),
-        _metric('Unit price', _money(activity.unitPrice, currency)),
+        _metric('Quantity', _number(context, activity.quantity)),
+        _metric('Unit price', _money(context, activity.unitPrice, currency)),
         if (activity.fee != null)
-          _metric('Fee', _money(activity.fee, currency)),
+          _metric('Fee', _money(context, activity.fee, currency)),
         if (activity.tax != null)
-          _metric('Tax', _money(activity.tax, currency)),
-        _metric('Value', _money(activity.value, currency)),
+          _metric('Tax', _money(context, activity.tax, currency)),
+        _metric('Value', _money(context, activity.value, currency)),
+        if (financial != null)
+          _metric(
+            financial.label,
+            DisplayFormat.of(context)
+                .money(financial.amount, financial.currency, detailed: true),
+          ),
         if (activity.accountName != null)
           _metric('Account', activity.accountName!),
         if (activity.comment != null) ...[
@@ -384,12 +416,18 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           if (activity.valueInBaseCurrency != null)
             _metric(
               'Value',
-              _money(activity.valueInBaseCurrency, baseCurrency),
+              _money(context, activity.valueInBaseCurrency, baseCurrency),
             ),
           if (activity.feeInBaseCurrency != null)
-            _metric('Fee', _money(activity.feeInBaseCurrency, baseCurrency)),
+            _metric(
+              'Fee',
+              _money(context, activity.feeInBaseCurrency, baseCurrency),
+            ),
           if (activity.taxInBaseCurrency != null)
-            _metric('Tax', _money(activity.taxInBaseCurrency, baseCurrency)),
+            _metric(
+              'Tax',
+              _money(context, activity.taxInBaseCurrency, baseCurrency),
+            ),
         ],
         if (activity.unitPriceInAssetProfileCurrency != null ||
             activity.feeInAssetProfileCurrency != null) ...[
@@ -399,12 +437,20 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           if (activity.unitPriceInAssetProfileCurrency != null)
             _metric(
               'Unit price',
-              _money(activity.unitPriceInAssetProfileCurrency, assetCurrency),
+              _money(
+                context,
+                activity.unitPriceInAssetProfileCurrency,
+                assetCurrency,
+              ),
             ),
           if (activity.feeInAssetProfileCurrency != null)
             _metric(
               'Fee',
-              _money(activity.feeInAssetProfileCurrency, assetCurrency),
+              _money(
+                context,
+                activity.feeInAssetProfileCurrency,
+                assetCurrency,
+              ),
             ),
         ],
         if (activity.createdAt != null || activity.updatedAt != null) ...[
@@ -412,9 +458,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           Text('Metadata', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           if (activity.createdAt != null)
-            _metric('Created', _date(activity.createdAt!)),
+            _metric('Created', _date(context, activity.createdAt!)),
           if (activity.updatedAt != null)
-            _metric('Updated', _date(activity.updatedAt!)),
+            _metric('Updated', _date(context, activity.updatedAt!)),
         ],
       ],
     );
@@ -460,7 +506,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                 ),
               ),
             Expanded(
-              child: FutureBuilder<PortfolioActivity>(
+              child: FutureBuilder<FinancialRead<PortfolioActivity>>(
                 future: _activity,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
@@ -477,7 +523,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     return _error(message);
                   }
 
-                  final activity = snapshot.requireData;
+                  final read = snapshot.requireData;
+                  final activity = read.data;
 
                   if (activity.id != widget.activityId) {
                     return _error(
@@ -485,7 +532,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     );
                   }
 
-                  return _details(activity);
+                  return _details(activity, read.baseCurrency!);
                 },
               ),
             ),

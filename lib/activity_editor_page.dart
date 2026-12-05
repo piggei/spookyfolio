@@ -5,6 +5,7 @@ import 'activity_session_lease.dart';
 import 'activity_create_flow.dart';
 import 'activity_update_flow.dart';
 import 'activity_create_route.dart';
+import 'activity_mutation_route.dart';
 import 'activity_editor_result.dart';
 import 'activity_management_service.dart';
 import 'activity_backend_capabilities.dart';
@@ -69,6 +70,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   String? _error;
   ActivityEditorResult? _navigationResult;
   bool _updateAccountBalance = false;
+  bool _cashTouched = false;
 
   bool get _editing => widget.initialActivity != null;
 
@@ -92,13 +94,99 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         date.day == today.day;
   }
 
+  PortfolioAccount? get _cashAccount {
+    for (final a in _loadedAccounts) {
+      if (a.id == _accountId) return a;
+    }
+    return null;
+  }
+
+  bool get _cashEligible {
+    if (!widget.isGhostfolioNg) {
+      return !_editing &&
+          _cashAccount != null &&
+          // Exact civil date: DateTime.tryParse also accepts rollover dates.
+          _date.text.trim() ==
+              DateTime.now().toIso8601String().substring(0, 10) &&
+          isActivityEditorTypeSupported(_type) &&
+          !(_type == 'BUY' && _asset?.dataSource == 'MANUAL');
+    }
+    final settings = _cashAccount?.cashManagement;
+    if (settings == null) {
+      return !_editing && _isCurrentDate && (!_manual || _accountId != null);
+    }
+    if (settings.openingDate == null) return false;
+    final date = DateTime.tryParse(_date.text.trim());
+    return _accountId != null &&
+        date != null &&
+        _date.text.trim().compareTo(settings.openingDate!) >= 0 &&
+        !date.isAfter(DateTime.now());
+  }
+
+  bool get _cashSelected => _cashTouched
+      ? _updateAccountBalance
+      : _editing
+      ? widget.initialActivity!.updateAccountBalance ?? false
+      : widget.isGhostfolioNg
+      ? _cashAccount?.cashManagement?.defaultUpdateCash ?? false
+      : _updateAccountBalance;
   bool get _canUpdateAccountBalance =>
-      _isCurrentDate && (!_manual || _accountId != null);
+      _cashEligible ||
+      widget.isGhostfolioNg &&
+          _editing &&
+          widget.initialActivity!.updateAccountBalance == true;
+  bool? get _cashPayload {
+    if (widget.isGhostfolioNg) {
+      final unchangedLinkedContext =
+          _editing &&
+          !_cashTouched &&
+          widget.initialActivity!.updateAccountBalance == true &&
+          _accountId == widget.initialActivity!.accountId &&
+          _date.text.trim() == widget.initialActivity!.date.substring(0, 10) &&
+          (DateTime.tryParse(_date.text.trim())?.isAfter(DateTime.now()) ==
+              false);
+      if (_cashSelected &&
+          !_cashEligible &&
+          !unchangedLinkedContext &&
+          (_cashTouched ||
+              _editing &&
+                  widget.initialActivity!.updateAccountBalance == true)) {
+        throw const FormatException(
+          'This Cash link is not valid for the selected account or date. Activate Cash on the destination, or explicitly disable the link.',
+        );
+      }
+      if (_editing) return _cashTouched ? _cashSelected : null;
+      if (!_cashTouched) return null;
+      return _cashEligible ? _cashSelected : false;
+    }
+    // Standard supports this flag for POST, not its PUT DTO.
+    return _editing
+        ? null
+        : _cashEligible
+        ? _updateAccountBalance
+        : false;
+  }
+
+  String? get _cashDescription {
+    if (!widget.isGhostfolioNg) return null;
+    if (_editing && !_cashTouched) return 'Keep existing Cash link';
+    if (!_editing && !_cashTouched) {
+      final settings = _cashAccount?.cashManagement;
+      if (_accountId == null ||
+          settings != null &&
+              (settings.openingDate == null ||
+                  settings.defaultUpdateCash == null)) {
+        return 'Account default (not verified)';
+      }
+      return 'Account default (${_cashEligible && _cashSelected ? 'Yes' : 'No'})';
+    }
+    return null;
+  }
 
   void _updateBalanceAvailability(VoidCallback update) {
     setState(() {
       update();
-      if (!_canUpdateAccountBalance) {
+      if (!widget.isGhostfolioNg && !_canUpdateAccountBalance) {
         _updateAccountBalance = false;
       }
     });
@@ -172,7 +260,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       _type = type;
       _asset = null;
       _error = null;
-      _updateAccountBalance = false;
+      if (!widget.isGhostfolioNg) _updateAccountBalance = false;
       _quantity.text = type == 'FEE' ? '0' : '1';
       _unitPrice.text = '0';
       _fee.text = '0';
@@ -215,10 +303,10 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
     if (!mounted ||
         item == null ||
         !item.canFilter ||
-        !RegExp(r'^[A-Za-z]{3}$').hasMatch(item.currency)) {
+        !isActivityCurrencyCode(item.currency)) {
       return;
     }
-    setState(() {
+    _updateBalanceAvailability(() {
       _asset = item;
       _error = null;
     });
@@ -237,7 +325,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       final validSource =
           source != null && RegExp(r'^[A-Za-z0-9_]+$').hasMatch(source);
       final validCurrency =
-          currency != null && RegExp(r'^[A-Za-z]{3}$').hasMatch(currency);
+          currency != null && isActivityCurrencyCode(currency);
 
       final key = '${validSource ? source : ''}:$symbol';
 
@@ -246,7 +334,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         () => AssetLookupItem(
           symbol: symbol,
           dataSource: validSource ? source : null,
-          currency: validCurrency ? currency.toUpperCase() : '',
+          currency: validCurrency ? currency : '',
           name: holding.name,
         ),
       );
@@ -306,15 +394,14 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       final request = ActivityWriteRequest(
         type: _type,
         date: _date.text.trim(),
-        currency: _effectiveCurrency.trim().toUpperCase(),
+        currency: _effectiveCurrency.trim(),
         symbol: _manual ? _name.text.trim() : asset!.symbol,
         dataSource: _manual ? 'MANUAL' : asset!.dataSource!,
         quantity: _quantity.text.trim(),
         unitPrice: _unitPrice.text.trim(),
         fee: _fee.text.trim(),
-        updateAccountBalance: _editing
-            ? (_canUpdateAccountBalance && _updateAccountBalance ? true : null)
-            : (_canUpdateAccountBalance ? _updateAccountBalance : false),
+        updateAccountBalance: _cashPayload,
+        cashUpdateDescription: _cashDescription,
         tax: !widget.isGhostfolioNg || _tax.text.trim().isEmpty
             ? null
             : _tax.text.trim(),
@@ -363,10 +450,19 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         final original = widget.initialActivity!;
         final lease = widget.sessionLease!;
 
+        final flowKey = GlobalKey<ActivityUpdateFlowState>();
         final result = await Navigator.of(context).push<String>(
-          MaterialPageRoute(
+          ActivityMutationRoute(
+            result: () =>
+                lease.isValid &&
+                    flowKey.currentState?.status ==
+                        ActivityUpdateStatus.completed
+                ? 'updated'
+                : null,
             builder: (_) => ActivityUpdateFlow(
+              key: flowKey,
               activityId: original.id,
+              sourceAccountId: original.accountId,
               request: request,
               clearAccount: original.accountId != null && _accountId == null,
               serverUrl: widget.serverUrl,
@@ -568,21 +664,38 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                       decimal: true,
                     ),
                   ),
-                CheckboxListTile(
-                  key: const ValueKey('activity-update-cash-balance'),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('Update Cash Balance'),
-                  subtitle: const Text(
-                    'Apply this activity to the account cash balance.',
+                if (!_editing || widget.isGhostfolioNg)
+                  CheckboxListTile(
+                    key: const ValueKey('activity-update-cash-balance'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Update Cash Balance'),
+                    subtitle: Text(
+                      _editing &&
+                              widget.isGhostfolioNg &&
+                              widget.initialActivity!.updateAccountBalance ==
+                                  null
+                          ? 'Link status unavailable. Unchanged unless explicitly selected.'
+                          : 'Apply this activity to the account cash balance.',
+                    ),
+                    tristate:
+                        widget.isGhostfolioNg &&
+                        _editing &&
+                        widget.initialActivity!.updateAccountBalance == null,
+                    value:
+                        widget.isGhostfolioNg &&
+                            _editing &&
+                            !_cashTouched &&
+                            widget.initialActivity!.updateAccountBalance == null
+                        ? null
+                        : (_canUpdateAccountBalance && _cashSelected),
+                    onChanged: _canUpdateAccountBalance
+                        ? (value) => setState(() {
+                            _cashTouched = true;
+                            _updateAccountBalance = value ?? false;
+                          })
+                        : null,
                   ),
-                  value: _canUpdateAccountBalance && _updateAccountBalance,
-                  onChanged: _canUpdateAccountBalance
-                      ? (value) => setState(() {
-                          _updateAccountBalance = value ?? false;
-                        })
-                      : null,
-                ),
                 if (widget.isGhostfolioNg)
                   _field(
                     'Tax (optional)',

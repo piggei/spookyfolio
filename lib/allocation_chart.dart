@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +7,21 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import 'portfolio_allocations.dart';
 
-String allocationValue(double? value, AllocationUnit unit, String? currency) {
+String allocationValue(
+  double? value,
+  AllocationUnit unit,
+  String? currency, {
+  BuildContext? context,
+}) {
   if (value == null) return 'Unavailable';
-  if (unit == AllocationUnit.fraction) {
-    return '${(value * 100).toStringAsFixed(2)}%';
-  }
-  return '${value.toStringAsFixed(2)} ${currency == null || currency.isEmpty ? '(currency unavailable)' : currency}';
+  final format = context == null
+      ? DisplayFormat(WidgetsBinding.instance.platformDispatcher.locale)
+      : DisplayFormat.of(context);
+  if (unit == AllocationUnit.fraction) return format.percent(value);
+  return format.money(
+    value,
+    currency == null || currency.isEmpty ? '(currency unavailable)' : currency,
+  );
 }
 
 String allocationLabel(AllocationBucket bucket) => switch (bucket.label) {
@@ -79,11 +90,11 @@ class AllocationStatus extends StatelessWidget {
           ),
         if (data.buckets.isNotEmpty && data.total != null)
           Text(
-            'Total exposure: ${allocationValue(data.total, data.unit, currency)}',
+            'Total exposure: ${allocationValue(data.total, data.unit, currency, context: context)}',
           ),
         if (data.hasIncompleteClassifications && data.bucketTotal != null)
           Text(
-            'Displayed bucket sum: ${allocationValue(data.bucketTotal, data.unit, currency)}. This is not a complete allocation.',
+            'Displayed bucket sum: ${allocationValue(data.bucketTotal, data.unit, currency, context: context)}. This is not a complete allocation.',
           ),
       ],
     ],
@@ -128,7 +139,12 @@ class _AllocationChartState extends State<AllocationChart> {
             ),
             const SizedBox(height: 12),
             SelectableText(
-              allocationValue(bucket.value, widget.data.unit, widget.currency),
+              allocationValue(
+                bucket.value,
+                widget.data.unit,
+                widget.currency,
+                context: context,
+              ),
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 12),
@@ -153,7 +169,7 @@ class _AllocationChartState extends State<AllocationChart> {
   Widget _entry(AllocationBucket bucket, {bool nested = false}) {
     final color = _bucketColor(Theme.of(context).colorScheme, bucket);
     final description =
-        '${allocationLabel(bucket)}, ${allocationValue(bucket.value, widget.data.unit, widget.currency)}';
+        '${allocationLabel(bucket)}, ${allocationValue(bucket.value, widget.data.unit, widget.currency, context: context)}';
     return Padding(
       padding: EdgeInsets.only(left: nested ? 16 : 0, top: 4, bottom: 4),
       child: Column(
@@ -201,6 +217,7 @@ class _AllocationChartState extends State<AllocationChart> {
                           bucket.value,
                           widget.data.unit,
                           widget.currency,
+                          context: context,
                         ),
                         key: ValueKey(
                           'allocation-value-${widget.id}-${bucket.id}',

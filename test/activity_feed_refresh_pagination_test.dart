@@ -28,7 +28,8 @@ ActivityBatch _batch(String id, int count) {
   return ActivityBatch(
     activities: [
       PortfolioActivity.fromJson({
-        'id': id,
+        'id':
+            '00000000-0000-4000-8000-${id.hashCode.abs().toRadixString(16).padLeft(12, '0')}',
         'date': '2026-11-29',
         'type': 'BUY',
         'currency': 'EUR',

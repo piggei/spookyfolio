@@ -1,3 +1,7 @@
+import 'activity_data_changes.dart';
+import 'display_format.dart';
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_session_lease.dart';
@@ -47,13 +51,16 @@ class ActivityFeed extends StatefulWidget {
   State<ActivityFeed> createState() => ActivityFeedState();
 }
 
-class ActivityFeedState extends State<ActivityFeed> {
+class ActivityFeedState extends State<ActivityFeed>
+    with ActivityDataObserver<ActivityFeed> {
   static const _pageSize = 40;
   final _items = <PortfolioActivity>[];
   final _ids = <String>{};
   int _count = 0;
   int _offset = 0;
   bool _started = false;
+  bool _openingEditor = false;
+  int _editorGeneration = 0;
   bool _loading = false;
   String? _error;
   int _generation = 0;
@@ -77,6 +84,8 @@ class ActivityFeedState extends State<ActivityFeed> {
         !identical(widget.sessionLease, oldWidget.sessionLease);
 
     if (contextChanged) {
+      _editorGeneration++;
+      _openingEditor = false;
       _assetDataSource = null;
       _assetSymbol = null;
       _assetName = null;
@@ -89,6 +98,21 @@ class ActivityFeedState extends State<ActivityFeed> {
     }
 
     if (widget.active && !_started) _loadAfterFrame();
+  }
+
+  @override
+  void activityDataInvalidated() {
+    _reset();
+    if (widget.active) _loadAfterFrame();
+  }
+
+  Future<void> _confirmed(ActivityEditorResult result) async {
+    final changes = ActivityDataScope.read(context);
+    if (changes == null) {
+      await refresh();
+    } else {
+      changes.confirmed(result);
+    }
   }
 
   void _loadAfterFrame() {
@@ -187,14 +211,50 @@ class ActivityFeedState extends State<ActivityFeed> {
         identical(originalLease, widget.sessionLease) &&
         originalServerUrl == widget.serverUrl &&
         originalJwt == widget.jwt) {
-      await refresh();
+      await _confirmed(result!);
     }
   }
 
   Future<void> _openDraftEditor() async {
-    if (widget.profile == null) return;
+    if (widget.profile == null || _openingEditor) return;
 
     final originalLease = widget.sessionLease;
+    final server = widget.serverUrl, jwt = widget.jwt;
+    final generation = ++_editorGeneration;
+    _openingEditor = true;
+    bool sessionCurrent() =>
+        mounted &&
+        (originalLease?.isValid ?? true) &&
+        identical(originalLease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt;
+    bool current() => generation == _editorGeneration && sessionCurrent();
+    GhostfolioProfile profile;
+    try {
+      profile = await (widget.client ?? PortfolioClient()).getProfile(
+        serverUrl: server,
+        jwt: jwt,
+      );
+    } catch (_) {
+      if (mounted && current()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not verify the current financial context.'),
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (generation == _editorGeneration) _openingEditor = false;
+    }
+    if (!mounted ||
+        !current() ||
+        originalLease != null && !originalLease.isValid ||
+        !identical(originalLease, widget.sessionLease) ||
+        server != widget.serverUrl ||
+        jwt != widget.jwt) {
+      return;
+    }
     ActivityEditorResult? editorResult;
 
     final result = await Navigator.of(context).push<ActivityEditorResult>(
@@ -209,9 +269,10 @@ class ActivityFeedState extends State<ActivityFeed> {
           portfolioHoldings: widget.portfolioHoldings,
           isGhostfolioNg: widget.isGhostfolioNg,
           sessionLease: widget.sessionLease,
-          baseCurrency: widget.profile?.baseCurrency,
+          baseCurrency: profile.baseCurrency,
           onResultChanged: (value) {
-            if (value == ActivityEditorResult.created &&
+            if (sessionCurrent() &&
+                value == ActivityEditorResult.created &&
                 originalLease != null &&
                 originalLease.isValid &&
                 identical(originalLease, widget.sessionLease)) {
@@ -223,6 +284,7 @@ class ActivityFeedState extends State<ActivityFeed> {
     );
 
     if (!mounted ||
+        !sessionCurrent() ||
         result != ActivityEditorResult.created ||
         originalLease == null ||
         !originalLease.isValid ||
@@ -230,7 +292,7 @@ class ActivityFeedState extends State<ActivityFeed> {
       return;
     }
 
-    await refresh();
+    await _confirmed(result!);
   }
 
   Future<void> refresh() => _load(refresh: true);
@@ -404,20 +466,24 @@ class ActivityCard extends StatelessWidget {
   final PortfolioActivity activity;
   final VoidCallback? onTap;
 
-  static String _number(double? value, {int digits = 2}) =>
-      value == null ? '—' : value.toStringAsFixed(digits);
-
-  static String _amount(double? value, String? currency) => value == null
-      ? 'Not available'
-      : '${_number(value)}${currency == null ? '' : ' $currency'}';
-
   @override
   Widget build(BuildContext context) {
     final a = activity;
-    final description = a.name ?? a.symbol ?? a.type;
-    final date =
-        '${a.date.day.toString().padLeft(2, '0')}/'
-        '${a.date.month.toString().padLeft(2, '0')}/${a.date.year}';
+    String? identity(String? value) =>
+        value == null ||
+            value.trim().isEmpty ||
+            value == a.id ||
+            RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+                .hasMatch(value)
+        ? null
+        : value;
+    final description = identity(a.name) ?? identity(a.symbol);
+    final currency = a.currency ?? a.assetCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(a);
+    final format = DisplayFormat.of(context);
+    final date = format.date(a.date);
+    final normal = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.normal);
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -427,57 +493,93 @@ class ActivityCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                key: const ValueKey('activity-card-header'),
                 children: [
-                  Expanded(
+                  Text(
+                    date,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text('—'),
+                  ),
+                  Flexible(
                     child: Text(
-                      description,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      a.type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _amount(a.value, a.currency),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 10,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    a.type,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                  Text(date),
-                  if (a.symbol != null &&
-                      !RegExp(
-                        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-                      ).hasMatch(a.symbol!))
-                    Text(a.symbol!),
-                ],
-              ),
-              const SizedBox(height: 9),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  if (a.quantity != null)
-                    Text('Quantity: ${_number(a.quantity, digits: 4)}'),
-                  if (a.unitPrice != null)
-                    Text('Unit price: ${_amount(a.unitPrice, a.currency)}'),
-                  if (a.fee != null) Text('Fee: ${_amount(a.fee, a.currency)}'),
-                  if (a.tax != null) Text('Tax: ${_amount(a.tax, a.currency)}'),
-                ],
-              ),
-              if (a.comment != null) ...[
+              if (description != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  key: const ValueKey('activity-card-instrument'),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+              if (identity(a.symbol) != null && a.symbol != description)
+                Text(a.symbol!),
+              if (a.quantity != null || a.unitPrice != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (a.quantity != null)
+                      Text('Quantity: ${format.quantity(a.quantity)}'),
+                    if (a.unitPrice != null)
+                      Text(
+                        'Unit price: ${format.price(a.unitPrice, currency)}',
+                      ),
+                  ],
+                ),
+              ],
+              if (a.value != null || financial != null)
+                Text(
+                  'Activity value: ${format.money(a.value ?? financial?.grossValue, currency)}',
+                  style: normal,
+                ),
+              if ((a.fee != null && a.fee != 0) ||
+                  (a.tax != null && a.tax != 0)) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  key: const ValueKey('activity-card-charges'),
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (a.fee != null && a.fee != 0)
+                      Text('Fee: ${format.money(a.fee, currency)}'),
+                    if (a.tax != null && a.tax != 0)
+                      Text('Tax: ${format.money(a.tax, currency)}'),
+                  ],
+                ),
+              ],
+              if (financial != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${financial.label}: ${format.money(financial.amount, financial.currency)}',
+                  key: const ValueKey('activity-card-economic'),
+                  style: normal,
+                ),
+              ] else if (a.value == null)
+                const Text(
+                  'Value: Not available',
+                  key: ValueKey('activity-card-economic'),
+                ),
+              if (a.comment != null && a.comment!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text('Note: ${a.comment}'),
               ],
-              if (a.accountName != null) ...[
+              if (a.accountName != null &&
+                  a.accountName!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   'Account: ${a.accountName}',

@@ -1,0 +1,92 @@
+{
+  "description": "Synthetic legacy-to-managed scenario. No user export.",
+  "currency": "EUR",
+  "legacySequence": [
+    {
+      "operation": "initial balance",
+      "balance": "2000"
+    },
+    {
+      "operation": "BUY SWDA.MI",
+      "quantity": "1",
+      "unitPrice": "99",
+      "fee": "1",
+      "tax": "0",
+      "balance": "1900"
+    },
+    {
+      "operation": "account balance edit",
+      "balance": "1950"
+    },
+    {
+      "operation": "BUY VWCE.MI",
+      "quantity": "1",
+      "unitPrice": "99",
+      "fee": "2",
+      "tax": "5",
+      "balance": "1844"
+    }
+  ],
+  "activities": [
+    {
+      "id": "cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "symbol": "SWDA.MI",
+      "quantity": 1,
+      "unitPrice": 99,
+      "fee": 1,
+      "tax": 0
+    },
+    {
+      "id": "dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "symbol": "VWCE.MI",
+      "quantity": 1,
+      "unitPrice": 99,
+      "fee": 2,
+      "tax": 5
+    },
+    {
+      "id": "eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "symbol": "SWDA.MI",
+      "quantity": 1,
+      "unitPrice": 99,
+      "fee": 0,
+      "tax": 0
+    }
+  ],
+  "cashSnapshot": {
+    "accountId": "11111111-2222-4333-8444-555555555555",
+    "currency": "EUR",
+    "revision": 2,
+    "isAutomaticOpening": true,
+    "defaultUpdateCash": true,
+    "includeCashInPortfolio": true,
+    "openingBalance": {
+      "date": "1900-01-01",
+      "balance": "0",
+      "sequence": 0
+    },
+    "balances": [
+      {
+        "date": "2026-01-02",
+        "value": "1745"
+      }
+    ],
+    "events": [
+      {
+        "id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "type": "CHECKPOINT",
+        "balance": "1844",
+        "date": "2026-01-02",
+        "sequence": 1
+      },
+      {
+        "id": "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "type": "MOVEMENT",
+        "amount": "-99",
+        "date": "2026-01-02",
+        "sequence": 2,
+        "orderId": "eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+      }
+    ]
+  }
+}

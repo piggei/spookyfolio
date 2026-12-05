@@ -114,7 +114,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('evolution-selected-date')))
             .data,
-        '2026-01-01 00:00',
+        '1/1/2026 00:00',
       );
       final rect = tester.getRect(
         find.byKey(const ValueKey('invested-earned-plot')),
@@ -184,7 +184,7 @@ void main() {
       tester
           .widget<Text>(find.byKey(const ValueKey('evolution-selected-date')))
           .data,
-      '2026-01-01 00:00',
+      '1/1/2026 00:00',
     );
   });
 
@@ -311,13 +311,13 @@ void main() {
       hasLength(999),
     );
 
-    expect(find.text('Invested Capital: 1999.00 EUR'), findsOneWidget);
-    expect(find.text('Portfolio Value: 2298.90 EUR'), findsOneWidget);
+    expect(find.text('Invested Capital: 1,999.00 EUR'), findsOneWidget);
+    expect(find.text('Portfolio Value: 2,298.90 EUR'), findsOneWidget);
 
     await select(tester, 0);
 
-    expect(find.text('Invested Capital: 1000.00 EUR'), findsOneWidget);
-    expect(find.text('Portfolio Value: 1200.00 EUR'), findsOneWidget);
+    expect(find.text('Invested Capital: 1,000.00 EUR'), findsOneWidget);
+    expect(find.text('Portfolio Value: 1,200.00 EUR'), findsOneWidget);
   });
 
   testWidgets('extreme finite values have finite geometry', (tester) async {

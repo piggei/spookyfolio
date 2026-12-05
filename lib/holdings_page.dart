@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -14,10 +16,12 @@ class HoldingsPage extends StatelessWidget {
     required this.serverUrl,
     required this.jwt,
     this.accountFiltered = false,
+    this.financialProfile,
     this.client,
     this.onRefresh,
   });
 
+  final GhostfolioProfile? financialProfile;
   final List<PortfolioHolding> holdings;
   final String baseCurrency;
   final String serverUrl;
@@ -60,7 +64,7 @@ class HoldingsPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(holding.symbol),
-                  Text('Allocation: ${_percent(holding.allocation)}'),
+                  Text('Allocation: ${_percent(context, holding.allocation)}'),
                 ],
               ),
               trailing: Row(
@@ -70,9 +74,9 @@ class HoldingsPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(_money(holding.value, baseCurrency)),
+                      Text(_money(context, holding.value, baseCurrency)),
                       Text(
-                        _percent(holding.netPerformancePercent),
+                        _percent(context, holding.netPerformancePercent),
                         style: TextStyle(
                           color: holdingReturnColor(
                             Theme.of(context).colorScheme,
@@ -92,6 +96,7 @@ class HoldingsPage extends StatelessWidget {
                       MaterialPageRoute<void>(
                         builder: (_) => HoldingDetailPage(
                           holding: holding,
+                          financialProfile: financialProfile,
                           baseCurrency: baseCurrency,
                           serverUrl: serverUrl,
                           jwt: jwt,
@@ -237,7 +242,7 @@ class AllocationDonut extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(_percent(valid[i].allocation)),
+                Text(_percent(context, valid[i].allocation)),
               ],
             ),
           ),
@@ -306,12 +311,11 @@ class _DonutPainter extends CustomPainter {
       oldDelegate.remainderColor != remainderColor;
 }
 
-String _money(double? number, String currency) => number == null
-    ? 'Not available'
-    : '${number.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
+String _money(BuildContext context, double? number, String currency) =>
+    DisplayFormat.of(context).money(number, currency);
 
-String _percent(double? number) =>
-    number == null ? 'Not available' : '${(number * 100).toStringAsFixed(2)}%';
+String _percent(BuildContext context, double? number) =>
+    DisplayFormat.of(context).percent(number);
 
 /// Green for gains, red for losses, neutral foreground for zero or missing.
 Color holdingReturnColor(ColorScheme scheme, double? percent) {

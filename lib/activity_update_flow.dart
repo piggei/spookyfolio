@@ -27,6 +27,7 @@ class ActivityUpdateFlow extends StatefulWidget {
     required this.sessionLease,
     required this.service,
     this.accountName,
+    this.sourceAccountId,
     this.clearAccount = false,
     this.capabilities = ActivityBackendCapabilities.standard,
   });
@@ -38,6 +39,7 @@ class ActivityUpdateFlow extends StatefulWidget {
   final ActivitySessionLease sessionLease;
   final ActivityManagementService service;
   final String? accountName;
+  final String? sourceAccountId;
   final bool clearAccount;
   final ActivityBackendCapabilities capabilities;
 
@@ -158,16 +160,32 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
     } on ActivityWriteException catch (error) {
       if (!_current(revision, lease)) return;
 
-      if (confirmation == null &&
-          widget.capabilities == ActivityBackendCapabilities.ghostfolioNg &&
+      if (widget.capabilities == ActivityBackendCapabilities.ghostfolioNg &&
           error.requiresCashConfirmation) {
         try {
           final challenge = CashWriteConfirmation.fromChallenge(error.details!);
-          setState(() {
-            _challenge = challenge;
-            _status = ActivityUpdateStatus.cashConfirmationRequired;
-          });
-          return;
+          final knownAccounts = {
+            widget.sourceAccountId,
+            widget.request.accountId,
+          }..remove(null);
+          final previousRevisions =
+              confirmation?.toJson()['cashRevisions'] as Map?;
+          final additional =
+              confirmation != null &&
+              widget.sourceAccountId != null &&
+              widget.request.accountId != null &&
+              knownAccounts.contains(challenge.accountId) &&
+              !previousRevisions!.containsKey(challenge.accountId);
+          if (confirmation == null || additional) {
+            setState(() {
+              _challenge = confirmation == null
+                  ? challenge
+                  : challenge.withPrevious(confirmation);
+              if (additional) _confirmationAttempted = false;
+              _status = ActivityUpdateStatus.cashConfirmationRequired;
+            });
+            return;
+          }
         } on FormatException {
           // Invalid challenges cannot authorize another PUT.
         }
@@ -238,6 +256,7 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
           clearAccount: widget.clearAccount,
         ),
         accountName: widget.accountName,
+        cashUpdateDescription: widget.request.cashUpdateDescription,
         showBackToEditor: canSave,
         statusContent: Padding(
           padding: const EdgeInsets.all(16),
@@ -248,6 +267,9 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
                 const LinearProgressIndicator(),
               Text(message, key: const ValueKey('activity-update-status')),
               if (status == ActivityUpdateStatus.cashConfirmationRequired) ...[
+                Text(
+                  'Account: ${_challenge!.accountId} · Revision: ${_challenge!.revision}',
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'Confirm only if you accept the resulting negative Cash balance.',
@@ -259,7 +281,7 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
         bottomActions:
             canSave || canConfirm || status == ActivityUpdateStatus.completed
             ? Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.zero,
                 child: SizedBox(
                   width: double.infinity,
                   child: status == ActivityUpdateStatus.completed

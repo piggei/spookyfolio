@@ -103,7 +103,7 @@ void main() {
 
     expect(service.calls, 0);
     expect(find.text('Review changes'), findsOneWidget);
-    expect(find.text('297.370368 EUR'), findsOneWidget);
+    expect(find.text('297.3704 EUR'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('activity-update-save')));
     await tester.pumpAndSettle();

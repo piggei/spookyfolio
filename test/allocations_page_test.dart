@@ -134,7 +134,7 @@ void main() {
       expect(
         find.descendant(
           of: panel('regions'),
-          matching: find.text('Regional total: 1000.00 EUR'),
+          matching: find.text('Regional total: 1,000.00 EUR'),
         ),
         findsOneWidget,
       );
@@ -448,7 +448,7 @@ void main() {
     expect(
       find.descendant(
         of: panel('holding'),
-        matching: find.text('123456789.12 EUR'),
+        matching: find.text('123,456,789.12 EUR'),
       ),
       findsNWidgets(30),
     );

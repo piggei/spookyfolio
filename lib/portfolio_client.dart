@@ -7,6 +7,7 @@ import 'server_client.dart';
 import 'holding_detail_data.dart';
 import 'asset_lookup_models.dart';
 import 'activity_models.dart';
+import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
 
 class PortfolioApiException implements Exception {
@@ -40,6 +41,19 @@ class GhostfolioProfile {
       'create': ('createActivity', 'activity:create'),
       'update': ('updateActivity', 'activity:update'),
       'delete': ('deleteActivity', 'activity:delete'),
+    };
+    final pair = required[operation];
+    return pair != null &&
+        !isRestrictedView &&
+        permissions.contains(pair.$1) &&
+        scopes.contains(pair.$2);
+  }
+
+  bool canWriteAccount(String operation) {
+    const required = {
+      'create': ('createAccount', 'account:create'),
+      'update': ('updateAccount', 'account:update'),
+      'delete': ('deleteAccount', 'account:delete'),
     };
     final pair = required[operation];
     return pair != null &&
@@ -316,6 +330,36 @@ double? _optionalNumber(Map<String, dynamic> data, String key) {
   return value.toDouble();
 }
 
+class AccountCashPreferences {
+  const AccountCashPreferences({
+    required this.defaultUpdateCash,
+    required this.includeCashInPortfolio,
+    required this.openingDate,
+  });
+  final bool? defaultUpdateCash, includeCashInPortfolio;
+  final String? openingDate;
+  factory AccountCashPreferences.fromJson(Map<String, dynamic> json) {
+    for (final key in ['defaultUpdateCash', 'includeCashInPortfolio']) {
+      if (json[key] != null && json[key] is! bool) {
+        throw const FormatException('Invalid account Cash preference');
+      }
+    }
+    final date = json['openingDate'];
+    if (date != null &&
+        (date is! String ||
+            !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+            DateTime.tryParse(date)?.toIso8601String().substring(0, 10) !=
+                date)) {
+      throw const FormatException('Invalid Cash opening date');
+    }
+    return AccountCashPreferences(
+      defaultUpdateCash: json['defaultUpdateCash'] as bool?,
+      includeCashInPortfolio: json['includeCashInPortfolio'] as bool?,
+      openingDate: date as String?,
+    );
+  }
+}
+
 class PortfolioAccount {
   const PortfolioAccount({
     required this.id,
@@ -328,8 +372,10 @@ class PortfolioAccount {
     this.activitiesCount,
     this.dividends,
     this.interest,
+    this.cashManagement,
   });
 
+  final AccountCashPreferences? cashManagement;
   final String id;
   final String name;
   final String currency;
@@ -355,6 +401,11 @@ class PortfolioAccount {
     }
     final platform = json['platform'];
     return PortfolioAccount(
+      cashManagement: json['cashManagement'] == null
+          ? null
+          : AccountCashPreferences.fromJson(
+              Map<String, dynamic>.from(json['cashManagement'] as Map),
+            ),
       id: id,
       name: name,
       currency: currency,
@@ -497,12 +548,48 @@ class PortfolioClient {
     return GhostfolioProfile.fromJson(json);
   }
 
+  Future<Map<String, dynamic>> getEditableAccountJson({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) => _get(serverUrl, jwt, '/api/v1/accounts/${_accountId(accountId)}');
+
+  Future<AccountEditorOptions> getAccountEditorOptions({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    final values = await Future.wait([
+      _get(serverUrl, jwt, '/api/v1/info'),
+      _get(serverUrl, jwt, '/api/v1/platforms'),
+    ]);
+    return AccountEditorOptions.fromJson(values[0], values[1]);
+  }
+
   Future<PortfolioAccount> getAccountById({
     required String serverUrl,
     required String jwt,
     required String accountId,
   }) async => PortfolioAccount.fromJson(
     await _get(serverUrl, jwt, '/api/v1/accounts/${_accountId(accountId)}'),
+  );
+
+  /// Same contract as the web account dialog: all-time, including excluded accounts.
+  /// Separate from the shell's selectable-period history; reuse its response model.
+  Future<PortfolioHistory> getAccountOverviewPerformance({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) async => PortfolioHistory.fromJson(
+    await _get(
+      serverUrl,
+      jwt,
+      '/api/v2/portfolio/performance',
+      range: 'max',
+      queryParameters: {
+        'accounts': _accountId(accountId),
+        'withExcludedAccounts': 'true',
+      },
+    ),
   );
 
   Future<PortfolioAccountBalances> getAccountBalances({

@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -291,9 +293,14 @@ Future<void> _destination(WidgetTester tester, String name) async {
 }
 
 Future<void> _refresh(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('main-navigation')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('refresh-navigation')));
+  tester
+      .state<RefreshIndicatorState>(
+        find.byType(RefreshIndicator).hitTestable().last,
+      )
+      .show()
+      .ignore();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
 }
 
@@ -328,7 +335,268 @@ class _GestureRefreshClient extends _FakePortfolioClient {
   }
 }
 
+class _CurrencyCatalogClient extends _FakePortfolioClient {
+  String currency = 'EUR';
+  double holdingsValue = 900;
+  double dividends = 30;
+  double interest = 15;
+
+  Completer<PortfolioAccountsCatalog>? pendingCatalog;
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    profiles++;
+    if (failProfile) {
+      throw const PortfolioApiException('Profile failed');
+    }
+
+    return GhostfolioProfile(
+      id: 'user-id',
+      baseCurrency: currency,
+      performanceCalculationType: 'ROAI',
+    );
+  }
+
+  PortfolioAccountsCatalog catalog() => PortfolioAccountsCatalog([
+    PortfolioAccount(
+      id: '11111111-2222-3333-4444-555555555555',
+      name: 'Currency account',
+      currency: 'USD',
+      balance: 500,
+      value: holdingsValue,
+      dividends: dividends,
+      interest: interest,
+    ),
+  ]);
+
+  @override
+  Future<PortfolioAccountsCatalog> getAccountsCatalog({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    catalogs++;
+    if (failAccounts) {
+      throw const PortfolioApiException('Accounts failed');
+    }
+
+    final pending = pendingCatalog;
+    return pending == null ? catalog() : await pending.future;
+  }
+}
+
+Future<void> _mountCurrencyAccounts(
+  WidgetTester tester,
+  _CurrencyCatalogClient api,
+) async {
+  tester.view.physicalSize = const Size(600, 1200);
+  tester.view.devicePixelRatio = 1;
+
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(_app(api));
+  await tester.pumpAndSettle();
+  await _section(tester, 'Portfolio');
+  await _destination(tester, 'Accounts');
+}
+
+Future<void> _startCurrencyCatalogRefresh(WidgetTester tester) async {
+  tester
+      .state<RefreshIndicatorState>(
+        find.byKey(const ValueKey('accounts-pull-refresh')),
+      )
+      .show()
+      .ignore();
+
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
+  testWidgets('Accounts follows remote base currency', (tester) async {
+    final api = _CurrencyCatalogClient();
+
+    await _mountCurrencyAccounts(tester, api);
+
+    expect(find.text('900.00 EUR'), findsOneWidget);
+    expect(find.text('30.00 EUR'), findsOneWidget);
+    expect(find.text('15.00 EUR'), findsOneWidget);
+    expect(find.text('500.00 USD'), findsOneWidget);
+
+    api.currency = 'GBP';
+    api.holdingsValue = 800;
+    api.dividends = 25;
+    api.interest = 12;
+
+    await _refresh(tester);
+
+    expect(find.text('800.00 GBP'), findsOneWidget);
+    expect(find.text('25.00 GBP'), findsOneWidget);
+    expect(find.text('12.00 GBP'), findsOneWidget);
+    expect(find.text('800.00 EUR'), findsNothing);
+    expect(find.text('900.00 EUR'), findsNothing);
+    expect(find.text('500.00 USD'), findsOneWidget);
+
+    expect(api.catalogs, 2);
+    // New context also rereads the shared snapshot (two observations).
+    expect(api.profiles, 8);
+    // Exactly one replacement snapshot; the verified catalog is reused.
+    expect(api.details, 2);
+    expect(api.activities, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Accounts preserves verified currency during refresh', (
+    tester,
+  ) async {
+    final api = _CurrencyCatalogClient();
+
+    await _mountCurrencyAccounts(tester, api);
+
+    api.currency = 'GBP';
+    api.holdingsValue = 800;
+
+    final pending = Completer<PortfolioAccountsCatalog>();
+    api.pendingCatalog = pending;
+
+    await _startCurrencyCatalogRefresh(tester);
+
+    expect(find.text('900.00 EUR'), findsOneWidget);
+    expect(find.text('900.00 GBP'), findsNothing);
+    expect(find.text('500.00 USD'), findsOneWidget);
+    expect(api.catalogs, 2);
+
+    api.pendingCatalog = null;
+    pending.complete(api.catalog());
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('800.00 GBP'), findsOneWidget);
+    expect(find.text('900.00 EUR'), findsNothing);
+    expect(find.text('500.00 USD'), findsOneWidget);
+    // New context also rereads the shared snapshot (two observations).
+    expect(api.profiles, 8);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Accounts retries after a mid-read currency change', (
+    tester,
+  ) async {
+    final api = _CurrencyCatalogClient();
+
+    await _mountCurrencyAccounts(tester, api);
+
+    final pending = Completer<PortfolioAccountsCatalog>();
+    api.pendingCatalog = pending;
+
+    await _startCurrencyCatalogRefresh(tester);
+
+    expect(api.catalogs, 2);
+
+    api.holdingsValue = 9999;
+    final discarded = api.catalog();
+
+    api.currency = 'GBP';
+    api.holdingsValue = 800;
+    api.dividends = 25;
+    api.interest = 12;
+    api.pendingCatalog = null;
+
+    pending.complete(discarded);
+
+    await tester.pumpAndSettle();
+
+    expect(api.catalogs, 3);
+    // Initial snapshot 2 + catalog 2 + retried catalog 4 + new snapshot 2.
+    expect(api.profiles, 10);
+    // Exactly one replacement snapshot; the verified catalog is reused.
+    expect(api.details, 2);
+
+    expect(find.text('800.00 GBP'), findsOneWidget);
+    expect(find.text('25.00 GBP'), findsOneWidget);
+    expect(find.text('12.00 GBP'), findsOneWidget);
+    expect(find.text('9,999.00 EUR'), findsNothing);
+    expect(find.text('9,999.00 GBP'), findsNothing);
+    expect(find.text('500.00 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Accounts rejects catalog after final profile failure', (
+    tester,
+  ) async {
+    final api = _CurrencyCatalogClient();
+
+    await _mountCurrencyAccounts(tester, api);
+
+    final pending = Completer<PortfolioAccountsCatalog>();
+    api.pendingCatalog = pending;
+
+    await _startCurrencyCatalogRefresh(tester);
+
+    api.failProfile = true;
+    api.holdingsValue = 777;
+    api.pendingCatalog = null;
+
+    pending.complete(api.catalog());
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load accounts.'), findsOneWidget);
+    expect(find.text('777.00 EUR'), findsNothing);
+    expect(find.text('777.00 GBP'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+
+    api.failProfile = false;
+    api.currency = 'GBP';
+    api.holdingsValue = 800;
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('800.00 GBP'), findsOneWidget);
+    expect(find.text('500.00 USD'), findsOneWidget);
+    expect(api.catalogs, 3);
+    // Exactly one replacement snapshot; the verified catalog is reused.
+    expect(api.details, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Account selector reuses the verified currency catalog', (
+    tester,
+  ) async {
+    final api = _CurrencyCatalogClient();
+
+    await _mountCurrencyAccounts(tester, api);
+
+    api.currency = 'GBP';
+    api.holdingsValue = 800;
+
+    await _refresh(tester);
+
+    final profiles = api.profiles;
+    final catalogs = api.catalogs;
+
+    await tester.tap(find.byTooltip('Select account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select account'), findsOneWidget);
+    expect(find.text('Currency account'), findsWidgets);
+
+    expect(api.profiles, profiles);
+    expect(api.catalogs, catalogs);
+
+    Navigator.of(tester.element(find.text('Select account'))).pop();
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('800.00 GBP'), findsOneWidget);
+    expect(find.text('500.00 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final accounts in [true, false]) {
     testWidgets(
       '${accounts ? 'Accounts' : 'Holdings'} gesture recovers after failure',
@@ -450,7 +718,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.details, 3);
-      expect(api.profiles, 3);
+      expect(api.profiles, 6);
       expect(api.ranges, ['max', 'ytd', 'ytd']);
       expect(api.catalogs, 0);
       expect(api.activities, 0);
@@ -516,7 +784,7 @@ void main() {
 
     expect(api.catalogs, 2);
     expect(api.details, 1);
-    expect(api.profiles, 1);
+    expect(api.profiles, 6);
     expect(api.activities, 0);
     expect(tester.takeException(), isNull);
   });
@@ -539,7 +807,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.details, 2);
-    expect(api.profiles, 2);
+    expect(api.profiles, 4);
     expect(api.ranges, ['max', 'max']);
     expect(api.catalogs, 0);
     expect(api.activities, 0);
@@ -609,7 +877,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(api.details, 2);
-    expect(api.profiles, 2);
+    expect(api.profiles, 3);
 
     pending.complete(
       const PortfolioSnapshot(
@@ -623,7 +891,7 @@ void main() {
 
     expect(find.text('Updated holding'), findsOneWidget);
     expect(api.details, 2);
-    expect(api.profiles, 2);
+    expect(api.profiles, 4);
     expect(api.ranges, ['max', 'max']);
     expect(tester.takeException(), isNull);
   });
@@ -660,7 +928,7 @@ void main() {
       expect(find.byKey(const ValueKey('section-dashboard')), findsOneWidget);
       expect(find.byKey(const ValueKey('section-portfolio')), findsOneWidget);
       expect(find.byKey(const ValueKey('section-settings')), findsOneWidget);
-      expect(find.byKey(const ValueKey('refresh-navigation')), findsOneWidget);
+      expect(find.byKey(const ValueKey('refresh-navigation')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('section-portfolio')));
       await tester.pumpAndSettle();
       expectAppBar();
@@ -726,7 +994,7 @@ void main() {
       find.byKey(const ValueKey('section-dashboard')),
     );
     expect(selected.trailingIcon, isNotNull);
-    expect(find.text('Refresh'), findsOneWidget);
+    expect(find.text('Refresh'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('section-portfolio')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('holdings-page')), findsOneWidget);
@@ -751,7 +1019,7 @@ void main() {
     expect(find.byKey(const ValueKey('about-page')), findsOneWidget);
     await _destination(tester, 'Preferences');
     expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
-    expect(api.profiles, 1);
+    expect(api.profiles, 2);
     expect(api.details, 1);
     expect(api.catalogs, 0);
     expect(api.activities, 0);
@@ -805,7 +1073,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
-    expect(api.profiles, 1);
+    expect(api.profiles, 4);
     expect(api.details, 1);
   });
 
@@ -922,7 +1190,7 @@ void main() {
             .canPop,
         isTrue,
       );
-      expect(api.profiles, 1);
+      expect(api.profiles, 4);
       expect(api.catalogs, 1);
       expect(api.activities, 1);
     },
@@ -984,7 +1252,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
     expect(find.byKey(const ValueKey('chart-selected-value')), findsOneWidget);
-    expect(api.profiles, 1);
+    expect(api.profiles, 2);
   });
 
   testWidgets('Activity pagination survives subsection and section changes', (
@@ -1010,22 +1278,22 @@ void main() {
     await _section(tester, 'Portfolio');
     expect(api.requestedOffsets, [0, 1]);
     expect(find.byType(ActivityCard), findsNWidgets(2));
-    expect(api.profiles, 1);
+    expect(api.profiles, 2);
     expect(api.details, 1);
     await _refresh(tester);
     expect(api.requestedOffsets, [0, 1, 0]);
-    expect(api.profiles, 1);
+    expect(api.profiles, 2);
     expect(api.catalogs, 0);
   });
 
-  testWidgets('dropdown refresh targets only the active data source', (
+  testWidgets('pull-to-refresh targets only the active data source', (
     tester,
   ) async {
     final api = _FakePortfolioClient();
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
     await _refresh(tester);
-    expect(api.profiles, 2);
+    expect(api.profiles, 4);
     expect(api.catalogs, 0);
     expect(api.activities, 0);
     await _section(tester, 'Portfolio');
@@ -1033,16 +1301,16 @@ void main() {
     expect(api.catalogs, 1);
     await _refresh(tester);
     expect(api.catalogs, 2);
-    expect(api.profiles, 2);
+    expect(api.profiles, 8);
     await _destination(tester, 'Activity');
     expect(api.activities, 1);
     await _refresh(tester);
     expect(api.activities, 2);
     expect(api.catalogs, 2);
-    expect(api.profiles, 2);
+    expect(api.profiles, 8);
     await _destination(tester, 'Holdings');
     await _refresh(tester);
-    expect(api.profiles, 3);
+    expect(api.profiles, 10);
     expect(api.details, 3);
     expect(api.catalogs, 2);
     expect(api.activities, 2);
@@ -1057,15 +1325,8 @@ void main() {
     await _section(tester, 'Settings');
     await tester.tap(find.byKey(const ValueKey('main-navigation')));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<MenuItemButton>(
-            find.byKey(const ValueKey('refresh-navigation')),
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(api.profiles, 1);
+    expect(find.byKey(const ValueKey('refresh-navigation')), findsNothing);
+    expect(api.profiles, 2);
     expect(api.catalogs, 0);
     expect(api.activities, 0);
   });
@@ -1142,7 +1403,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
-    expect(api.profiles, 2);
+    expect(api.profiles, 3);
   });
 
   for (final accounts in [true, false]) {
@@ -1170,7 +1431,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(api.profiles, 1);
+        expect(api.profiles, accounts ? 5 : 2);
         expect(accounts ? api.catalogs : api.activities, 2);
       },
     );
@@ -1211,7 +1472,8 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       2,
     );
-    expect(api.profiles, 1);
+    // Initial Holding now verifies its context too, without another portfolio read.
+    expect(api.profiles, 8);
     expect(api.catalogs, 1);
   });
 
@@ -1283,7 +1545,14 @@ void main() {
         find.byKey(const ValueKey('account-detail-overview')),
         findsNothing,
       );
-      expect(api.profiles, 2);
+      expect(
+        api.profiles,
+        overlay == 'account detail'
+            ? 8
+            : overlay == 'account selector' || overlay == 'holding detail'
+            ? 6
+            : 4,
+      );
       expect(tester.takeException(), isNull);
     });
   }
@@ -1585,6 +1854,10 @@ void main() {
 
     expect(identical(flow.sessionLease, oldLease), isTrue);
     expect(flow.payload['fee'], 2.5);
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
 
     // Simulate SessionGate replacing the authenticated session.

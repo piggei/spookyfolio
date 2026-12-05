@@ -1,3 +1,10 @@
+/// Currency codes are case-sensitive financial units. GBp and ZAc are
+/// supported Ghostfolio subunits, not spellings of GBP and ZAR. ILA and USX
+/// already satisfy the uppercase shape. Never normalize or rescale here.
+bool isActivityCurrencyCode(String value) =>
+    RegExp(r'^[A-Z]{3}$').hasMatch(value) ||
+    const {'GBp', 'ZAc'}.contains(value);
+
 /// Types supported by the shared CREATE/EDIT form, independent of permissions
 /// and backend-specific tax/Cash capabilities. Other types remain readable.
 const activityEditorSupportedTypes = <String>[
@@ -160,8 +167,10 @@ class ActivityWriteRequest {
     this.clearComment = false,
     this.clearTax = false,
     this.updateAccountBalance,
+    this.cashUpdateDescription,
   });
 
+  final String? cashUpdateDescription;
   final bool clearComment, clearTax;
   final String type, date, currency, symbol, dataSource;
   final String quantity, unitPrice, fee;
@@ -169,7 +178,6 @@ class ActivityWriteRequest {
   final bool? updateAccountBalance;
 
   static final _decimal = RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$');
-  static final _currency = RegExp(r'^[A-Z]{3}$');
   static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static const _types = {
     'BUY',
@@ -240,8 +248,8 @@ class ActivityWriteRequest {
     if (!_types.contains(type)) {
       throw const FormatException('Invalid activity type');
     }
-    if (!_currency.hasMatch(currency) ||
-        (customCurrency != null && !_currency.hasMatch(customCurrency!))) {
+    if (!isActivityCurrencyCode(currency) ||
+        (customCurrency != null && !isActivityCurrencyCode(customCurrency!))) {
       throw const FormatException('Invalid currency');
     }
     if (symbol.trim().isEmpty ||
@@ -304,12 +312,25 @@ class CashWriteConfirmation {
   const CashWriteConfirmation._(
     this.accountId,
     this.revision,
-    this.negativeBalanceDate,
-  );
+    this.negativeBalanceDate, [
+    this._previousRevisions = const {},
+  ]);
 
   final String accountId;
   final int revision;
   final String negativeBalanceDate;
+  final Map<String, int> _previousRevisions;
+
+  CashWriteConfirmation withPrevious(CashWriteConfirmation previous) =>
+      CashWriteConfirmation._(
+        accountId,
+        revision,
+        negativeBalanceDate,
+        Map.unmodifiable({
+          ...previous._previousRevisions,
+          previous.accountId: previous.revision,
+        }),
+      );
 
   static final _uuid = RegExp(
     r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
@@ -349,6 +370,6 @@ class CashWriteConfirmation {
 
   Map<String, dynamic> toJson() => {
     'confirmNegativeBalance': true,
-    'cashRevisions': {accountId: revision},
+    'cashRevisions': {..._previousRevisions, accountId: revision},
   };
 }

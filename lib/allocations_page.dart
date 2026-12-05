@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'portfolio_client.dart';
+import 'financial_read_context.dart';
 import 'portfolio_allocations.dart';
 import 'allocation_chart.dart';
 import 'allocation_world_map.dart';
@@ -17,19 +18,35 @@ class AllocationsPage extends StatelessWidget {
     this.accountName,
     this.onRefresh,
     this.refreshingFromGesture = false,
-  });
-  final Future<PortfolioSnapshot> future;
+    this.parentHasError = false,
+  }) : verifiedFuture = null;
+
+  const AllocationsPage.verified({
+    super.key,
+    required this.verifiedFuture,
+    required this.contextRevision,
+    required this.onRetry,
+    this.accountName,
+    this.onRefresh,
+    this.refreshingFromGesture = false,
+    this.parentHasError = false,
+  }) : future = null,
+       baseCurrency = null;
+
+  final Future<PortfolioSnapshot>? future;
+  final Future<FinancialRead<PortfolioSnapshot>>? verifiedFuture;
   final String? baseCurrency;
   final String? accountName;
   final Object contextRevision;
   final VoidCallback onRetry;
   final Future<void> Function()? onRefresh;
   final bool refreshingFromGesture;
+  final bool parentHasError;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<PortfolioSnapshot>(
+  Widget build(BuildContext context) => FutureBuilder<Object>(
     key: ValueKey(contextRevision),
-    future: future,
+    future: verifiedFuture ?? future,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done &&
           !(refreshingFromGesture && snapshot.hasData)) {
@@ -39,6 +56,9 @@ class AllocationsPage extends StatelessWidget {
         );
       }
       if (snapshot.hasError) {
+        if (parentHasError) {
+          return const SizedBox.shrink();
+        }
         return Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -62,9 +82,14 @@ class AllocationsPage extends StatelessWidget {
           ),
         );
       }
+      final result = snapshot.requireData;
+      final verified = result is FinancialRead<PortfolioSnapshot>
+          ? result
+          : null;
+
       return AllocationsContent(
-        snapshot: snapshot.requireData,
-        baseCurrency: baseCurrency,
+        snapshot: verified?.data ?? result as PortfolioSnapshot,
+        baseCurrency: verified != null ? verified.baseCurrency : baseCurrency,
         accountName: accountName,
         onRefresh: onRefresh,
       );
@@ -214,6 +239,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
                   data.proportionOfNetWorth,
                   AllocationUnit.fraction,
                   null,
+                  context: context,
                 ),
                 key: const ValueKey('net-worth-proportion'),
                 style: Theme.of(context).textTheme.headlineMedium,
@@ -247,7 +273,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
               const SizedBox(height: 4),
               if (data.regions.total != null)
                 Text(
-                  'Regional total: ${allocationValue(data.regions.total, unit, baseCurrency)}',
+                  'Regional total: ${allocationValue(data.regions.total, unit, baseCurrency, context: context)}',
                 ),
               if (data.regions.hasUnavailableValues && data.regions.isAvailable)
                 const Text('Some regional values are unavailable.'),
@@ -255,7 +281,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '${allocationLabel(bucket)}: ${allocationValue(bucket.value, unit, baseCurrency)}',
+                    '${allocationLabel(bucket)}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
                   ),
                 ),
               if (!data.regions.isAvailable)
@@ -308,7 +334,7 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
           const SizedBox(height: 6),
           const SizedBox(height: 8),
           Text(
-            'Funds with available composition: ${allocationValue(data.coveredFundValue, data.unit, widget.currency)}',
+            'Funds with available composition: ${allocationValue(data.coveredFundValue, data.unit, widget.currency, context: context)}',
           ),
           if (data.positionsWithoutComposition.isNotEmpty)
             ExpansionTile(
@@ -339,10 +365,15 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    allocationValue(holding.value, data.unit, widget.currency),
+                    allocationValue(
+                      holding.value,
+                      data.unit,
+                      widget.currency,
+                      context: context,
+                    ),
                   ),
                   Text(
-                    '${allocationValue(holding.allocationInPercentage, AllocationUnit.fraction, null)} ${data.unit == AllocationUnit.fraction ? 'of portfolio' : 'of funds with available composition'}',
+                    '${allocationValue(holding.allocationInPercentage, AllocationUnit.fraction, null, context: context)} ${data.unit == AllocationUnit.fraction ? 'of portfolio' : 'of funds with available composition'}',
                   ),
                 ],
               ),
@@ -359,6 +390,7 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
                             parent.value,
                             data.unit,
                             widget.currency,
+                            context: context,
                           ),
                         ),
                       ],

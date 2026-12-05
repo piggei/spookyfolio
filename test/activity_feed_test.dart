@@ -6,6 +6,22 @@ import 'package:spookyfolio/activity_models.dart';
 import 'package:spookyfolio/portfolio_client.dart';
 
 class FakeActivitiesClient extends PortfolioClient {
+  int profileReads = 0;
+
+  GhostfolioProfile currentProfile = const GhostfolioProfile(
+    id: 'user-id',
+    baseCurrency: 'EUR',
+  );
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    profileReads++;
+    return currentProfile;
+  }
+
   @override
   Future<PortfolioAccountsCatalog> getAccountsCatalog({
     required String serverUrl,
@@ -103,37 +119,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.requests, 1);
     expect(find.text('Vanguard ETF'), findsOneWidget);
-    expect(find.text('169.10 EUR'), findsOneWidget);
-    expect(find.text('Quantity: 1.0000'), findsOneWidget);
+    expect(find.text('Activity value: 169.10 EUR'), findsOneWidget);
+    expect(find.text('Total cost: 169.10 EUR'), findsOneWidget);
+    expect(find.text('Quantity: 1'), findsOneWidget);
   });
 
   testWidgets('draft editor requires an authenticated profile', (tester) async {
     const allowed = GhostfolioProfile(
       id: 'user-id',
+      baseCurrency: 'EUR',
       isRestrictedView: false,
       permissions: ['createActivity'],
       scopes: ['activity:create'],
     );
-    const denied = GhostfolioProfile(id: 'user-id');
+    const denied = GhostfolioProfile(id: 'user-id', baseCurrency: 'EUR');
     final client = FakeActivitiesClient();
 
-    Future<void> mount(GhostfolioProfile profile) async {
+    Future<void> mount(GhostfolioProfile? profile) async {
+      client.currentProfile = profile ?? denied;
+
       await tester.pumpWidget(
         MaterialApp(
-          home: ActivityFeed(
-            serverUrl: 'https://ghostfol.io',
-            jwt: 'jwt',
-            active: false,
-            client: client,
-            profile: profile,
+          home: Scaffold(
+            body: ActivityFeed(
+              serverUrl: 'https://ghostfol.io',
+              jwt: 'jwt',
+              active: false,
+              client: client,
+              profile: profile,
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
     }
 
+    await mount(null);
+    expect(find.byKey(const ValueKey('add-activity')), findsNothing);
+    expect(client.profileReads, 0);
+
     await mount(denied);
     expect(find.byKey(const ValueKey('add-activity')), findsOneWidget);
+    expect(client.profileReads, 0);
 
     await mount(allowed);
     expect(find.byKey(const ValueKey('add-activity')), findsOneWidget);
@@ -141,6 +168,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New activity'), findsOneWidget);
     expect(client.requests, 0);
+    expect(client.profileReads, 1);
+    expect(
+      tester
+          .widget<ActivityEditorPage>(find.byType(ActivityEditorPage))
+          .baseCurrency,
+      'EUR',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   for (final isNg in [false, true]) {
@@ -151,13 +186,15 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: ActivityFeed(
-            serverUrl: 'https://ghostfol.io',
-            jwt: 'jwt',
-            active: false,
-            client: client,
-            profile: const GhostfolioProfile(id: 'user-id'),
-            isGhostfolioNg: isNg,
+          home: Scaffold(
+            body: ActivityFeed(
+              serverUrl: 'https://ghostfol.io',
+              jwt: 'jwt',
+              active: false,
+              client: client,
+              profile: client.currentProfile,
+              isGhostfolioNg: isNg,
+            ),
           ),
         ),
       );
@@ -171,7 +208,10 @@ void main() {
       );
 
       expect(editor.isGhostfolioNg, isNg);
+      expect(editor.baseCurrency, 'EUR');
       expect(client.requests, 0);
+      expect(client.profileReads, 1);
+      expect(tester.takeException(), isNull);
     });
   }
 }

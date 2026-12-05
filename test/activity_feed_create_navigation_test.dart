@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -169,6 +171,10 @@ void main() {
     expect(writes, 0);
     expect(client.reads, 1);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -177,8 +183,16 @@ void main() {
     expect(client.reads, 1);
 
     // Done closes both routes and refreshes the Feed.
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 
@@ -359,6 +373,10 @@ void main() {
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
     expect(writes, 0);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -477,6 +495,10 @@ void main() {
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 

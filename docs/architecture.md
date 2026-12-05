@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. The navigation and activity management workflows described here are implemented in the `0.2.0+36` release candidate.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.3.0, including integrated account management, historical balances, NG Cash and verified financial contexts.
 
 ## Main responsibilities
 
@@ -13,7 +13,7 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 - **Activity creation:** validated editor, read-only review, explicit authenticated Save action and session-aware write coordination.
 - **Cash integration:** optional activity-linked account balance updates and explicit Ghostfolio-NG negative Cash confirmation when required by the backend.
 - **Holdings:** positions and an allocation chart from server-provided portfolio data; holding details and transactions.
-- **Accounts:** catalog and read-only details, recorded balance history and account-specific Activity, preserving currency distinctions.
+- **Accounts:** catalog, account details and authorized account mutations, recorded balance history, account-specific Activity and NG Cash, preserving currency distinctions.
 
 ## Navigation
 
@@ -25,7 +25,7 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section and offers Refresh. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders its three subsections with the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
+The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders its three subsections with the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
 
 ### Definitions and state
 
@@ -50,15 +50,15 @@ The shell loads one shared portfolio snapshot containing profile, details and hi
 
 The account selector is independent of navigation. Changing the account or performance range refreshes the relevant portfolio snapshot without dismantling the section containers. Activity resets pagination when its account changes. Its temporary asset filter can be combined with the account filter, but is cleared when leaving Activity or changing the account or session; ordinary unfiltered pagination survives navigation. See [lib/activity_feed.dart](../lib/activity_feed.dart).
 
-Refresh dispatches according to the active destination:
+Pull-to-refresh and mutation callbacks update the relevant data source; there is no general menu Refresh action:
 
 | Destination | Refresh behavior |
 |---|---|
 | Overview, Invested vs Earned or Holdings | Reload the shared profile, portfolio details and performance history |
 | Allocations | Reload enriched portfolio details; preserve the current account and share compatible details with the shell |
-| Accounts | Increment the embedded Accounts page's refresh revision to reload its catalog |
+| Accounts | Reload the account catalog through its retained page's pull-to-refresh |
 | Activity | Refresh the retained feed using its current filters |
-| Preferences or About | Refresh is disabled |
+| Preferences or About | Local preferences/static app information; no remote refresh is needed |
 
 The snapshot view retains existing page containers during subsequent loading, errors and retries. A server or JWT change resets navigation, account selection, performance range, catalog cache and snapshot state, rebuilds the session-keyed page tree and closes old detail routes and account sheets. Each snapshot request captures its server, JWT, account and range before awaiting, and a session-keyed `FutureBuilder` prevents old results from replacing the new session's data.
 
@@ -135,6 +135,40 @@ EDIT preserves the effective transaction currency separately from the instrument
 
 Update payload intent is explicit: retained accounts are sent by ID, removal sends `accountId: null`, and removed notes send an empty comment. Both inspected backend controllers disconnect a falsy/omitted account; both services normalize empty comments to null. NG tax is a non-null numeric field: retaining or changing tax sends its value, while clearing a previously present tax sends zero. Standard Ghostfolio receives no NG tax field. Omission is not treated as an interchangeable representation for every field.
 
+## Account management
+
+Account writes use separate DTOs and transport in `account_write_models.dart` and `account_write_client.dart`. `AccountManagementService` fetches fresh role permissions and account scopes before every mutation and checks the session again after asynchronous reads. Editor and review routes retain their original server/JWT/account context. A typed result refreshes the account list and shell snapshot, invalidates the account selector cache, and updates or clears the selected account. Confirmed outcomes survive AppBar/system Back through `AccountReviewRoute`.
+
+Deletion reads fresh, unfiltered account detail before preview and again immediately before DELETE. A positive or unavailable activity count blocks submission. The count includes draft activities in both inspected backends. The backend remains authoritative for concurrent activity insertion and other references; GET plus DELETE is not an atomic client operation. A generic 403 is not reported as proof of linked activities; NG conflict explanations are preserved.
+
+Account EDIT explicitly preserves platform ID and notes from a complete detail response. Clearing sends `platformId: null` and `comment: null`; omission of tags preserves them. Balance is omitted unless explicitly selected, so metadata edits do not create a cash-history checkpoint. Numeric input is validated without arbitrary rounding. Managed NG Cash currency and balance changes require backend reconciliation and are not offered by this editor. No Cash-management settings are overwritten.
+
+Transport timeouts, interrupted connections, unverifiable success responses, unexpected IDs and server failures are uncertain outcomes. They never trigger an automatic mutation retry. Returning from an uncertain result reloads the relevant data without claiming that the mutation succeeded. See [Account management](account-management.md) for the UI and contract details.
+
+## Verified financial context
+
+Financial reads associate server-owned values with the observed profile identity, base currency and performance calculation method. The shared FinancialRead helper observes the profile before and after the data request, discards incompatible results and permits a bounded retry.
+
+MobileShell coordinates incompatible financial contexts across the shared portfolio snapshot, account catalog and Allocations. Already verified compatible responses are reused. Ordinary refreshes remain local; unvisited sections are not eagerly loaded. Context invalidation is separate from activity mutation invalidation.
+
+Account Overview, Daily Balances, Holding Detail and Activity Detail preserve the distinction between portfolio-base values and original account or transaction units. Initial Holding Detail loading verifies the inherited context before combining financial information. Editor opening uses current context where applicable without silently changing existing transaction currencies.
+
+Session, request and context checks prevent obsolete asynchronous responses from replacing current data. No polling or client-side financial conversion is introduced.
+
+This design detects observable profile changes. It cannot guarantee atomic backend reads or detect every possible intervening context change.
+
+## Android session navigation
+
+The authenticated session navigator receives system Back through NavigatorPopHandler. The inner navigator handles detail routes and protected review flows before the outer route can exit the application. Confirmed mutation results are preserved when returning through Back.
+
+The main Android manifest enables OnBackInvokedCallback. The debug and profile manifests do not override that setting.
+
+The project owner confirmed Android Back behavior on the final integrated debug candidate, including detail routes, editors, reviews and propagation of confirmed mutation results.
+
+## Regional formatting
+
+The shared display formatting layer uses the direct intl dependency for locale-aware monetary values, quantities, percentages and dates. Display rounding does not alter original transaction values or write precision. Existing currency subunits retain their case and meaning.
+
 ## Financial data invariants
 
 1. Display server-provided performance values and calculation method; do not calculate ROI, ROAI or PnL independently in the client. Dedicated advanced analysis screens are future work.
@@ -143,7 +177,7 @@ Update payload intent is explicit: retained accounts are sent by ID, removal sen
 4. Use server-side account filtering for portfolio details, performance and Activity.
 5. Reset Activity pagination and reject stale responses after an account or session change.
 
-The next functional phase uses only information and REST capabilities available in standard Ghostfolio. Additional Ghostfolio-NG extensions require separate evaluation. Activity creation already includes the supported NG-specific tax and Cash confirmation integration. See the [Roadmap](roadmap.md).
+Standard Ghostfolio capabilities remain separate from Ghostfolio-NG extensions. Additional financial features require review of the applicable backend contracts and financial semantics. See the [Roadmap](roadmap.md).
 
 ## Native resources
 
@@ -154,3 +188,16 @@ Android has its own startup splash, selected before Flutter initialization. Sepa
 Navigation regression coverage is in [test/mobile_shell_test.dart](../test/mobile_shell_test.dart), with theme and Refresh integration in [test/theme_refresh_test.dart](../test/theme_refresh_test.dart). Validation history and development build status are recorded in the [Changelog](../CHANGELOG.md).
 
 Use `flutter analyze`, sequential `flutter test --concurrency=1`, then a device build and functional tests. A passing unit/widget suite does not prove Android lifecycle, authentication or financial API behavior on a device.
+
+
+## NG Cash management
+
+`cash_models`, `cash_client` and `cash_service` separate exact string DTOs, bounded authenticated transport and fresh revision/permission checks. `cash_review_page` owns explicit confirmation and uncertain outcomes; `cash_page` renders the server journal and daily projection without an accounting engine. Account setup retains a successful account identity across partial Cash configuration. `activity_financial_summary` performs only exact original-unit presentation arithmetic, with no FX or invented persisted Cash effect. Contracts and capability limitations are documented in [NG Cash](ng-cash-management.md).
+
+## Historical balances
+
+Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). The integrated debug candidate passed the reported Daily Balances and managed Cash reconciliation checks. Signed release qualification remains separate.
+
+## Review and operation-card layout
+
+Activity and Cash operation cards keep date and type in a single Row; long type labels ellipsize without moving to a second line. Activity Feed and Account Activity share ActivityCard with HoldingTransactions. Holding Cash is a position summary, not an operation list. Reviews place summary and messages before adjacent Back/confirmation controls with an 8 px gap, within the same scrollable content. Geometry regressions measure actual positions at Android-sized viewports, rather than assuming footer placement or checking widget existence alone.

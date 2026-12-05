@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +164,10 @@ void main() {
 
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 

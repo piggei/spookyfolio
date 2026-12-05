@@ -8,6 +8,14 @@ import 'package:spookyfolio/portfolio_client.dart';
 const activityId = '11111111-2222-3333-4444-555555555555';
 
 class NavigationClient extends PortfolioClient {
+  String profileCurrency = 'USD';
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async => GhostfolioProfile(id: 'test-user', baseCurrency: profileCurrency);
+
   int listCalls = 0;
   int detailCalls = 0;
   final offsets = <int>[];

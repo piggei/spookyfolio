@@ -1,8 +1,46 @@
+import 'activity_data_changes.dart';
+import 'financial_read_context.dart';
+import 'display_format.dart';
+import 'holdings_page.dart' show holdingReturnColor;
+import 'balance_write_models.dart';
+import 'balance_editor_page.dart';
+import 'balance_review_page.dart';
+import 'cash_models.dart';
+import 'cash_client.dart';
+import 'balance_management_service.dart';
+import 'account_balance_color.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_feed.dart';
+import 'account_editor_page.dart';
+import 'account_review_page.dart';
+import 'account_management_service.dart';
+import 'account_write_models.dart';
+import 'activity_session_lease.dart';
 import 'account_financial_summary.dart';
 import 'portfolio_client.dart';
+import 'cash_page.dart';
+import 'cash_service.dart';
+
+typedef _OverviewRead =
+    FinancialRead<
+      ({
+        PortfolioAccount account,
+        PortfolioAccount catalogAccount,
+        PortfolioHistory? performance,
+        AccountFinancialSummary? summary,
+      })
+    >;
+
+typedef _BalanceRead =
+    FinancialRead<
+      ({
+        PortfolioAccountBalances balances,
+        PortfolioAccount account,
+        bool managed,
+      })
+    >;
 
 class AccountDetailPage extends StatefulWidget {
   const AccountDetailPage({
@@ -12,33 +50,55 @@ class AccountDetailPage extends StatefulWidget {
     required this.serverUrl,
     required this.jwt,
     this.client,
+    this.profile,
+    this.sessionLease,
+    this.accountService,
+    this.isContextValid,
+    this.isGhostfolioNg = false,
+    this.cashService,
+    this.balanceService,
+    this.onCashChanged,
   });
 
+  final bool isGhostfolioNg;
+  final CashService? cashService;
+  final BalanceManagementService? balanceService;
+  final VoidCallback? onCashChanged;
   final PortfolioAccount account;
   final String baseCurrency;
   final String serverUrl;
   final String jwt;
   final PortfolioClient? client;
+  final GhostfolioProfile? profile;
+  final ActivitySessionLease? sessionLease;
+  final AccountManagementService? accountService;
+  final bool Function()? isContextValid;
 
   @override
   State<AccountDetailPage> createState() => _AccountDetailPageState();
 }
 
-class _AccountDetailPageState extends State<AccountDetailPage> {
+class _AccountDetailPageState extends State<AccountDetailPage>
+    with ActivityDataObserver<AccountDetailPage> {
   late final PageController _pages;
   final _activityKey = GlobalKey<ActivityFeedState>();
+  var _cashKey = GlobalKey<CashPageState>();
 
-  late Future<PortfolioAccount> _account;
-  Future<PortfolioAccountBalances>? _balances;
-  Future<AccountFinancialSummary>? _financialSummary;
+  late Future<_OverviewRead> _account;
+  Future<_BalanceRead>? _balances;
 
   int _section = 0;
+  bool _writeReady = false, _writeBusy = false;
+  GhostfolioProfile? _financialProfile;
+  GhostfolioProfile? get _currentProfile => _financialProfile ?? widget.profile;
+  String? _writeError;
   int _contextRevision = 0;
-  PortfolioAccount? _catalogAccount;
-  Future<PortfolioAccount>? _pendingOverview;
-  Future<PortfolioAccount>? _gestureOverview;
-  Future<PortfolioAccountBalances>? _pendingBalances;
-  Future<PortfolioAccountBalances>? _gestureBalances;
+  PortfolioAccount? _balanceAccount;
+  bool _balanceManaged = false;
+  Future<_OverviewRead>? _pendingOverview;
+  Future<_OverviewRead>? _gestureOverview;
+  Future<_BalanceRead>? _pendingBalances;
+  Future<_BalanceRead>? _gestureBalances;
 
   PortfolioClient get _api => widget.client ?? PortfolioClient();
 
@@ -46,26 +106,38 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   void initState() {
     super.initState();
     _pages = PageController();
-    _catalogAccount = widget.account;
+    _balanceAccount = widget.account;
+    _balanceManaged = widget.account.cashManagement != null;
+    widget.sessionLease?.addListener(_sessionChanged);
     _loadAccount();
   }
 
   @override
   void didUpdateWidget(covariant AccountDetailPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.sessionLease, widget.sessionLease)) {
+      oldWidget.sessionLease?.removeListener(_sessionChanged);
+      widget.sessionLease?.addListener(_sessionChanged);
+    }
 
     if (oldWidget.account.id != widget.account.id ||
         oldWidget.serverUrl != widget.serverUrl ||
-        oldWidget.jwt != widget.jwt) {
+        oldWidget.jwt != widget.jwt ||
+        !identical(oldWidget.sessionLease, widget.sessionLease) ||
+        oldWidget.profile?.id != widget.profile?.id) {
       _contextRevision++;
-      _catalogAccount = widget.account;
+      _financialProfile = null;
+      _cashKey = GlobalKey<CashPageState>();
+      _writeBusy = false;
+      _writeError = null;
+      _balanceAccount = widget.account;
+      _balanceManaged = widget.account.cashManagement != null;
       _pendingOverview = null;
       _gestureOverview = null;
       _pendingBalances = null;
       _gestureBalances = null;
       _loadAccount();
       _balances = null;
-      _financialSummary = null;
       _section = 0;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,70 +150,482 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
 
   @override
   void dispose() {
+    widget.sessionLease?.removeListener(_sessionChanged);
     _pages.dispose();
     super.dispose();
   }
 
-  void _loadAccount() {
-    _financialSummary = null;
-    _account = _api.getAccountById(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      accountId: widget.account.id,
+  @override
+  void activityDataInvalidated() {
+    if (widget.sessionLease?.isValid != true) return;
+    final hadBalances = _balances != null;
+    _contextRevision++;
+    _pendingOverview = null;
+    _gestureOverview = null;
+    _pendingBalances = null;
+    _gestureBalances = null;
+    _balances = null;
+    // Existing overview reader also enriches allocation from the catalog.
+    _refreshOverview();
+    if (hadBalances) _loadBalances();
+  }
+
+  void _sessionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool _can(String operation) =>
+      _writeReady &&
+      widget.sessionLease?.isValid == true &&
+      widget.profile?.canWriteAccount(operation) == true &&
+      (widget.isContextValid?.call() ?? true);
+
+  void _watchAccount(Future<_OverviewRead> request) {
+    final revision = _contextRevision;
+    request.then<void>((value) {
+      if (mounted &&
+          revision == _contextRevision &&
+          identical(_account, request) &&
+          value.data.account.id == widget.account.id) {
+        setState(() {
+          _financialProfile = value.profile;
+          _writeReady = true;
+        });
+      }
+    }, onError: (Object error, StackTrace stack) {});
+  }
+
+  Future<void> _openWrite({required bool delete}) async {
+    final operation = delete ? 'delete' : 'update';
+    if (!_can(operation) || _writeBusy) return;
+    final lease = widget.sessionLease!;
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    bool current() =>
+        mounted &&
+        revision == _contextRevision &&
+        lease.isValid &&
+        identical(lease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt &&
+        id == widget.account.id &&
+        (widget.isContextValid?.call() ?? true);
+    final service =
+        widget.accountService ??
+        AccountManagementService(reader: widget.client);
+    setState(() {
+      _writeBusy = true;
+      _writeError = null;
+    });
+    try {
+      final profile = await _api.getProfile(serverUrl: server, jwt: jwt);
+      if (!current() || !profile.canWriteAccount(operation)) return;
+      final original = await service.load(
+        serverUrl: server,
+        jwt: jwt,
+        accountId: id,
+      );
+      if (!mounted || !current() || !_can(operation)) return;
+      final reviewKey = GlobalKey<AccountReviewPageState>();
+      final result = await Navigator.of(context).push<AccountMutationResult>(
+        AccountReviewRoute(
+          result: () => reviewKey.currentState?.navigationResult,
+          builder: (_) => delete
+              ? AccountReviewPage(
+                  key: reviewKey,
+                  operation: 'delete',
+                  serverUrl: server,
+                  jwt: jwt,
+                  sessionLease: lease,
+                  service: service,
+                  original: original,
+                  isContextValid: current,
+                  platformName:
+                      original.platformName ??
+                      (original.platformId == null
+                          ? 'None'
+                          : 'Existing platform'),
+                )
+              : AccountEditorPage(
+                  serverUrl: server,
+                  jwt: jwt,
+                  sessionLease: lease,
+                  service: service,
+                  client: widget.client,
+                  original: original,
+                  baseCurrency: profile.baseCurrency,
+                  isGhostfolioNg: widget.isGhostfolioNg,
+                  canConfigureCash:
+                      profile.canWriteAccount('update') &&
+                      profile.scopes.contains('portfolio:read:values'),
+                  cashService: widget.cashService,
+                  isContextValid: current,
+                ),
+        ),
+      );
+      if (mounted && current() && result != null) {
+        Navigator.of(context).pop(result);
+      }
+    } catch (_) {
+      if (current()) {
+        setState(
+          () => _writeError =
+              'Could not load the current account. Refresh and try again.',
+        );
+      }
+    } finally {
+      if (mounted && revision == _contextRevision) {
+        setState(() => _writeBusy = false);
+      }
+    }
+  }
+
+  Future<_OverviewRead> _readOverview({required bool refreshCatalog}) {
+    final api = _api;
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+    final id = widget.account.id;
+    final initialCatalog = widget.account;
+
+    Future<PortfolioHistory?> performance() async {
+      try {
+        return await api.getAccountOverviewPerformance(
+          serverUrl: server,
+          jwt: jwt,
+          accountId: id,
+        );
+      } catch (_) {
+        return null;
+      }
+    }
+
+    Future<AccountFinancialSummary?> summary() async {
+      try {
+        return await loadAccountFinancialSummary(
+          client: api,
+          serverUrl: server,
+          jwt: jwt,
+          accountId: id,
+        );
+      } catch (_) {
+        if (refreshCatalog) rethrow;
+        return null;
+      }
+    }
+
+    return readFinancialContext(
+      readProfile: () => api.getProfile(serverUrl: server, jwt: jwt),
+      readData: (_) async {
+        final values = await Future.wait<Object?>([
+          api.getAccountById(serverUrl: server, jwt: jwt, accountId: id),
+          if (refreshCatalog)
+            api.getAccountsCatalog(serverUrl: server, jwt: jwt)
+          else
+            Future.value(null),
+          performance(),
+          summary(),
+        ]);
+
+        final account = values[0] as PortfolioAccount;
+        if (account.id != id) {
+          throw const FormatException('Account identity mismatch');
+        }
+
+        var catalogAccount = initialCatalog;
+        final catalog = values[1] as PortfolioAccountsCatalog?;
+        if (catalog != null) {
+          final matches = catalog.accounts.where((account) => account.id == id);
+          if (matches.length != 1) {
+            throw const FormatException('Account missing from catalog');
+          }
+          catalogAccount = matches.single;
+        }
+
+        return (
+          account: account,
+          catalogAccount: catalogAccount,
+          performance: values[2] as PortfolioHistory?,
+          summary: values[3] as AccountFinancialSummary?,
+        );
+      },
     );
   }
 
-  void _loadBalances() {
-    _balances = _api.getAccountBalances(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      accountId: widget.account.id,
-    );
+  void _loadAccount() {
+    _writeReady = false;
+    _account = _readOverview(refreshCatalog: false);
+    _watchAccount(_account);
   }
+
+  bool get _balanceAccess =>
+      _writeReady &&
+      widget.sessionLease?.isValid == true &&
+      widget.profile != null &&
+      (widget.isContextValid?.call() ?? true);
+  bool get _legacySave => _balanceAccess && balanceCanWrite(widget.profile!);
+  bool get _legacyDelete =>
+      _balanceAccess && balanceCanWrite(widget.profile!, delete: true);
+  bool get _cashWrite =>
+      _balanceAccess &&
+      widget.isGhostfolioNg &&
+      cashCanWriteProfile(
+        widget.profile!.permissions,
+        widget.profile!.scopes,
+        widget.profile!.isRestrictedView,
+      );
+  bool get _canAddBalance => _balanceManaged ? _cashWrite : _legacySave;
+  BalanceManagementService get _balanceService =>
+      widget.balanceService ??
+      BalanceManagementService(reader: _api, cashService: widget.cashService);
+
+  void _loadBalances() {
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    final profile = widget.profile;
+    final verifyMode =
+        profile != null &&
+        (balanceCanWrite(profile) ||
+            balanceCanWrite(profile, delete: true) ||
+            widget.isGhostfolioNg &&
+                cashCanWriteProfile(
+                  profile.permissions,
+                  profile.scopes,
+                  profile.isRestrictedView,
+                ));
+    final api = _api;
+    final initialAccount = _balanceAccount ?? widget.account;
+    final isNg = widget.isGhostfolioNg;
+    final cashService = widget.cashService ?? _balanceService.cashService;
+
+    late Future<_BalanceRead> request;
+    request =
+        readFinancialContext(
+          readProfile: () => api.getProfile(serverUrl: server, jwt: jwt),
+          readData: (_) async {
+            var account = initialAccount;
+            var managed = account.cashManagement != null;
+            if (verifyMode) {
+              account = await api.getAccountById(
+                serverUrl: server,
+                jwt: jwt,
+                accountId: id,
+              );
+              if (account.id != id) {
+                throw const FormatException(
+                  'Balance account identity mismatch',
+                );
+              }
+              managed = account.cashManagement != null;
+              if (isNg) {
+                try {
+                  final cash = await cashService.load(server, jwt, id);
+                  if (cash.currency != account.currency ||
+                      managed && cash.revision == 0) {
+                    throw const FormatException(
+                      'Cash state could not be verified',
+                    );
+                  }
+                  managed = managed || cash.revision > 0;
+                } on CashUnsupported {
+                  if (managed) rethrow;
+                }
+              }
+            }
+            final result = await api.getAccountBalances(
+              serverUrl: server,
+              jwt: jwt,
+              accountId: id,
+            );
+            return (balances: result, account: account, managed: managed);
+          },
+        ).then((result) {
+          if (mounted &&
+              revision == _contextRevision &&
+              identical(_balances, request)) {
+            _financialProfile = result.profile;
+            _balanceAccount = result.data.account;
+            _balanceManaged = result.data.managed;
+          }
+          return result;
+        });
+    _balances = request;
+    request.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
+  }
+
+  Future<void> _financialChanged({bool reloadCash = true}) async {
+    if (!mounted) return;
+    setState(() {
+      _contextRevision++;
+      _pendingOverview = null;
+      _gestureOverview = null;
+      _pendingBalances = null;
+      _gestureBalances = null;
+      _balances = null;
+    });
+    final revision = _contextRevision;
+    await Future.wait<void>([
+      _refreshOverview(),
+      _refreshBalances(),
+      if (reloadCash && widget.isGhostfolioNg && _cashKey.currentState != null)
+        _cashKey.currentState!.refresh(),
+    ]);
+    if (mounted &&
+        revision == _contextRevision &&
+        widget.sessionLease?.isValid == true &&
+        (widget.isContextValid?.call() ?? true)) {
+      widget.onCashChanged?.call();
+    }
+  }
+
+  Future<void> _openBalance({
+    PortfolioAccountBalance? original,
+    bool delete = false,
+  }) async {
+    if (_writeBusy || !_balanceAccess) return;
+    if (original == null
+        ? !_canAddBalance
+        : _balanceManaged ||
+              original.value == null ||
+              !(delete ? _legacyDelete : _legacySave)) {
+      return;
+    }
+    final lease = widget.sessionLease!;
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    bool current() =>
+        mounted &&
+        revision == _contextRevision &&
+        lease.isValid &&
+        identical(lease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt &&
+        id == widget.account.id &&
+        (widget.isContextValid?.call() ?? true);
+    setState(() {
+      _writeBusy = true;
+      _writeError = null;
+    });
+    try {
+      final service = _balanceService;
+      final fresh = await service.load(
+        server: server,
+        jwt: jwt,
+        accountId: id,
+        isGhostfolioNg: widget.isGhostfolioNg,
+        isCurrent: current,
+      );
+      if (!mounted || !current()) return;
+      if (fresh.account.currency !=
+          (_balanceAccount ?? widget.account).currency) {
+        throw const BalanceFailure(
+          'Account currency changed. Refresh Daily Balances before continuing.',
+        );
+      }
+      bool? result;
+      if (fresh.managedCash) {
+        if (original != null || delete) {
+          throw const BalanceFailure(
+            'Use Cash reconciliation for managed daily balances.',
+          );
+        }
+        if (!widget.isGhostfolioNg ||
+            fresh.cash == null ||
+            !cashCanWriteProfile(
+              fresh.profile.permissions,
+              fresh.profile.scopes,
+              fresh.profile.isRestrictedView,
+            )) {
+          throw const BalanceFailure('Cash reconciliation access denied.');
+        }
+        result = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => CashEditorPage(
+              snapshot: fresh.cash!,
+              account: fresh.account,
+              serverUrl: server,
+              jwt: jwt,
+              baseCurrency: fresh.profile.baseCurrency!,
+              lease: lease,
+              service: widget.cashService ?? service.cashService,
+              isContextValid: current,
+              mode: 'CHECKPOINT',
+            ),
+          ),
+        );
+      } else {
+        if (!balanceCanWrite(fresh.profile, delete: delete)) {
+          throw const BalanceFailure(
+            'Balance write access denied.',
+            status: 403,
+          );
+        }
+        if (original != null &&
+            !sameBalance(fresh.onDate(balanceDay(original.date)), original)) {
+          throw const BalanceFailure(
+            'This balance changed. Refresh and review again.',
+          );
+        }
+        result = await Navigator.of(context).push<bool>(
+          delete
+              ? BalanceReviewRoute(
+                  builder: (key) => BalanceReviewPage(
+                    key: key,
+                    server: server,
+                    jwt: jwt,
+                    lease: lease,
+                    service: service,
+                    reviewed: fresh,
+                    date: balanceDay(original!.date),
+                    original: original,
+                    isCurrent: current,
+                    isGhostfolioNg: widget.isGhostfolioNg,
+                    delete: true,
+                  ),
+                )
+              : MaterialPageRoute(
+                  builder: (_) => BalanceEditorPage(
+                    server: server,
+                    jwt: jwt,
+                    lease: lease,
+                    service: service,
+                    contextData: fresh,
+                    original: original,
+                    isCurrent: current,
+                    isGhostfolioNg: widget.isGhostfolioNg,
+                  ),
+                ),
+        );
+      }
+      if (current() && result == true) {
+        setState(() => _writeBusy = false);
+        await _financialChanged();
+      }
+    } catch (e) {
+      if (current()) {
+        setState(
+          () => _writeError = e is BalanceFailure ? e.message : 'Could not verify the account and its balance history. Refresh and try again.',
+        );
+      }
+    } finally {
+      if (mounted && identical(lease, widget.sessionLease)) {
+        setState(() => _writeBusy = false);
+      }
+    }
+  }
+
+  String _balanceMoney(BuildContext context, double? value, String currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
   Future<void> _refreshOverview({bool gesture = false}) async {
     if (!mounted) return;
     var request = _pendingOverview;
     if (request == null) {
-      final revision = _contextRevision;
-      final api = _api;
-      final server = widget.serverUrl;
-      final jwt = widget.jwt;
-      final id = widget.account.id;
-      late Future<PortfolioAccount> next;
-      next = () async {
-        final values = await Future.wait<Object>([
-          api.getAccountById(serverUrl: server, jwt: jwt, accountId: id),
-          api.getAccountsCatalog(serverUrl: server, jwt: jwt),
-          loadAccountFinancialSummary(
-            client: api,
-            serverUrl: server,
-            jwt: jwt,
-            accountId: id,
-          ),
-        ]);
-        final account = values[0] as PortfolioAccount;
-        if (account.id != id) {
-          throw const FormatException('Account identity mismatch');
-        }
-        final catalog = values[1] as PortfolioAccountsCatalog;
-        final matches = catalog.accounts.where((account) => account.id == id);
-        if (matches.length != 1) {
-          throw const FormatException('Account missing from catalog');
-        }
-        if (mounted &&
-            revision == _contextRevision &&
-            identical(_account, next)) {
-          _catalogAccount = matches.single;
-          _financialSummary = Future.value(
-            values[2] as AccountFinancialSummary,
-          );
-        }
-        return account;
-      }();
+      final next = _readOverview(refreshCatalog: true);
       request = next;
       setState(() {
         _account = next;
+        _writeReady = false;
+        _watchAccount(next);
         _pendingOverview = next;
         _gestureOverview = gesture ? next : null;
       });
@@ -149,7 +633,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     try {
       await request;
     } catch (_) {
-      // The FutureBuilder displays errors; never publish partial enrichment.
+      // The FutureBuilder displays errors.
     } finally {
       if (mounted && identical(_pendingOverview, request)) {
         setState(() {
@@ -185,16 +669,6 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     }
   }
 
-  void _refresh() {
-    if (_section == 0) {
-      _refreshOverview();
-    } else if (_section == 1) {
-      _refreshBalances();
-    } else {
-      _activityKey.currentState?.refresh();
-    }
-  }
-
   void _selectSection(int index) {
     if (!_pages.hasClients) return;
     _pages.animateToPage(
@@ -211,24 +685,16 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     setState(() => _section = index);
   }
 
-  String _money(double? value, String currency) {
-    if (value == null) return 'Not available';
-    return '${value.toStringAsFixed(2)}'
-        '${currency.isEmpty ? '' : ' $currency'}';
-  }
+  String _money(BuildContext context, double? value, String currency) =>
+      DisplayFormat.of(context).money(value, currency);
 
-  String _percent(double? value) {
-    if (value == null) return 'Not available';
-    return '${(value * 100).toStringAsFixed(2)}%';
-  }
+  String _percent(BuildContext context, double? value) =>
+      DisplayFormat.of(context).percent(value);
 
-  String _date(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
+  String _date(BuildContext context, DateTime date) =>
+      DisplayFormat.of(context).date(date);
 
-  Widget _metric(String label, String value) {
+  Widget _metric(String label, String value, {Color? color}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -239,7 +705,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w600, color: color),
             ),
           ),
         ],
@@ -248,7 +714,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   }
 
   Widget _overview() {
-    return FutureBuilder<PortfolioAccount>(
+    return FutureBuilder<_OverviewRead>(
       future: _account,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done &&
@@ -263,7 +729,20 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
           );
         }
 
-        final account = snapshot.requireData;
+        final read = snapshot.requireData;
+        final account = read.data.account;
+        final baseCurrency = read.baseCurrency!;
+        final performance = snapshot.connectionState == ConnectionState.done
+            ? read.data.performance
+            : null;
+        final summary = read.data.summary;
+        final change = performance?.changeWithCurrencyEffect;
+        final percent = performance?.returnPercentageWithCurrencyEffect;
+        final taxesReconciled =
+            account.dividends != null &&
+            summary?.dividendTaxes != null &&
+            summary?.dividendGross != null &&
+            dividendsReconcile(account.dividends!, summary!.dividendGross!);
 
         if (account.id != widget.account.id) {
           return _errorPage(
@@ -272,12 +751,6 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
           );
         }
 
-        _financialSummary ??= loadAccountFinancialSummary(
-          client: _api,
-          serverUrl: widget.serverUrl,
-          jwt: widget.jwt,
-          accountId: account.id,
-        );
         return RefreshIndicator(
           key: const ValueKey('account-overview-pull-refresh'),
           onRefresh: () => _refreshOverview(gesture: true),
@@ -301,84 +774,93 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
               if (account.balance != null)
                 _metric(
                   'Cash balance',
-                  _money(account.balance, account.currency),
+                  _money(context, account.balance, account.currency),
+                  color: accountBalanceColor(context, account.balance),
                 ),
               if (account.value != null)
                 _metric(
                   'Holdings value',
-                  _money(account.value, widget.baseCurrency),
+                  _money(context, account.value, baseCurrency),
                 ),
-              if ((_catalogAccount?.allocation ?? account.allocation) != null)
+              _metric(
+                'Change incl. FX',
+                _money(context, change, baseCurrency),
+                color: holdingReturnColor(
+                  Theme.of(context).colorScheme,
+                  change,
+                ),
+              ),
+              _metric(
+                'Return incl. FX',
+                _percent(context, percent),
+                color: holdingReturnColor(
+                  Theme.of(context).colorScheme,
+                  percent,
+                ),
+              ),
+              if ((read.data.catalogAccount.allocation ?? account.allocation) !=
+                  null)
                 _metric(
                   'Portfolio allocation',
-                  _percent(_catalogAccount?.allocation ?? account.allocation),
+                  _percent(
+                    context,
+                    read.data.catalogAccount.allocation ?? account.allocation,
+                  ),
                 ),
               if (account.activitiesCount != null)
                 _metric('Transactions', account.activitiesCount.toString()),
-              FutureBuilder<AccountFinancialSummary>(
-                future: _financialSummary,
-                builder: (context, summarySnapshot) {
-                  final summary = summarySnapshot.data;
-                  final taxesReconciled =
-                      account.dividends != null &&
-                      summary?.dividendTaxes != null &&
-                      summary?.dividendGross != null &&
-                      dividendsReconcile(
-                        account.dividends!,
-                        summary!.dividendGross!,
-                      );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (summary?.tradingFees != null) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'Fees paid',
-                          style: Theme.of(context).textTheme.titleLarge,
+
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (summary?.tradingFees != null) ...[
+                    const Divider(height: 24),
+                    Text(
+                      'Fees paid',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    _metric(
+                      'Trading fees',
+                      _money(context, summary!.tradingFees, baseCurrency),
+                    ),
+                  ],
+                  if (account.interest != null) ...[
+                    const Divider(height: 24),
+                    Text(
+                      'Interest',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    _metric(
+                      'Interest received',
+                      _money(context, account.interest, baseCurrency),
+                    ),
+                  ],
+                  if (account.dividends != null) ...[
+                    const Divider(height: 24),
+                    Text(
+                      'Dividends',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    _metric(
+                      'Gross dividends',
+                      _money(context, account.dividends, baseCurrency),
+                    ),
+                    if (taxesReconciled) ...[
+                      _metric(
+                        'Of which taxes',
+                        _money(context, summary.dividendTaxes, baseCurrency),
+                      ),
+                      _metric(
+                        'Net dividends',
+                        _money(
+                          context,
+                          account.dividends! - summary.dividendTaxes!,
+                          baseCurrency,
                         ),
-                        _metric(
-                          'Trading fees',
-                          _money(summary!.tradingFees, widget.baseCurrency),
-                        ),
-                      ],
-                      if (account.interest != null) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'Interest',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        _metric(
-                          'Interest received',
-                          _money(account.interest, widget.baseCurrency),
-                        ),
-                      ],
-                      if (account.dividends != null) ...[
-                        const Divider(height: 24),
-                        Text(
-                          'Dividends',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        _metric(
-                          'Gross dividends',
-                          _money(account.dividends, widget.baseCurrency),
-                        ),
-                        if (taxesReconciled) ...[
-                          _metric(
-                            'Of which taxes',
-                            _money(summary.dividendTaxes, widget.baseCurrency),
-                          ),
-                          _metric(
-                            'Net dividends',
-                            _money(
-                              account.dividends! - summary.dividendTaxes!,
-                              widget.baseCurrency,
-                            ),
-                          ),
-                        ],
-                      ],
+                      ),
                     ],
-                  );
-                },
+                  ],
+                ],
               ),
               const SizedBox(height: 16),
               const Text(
@@ -400,7 +882,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return FutureBuilder<PortfolioAccountBalances>(
+    return FutureBuilder<_BalanceRead>(
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done &&
@@ -415,7 +897,12 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
           );
         }
 
-        final balances = [...snapshot.requireData.balances]
+        final read = snapshot.requireData;
+        final baseCurrency = read.baseCurrency!;
+        final balanceAccount = read.data.account;
+        final balanceManaged = read.data.managed;
+        final ready = snapshot.connectionState == ConnectionState.done;
+        final balances = [...read.data.balances.balances]
           ..sort((a, b) => b.date.compareTo(a.date));
 
         return RefreshIndicator(
@@ -426,14 +913,30 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
             key: const ValueKey('account-detail-balances'),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              Text(
-                'Balance history (${balances.length})',
-                style: Theme.of(context).textTheme.headlineSmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Daily Balances (${balances.length})',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  if (ready && _canAddBalance)
+                    IconButton(
+                      key: const ValueKey('balance-create'),
+                      tooltip: balanceManaged
+                          ? 'Reconcile balance'
+                          : 'Add balance',
+                      onPressed: _writeBusy ? null : () => _openBalance(),
+                      icon: const Icon(Icons.add),
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                'These are recorded account balances, '
-                'not necessarily deposits or withdrawals.',
+              Text(
+                balanceManaged
+                    ? 'Daily projections generated by Cash Movements. Change a balance through a reviewed reconciliation.'
+                    : 'Recorded daily account balances, not individual cash movements. Missing dates are not filled in by the client.',
               ),
               const SizedBox(height: 12),
               if (balances.isEmpty)
@@ -450,21 +953,61 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _date(balance.date),
+                          _date(context, balance.date),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
                         _metric(
                           'Balance',
-                          _money(balance.value, widget.account.currency),
+                          _balanceMoney(
+                            context,
+                            balance.value,
+                            balanceAccount.currency,
+                          ),
+                          color: accountBalanceColor(context, balance.value),
                         ),
-                        if (widget.baseCurrency.isNotEmpty)
+                        if (baseCurrency.isNotEmpty)
                           _metric(
                             'Base currency value',
-                            _money(
+                            _balanceMoney(
+                              context,
                               balance.valueInBaseCurrency,
-                              widget.baseCurrency,
+                              baseCurrency,
                             ),
+                            color: accountBalanceColor(
+                              context,
+                              balance.valueInBaseCurrency,
+                            ),
+                          ),
+                        if (ready &&
+                            !balanceManaged &&
+                            balance.value != null &&
+                            (_legacySave || _legacyDelete))
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (_legacySave)
+                                IconButton(
+                                  key: ValueKey('balance-edit-${balance.id}'),
+                                  tooltip: 'Edit balance',
+                                  onPressed: _writeBusy
+                                      ? null
+                                      : () => _openBalance(original: balance),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                              if (_legacyDelete)
+                                IconButton(
+                                  key: ValueKey('balance-delete-${balance.id}'),
+                                  tooltip: 'Delete balance',
+                                  onPressed: _writeBusy
+                                      ? null
+                                      : () => _openBalance(
+                                          original: balance,
+                                          delete: true,
+                                        ),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                            ],
                           ),
                         if (balance.comment != null &&
                             balance.comment!.isNotEmpty)
@@ -507,30 +1050,71 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       appBar: AppBar(
         title: Text(widget.account.name),
         actions: [
-          IconButton(
-            tooltip: 'Refresh account section',
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
-          ),
+          if (_section == 0 && _can('update'))
+            IconButton(
+              key: const ValueKey('account-detail-edit'),
+              tooltip: 'Edit account',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _writeBusy ? null : () => _openWrite(delete: false),
+            ),
+          if (_section == 0 && _can('delete'))
+            IconButton(
+              key: const ValueKey('account-detail-delete'),
+              tooltip: 'Delete account',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _writeBusy ? null : () => _openWrite(delete: true),
+            ),
         ],
       ),
       body: SafeArea(
-        child: PageView(
-          key: const ValueKey('account-detail-pages'),
-          controller: _pages,
-          onPageChanged: _onPageChanged,
+        child: Column(
           children: [
-            _overview(),
-            _balancesPage(),
-            _AccountActivityKeepAlive(
-              child: ActivityFeed(
-                key: _activityKey,
-                baseCurrency: widget.baseCurrency,
-                serverUrl: widget.serverUrl,
-                jwt: widget.jwt,
-                accountId: widget.account.id,
-                active: _section == 2,
-                client: widget.client,
+            if (_writeBusy) const LinearProgressIndicator(),
+            if (_writeError != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_writeError!),
+              ),
+            Expanded(
+              child: PageView(
+                key: const ValueKey('account-detail-pages'),
+                controller: _pages,
+                onPageChanged: _onPageChanged,
+                children: [
+                  _overview(),
+                  _balancesPage(),
+                  _AccountActivityKeepAlive(
+                    child: ActivityFeed(
+                      key: _activityKey,
+                      baseCurrency:
+                          _currentProfile?.baseCurrency ?? widget.baseCurrency,
+                      serverUrl: widget.serverUrl,
+                      jwt: widget.jwt,
+                      accountId: widget.account.id,
+                      active: _section == 2,
+                      client: widget.client,
+                    ),
+                  ),
+                  if (widget.isGhostfolioNg &&
+                      widget.sessionLease != null &&
+                      widget.profile != null)
+                    CashPage(
+                      key: _cashKey,
+                      serverUrl: widget.serverUrl,
+                      jwt: widget.jwt,
+                      accountId: widget.account.id,
+                      baseCurrency:
+                          _currentProfile?.baseCurrency ?? widget.baseCurrency,
+                      lease: widget.sessionLease!,
+                      profile: _currentProfile!,
+                      service:
+                          widget.cashService ??
+                          CashService(reader: widget.client),
+                      isContextValid: () =>
+                          mounted && (widget.isContextValid?.call() ?? true),
+                      onChanged: () => _financialChanged(reloadCash: false),
+                    ),
+                ],
               ),
             ),
           ],
@@ -539,16 +1123,26 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _section,
         onDestinationSelected: _selectSection,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
             label: 'Overview',
           ),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Balances'),
-          NavigationDestination(
+          const NavigationDestination(
+            icon: Icon(Icons.history),
+            label: 'Balances',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.swap_horiz),
             label: 'Activity',
           ),
+          if (widget.isGhostfolioNg &&
+              widget.sessionLease != null &&
+              widget.profile != null)
+            const NavigationDestination(
+              icon: Icon(Icons.account_balance_outlined),
+              label: 'Cash',
+            ),
         ],
       ),
     );

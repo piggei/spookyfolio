@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -166,12 +168,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(client.reads, 1);
+    expect(client.authorizations, 0);
     expect(payloads, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('add-activity')));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityEditorPage), findsOneWidget);
+    expect(client.authorizations, 1);
+    expect(client.reads, 1);
+    expect(payloads, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('activity-account-null')));
     await tester.pumpAndSettle();
@@ -212,13 +218,21 @@ void main() {
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
     expect(payloads, isEmpty);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
     expect(payloads, hasLength(1));
-    expect(client.authorizations, 1);
+    expect(client.authorizations, 2);
     expect(client.reads, 1);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     expect(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
       findsOneWidget,
@@ -228,13 +242,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(payloads, hasLength(1));
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );
     await tester.pumpAndSettle();
 
     expect(payloads, hasLength(2));
-    expect(client.authorizations, 2);
+    expect(client.authorizations, 3);
     expect(find.text('Activity created successfully.'), findsOneWidget);
     expect(client.reads, 1);
 
@@ -245,14 +263,23 @@ void main() {
     expect(confirmedPayload.remove('cashRevisions'), {_account: 7});
     expect(confirmedPayload, originalPayload);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityCreateFlow), findsNothing);
     expect(find.byType(ActivityEditorPage), findsNothing);
     expect(client.reads, 2);
+    expect(client.authorizations, 3);
     expect(find.text('Activity (1)'), findsOneWidget);
     expect(payloads, hasLength(2));
     expect(tester.takeException(), isNull);

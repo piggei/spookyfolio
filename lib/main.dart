@@ -1,3 +1,5 @@
+import 'activity_data_changes.dart';
+import 'display_format.dart';
 import 'mobile_shell.dart';
 import 'portfolio_client.dart';
 import 'app_version_title.dart';
@@ -50,6 +52,11 @@ class _SpookyfolioAppState extends State<SpookyfolioApp> {
     animation: _theme,
     builder: (context, _) => MaterialApp(
       title: 'Spookyfolio',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: [
+        for (final language in kMaterialSupportedLanguages) Locale(language),
+      ],
+      localeListResolutionCallback: DisplayFormat.resolveLocale,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -329,20 +336,19 @@ class _SessionGateState extends State<SessionGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_jwt != null && _serverUrl != null) {
-      return Navigator(
+      return _SessionNavigator(
         key: ValueKey(_sessionLease),
-        onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => MobileShell(
-            serverUrl: _serverUrl!,
-            jwt: _jwt!,
-            edition: _edition ?? 'Ghostfolio',
-            isGhostfolioNg: _isGhostfolioNg,
-            sessionLease: _sessionLease,
-            client: widget.portfolioClient,
-            onSignOut: _logout,
-            themeMode: widget.themeMode,
-            onThemeChanged: widget.onThemeChanged,
-          ),
+        lease: _sessionLease!,
+        builder: (_) => MobileShell(
+          serverUrl: _serverUrl!,
+          jwt: _jwt!,
+          edition: _edition ?? 'Ghostfolio',
+          isGhostfolioNg: _isGhostfolioNg,
+          sessionLease: _sessionLease,
+          client: widget.portfolioClient,
+          onSignOut: _logout,
+          themeMode: widget.themeMode,
+          onThemeChanged: widget.onThemeChanged,
         ),
       );
     }
@@ -396,4 +402,46 @@ class _SessionGateState extends State<SessionGate> {
       }),
     );
   }
+}
+
+/// The identity and back dispatcher live exactly as long as this session lease.
+class _SessionNavigator extends StatefulWidget {
+  const _SessionNavigator({
+    super.key,
+    required this.lease,
+    required this.builder,
+  });
+  final ActivitySessionLease lease;
+  final WidgetBuilder builder;
+  @override
+  State<_SessionNavigator> createState() => _SessionNavigatorState();
+}
+
+class _SessionNavigatorState extends State<_SessionNavigator> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _activityChanges = ActivityDataChanges();
+
+  @override
+  void dispose() {
+    _activityChanges.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ActivityDataScope(
+    changes: _activityChanges,
+    child: NavigatorPopHandler<Object?>(
+      onPopWithResult: (result) {
+        if (!mounted || !widget.lease.isValid) return;
+        // maybePop honors the active route's PopScope, including shell history
+        // on its initial route and pending mutation guards on pushed routes.
+        _navigatorKey.currentState?.maybePop(result);
+      },
+      child: Navigator(
+        key: _navigatorKey,
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: widget.builder),
+      ),
+    ),
+  );
 }

@@ -1,3 +1,6 @@
+import 'display_format.dart';
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_backend_capabilities.dart';
@@ -203,17 +206,11 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
     }
   }
 
-  String _number(double value) {
-    if (value.isFinite && value == value.truncateToDouble()) {
-      return value.toStringAsFixed(0);
-    }
-    return value.toString();
-  }
+  String _number(BuildContext context, double value) =>
+      DisplayFormat.of(context).quantity(value);
 
-  String _money(double value, String? currency) {
-    final amount = _number(value);
-    return currency == null || currency.isEmpty ? amount : '$amount $currency';
-  }
+  String _money(BuildContext context, double value, String? currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
   Widget _previewRow(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
@@ -244,11 +241,9 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
     }
 
     final currency = activity.currency ?? activity.assetCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(activity);
     final date = activity.date;
-    final dateText =
-        '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
+    final dateText = DisplayFormat.of(context).date(date);
 
     return Card(
       key: const ValueKey('activity-delete-preview'),
@@ -261,29 +256,38 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
               activity.name ?? activity.symbol ?? activity.type,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            if (activity.symbol != null &&
-                activity.name != null &&
-                activity.symbol != activity.name)
-              Text(activity.symbol!),
             const SizedBox(height: 12),
             _previewRow('Type', activity.type),
             _previewRow('Date', dateText),
+            _previewRow('Symbol', activity.symbol ?? 'Not specified'),
+            _previewRow('Currency', currency ?? 'Not specified'),
             if (activity.quantity != null)
-              _previewRow('Quantity', _number(activity.quantity!)),
+              _previewRow('Quantity', _number(context, activity.quantity!)),
             if (activity.unitPrice != null)
-              _previewRow('Unit price', _money(activity.unitPrice!, currency)),
+              _previewRow(
+                'Unit price',
+                DisplayFormat.of(context).price(activity.unitPrice, currency),
+              ),
+            if (activity.value != null)
+              _previewRow(
+                'Activity value',
+                _money(context, activity.value!, currency),
+              ),
             if (activity.fee != null)
-              _previewRow('Fees', _money(activity.fee!, currency)),
+              _previewRow('Fees', _money(context, activity.fee!, currency)),
             if (activity.tax != null)
-              _previewRow('Tax', _money(activity.tax!, currency)),
+              _previewRow('Tax', _money(context, activity.tax!, currency)),
+            if (financial != null)
+              _previewRow(
+                financial.label,
+                DisplayFormat.of(
+                  context,
+                ).money(financial.amount, financial.currency, detailed: true),
+              ),
             if (activity.accountName != null)
               _previewRow('Account', activity.accountName!),
             if (activity.comment != null && activity.comment!.trim().isNotEmpty)
               _previewRow('Notes', activity.comment!),
-            if (activity.value != null) ...[
-              const Divider(),
-              _previewRow('Activity value', _money(activity.value!, currency)),
-            ],
           ],
         ),
       ),
@@ -320,7 +324,9 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
             children: [
               _activityPreview(context),
               const SizedBox(height: 20),
-              Text(message),
+              if (status == ActivityDeleteStatus.deleting)
+                const LinearProgressIndicator(),
+              Text(message, key: const ValueKey('activity-delete-status')),
               const SizedBox(height: 24),
               if (status == ActivityDeleteStatus.ready ||
                   status == ActivityDeleteStatus.cashConfirmationRequired) ...[
@@ -334,6 +340,9 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
               if (status == ActivityDeleteStatus.ready)
                 FilledButton(
                   key: const ValueKey('activity-delete-confirm'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                  ),
                   onPressed: _busy ? null : delete,
                   child: const Text('Delete activity permanently'),
                 ),
@@ -349,8 +358,6 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
                   onPressed: () => Navigator.of(context).pop('deleted'),
                   child: const Text('Done'),
                 ),
-              if (status == ActivityDeleteStatus.deleting)
-                const LinearProgressIndicator(),
             ],
           ),
         ),

@@ -134,7 +134,170 @@ Future<void> openBalances(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class CurrencyRefreshAccounts extends RefreshAccounts {
+  String currency = 'EUR';
+  bool failProfile = false;
+  int profileReads = 0;
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    profileReads++;
+    if (failProfile) {
+      throw const PortfolioApiException('Profile unavailable');
+    }
+    return GhostfolioProfile(id: 'test-user', baseCurrency: currency);
+  }
+
+  void setBalance(double converted) {
+    balances = PortfolioAccountBalances([
+      PortfolioAccountBalance(
+        id: 'currency-test',
+        accountId: fixture.accountId,
+        date: DateTime.utc(2026, 11, 28),
+        value: 100,
+        valueInBaseCurrency: converted,
+      ),
+    ]);
+  }
+}
+
 void main() {
+  testWidgets('Balances refresh uses the newly verified base currency', (
+    tester,
+  ) async {
+    final api = CurrencyRefreshAccounts()..setBalance(90);
+
+    await mount(tester, api);
+    expect(api.profileReads, 2);
+    await openBalances(tester);
+    expect(api.profileReads, 4);
+
+    expect(find.text('90.00 EUR'), findsOneWidget);
+    expect(find.text('100.00 USD'), findsOneWidget);
+
+    api.currency = 'USD';
+    api.setBalance(100);
+
+    await pull(tester, 'account-detail-balances');
+    await tester.pumpAndSettle();
+
+    expect(find.text('90.00 EUR'), findsNothing);
+    expect(find.text('100.00 USD'), findsNWidgets(2));
+    expect(api.detailCalls, 1);
+    expect(api.balanceCalls, 2);
+    expect(api.profileReads, 6);
+  });
+
+  testWidgets('Balances preserves account currency across base changes', (
+    tester,
+  ) async {
+    final api = CurrencyRefreshAccounts()..setBalance(90);
+
+    await mount(tester, api);
+    await openBalances(tester);
+
+    api.currency = 'GBP';
+    api.setBalance(80);
+
+    await pull(tester, 'account-detail-balances');
+    await tester.pumpAndSettle();
+
+    expect(find.text('100.00 USD'), findsOneWidget);
+    expect(find.text('80.00 GBP'), findsOneWidget);
+    expect(find.text('80.00 EUR'), findsNothing);
+
+    api.currency = 'EUR';
+    api.setBalance(92);
+
+    await pull(tester, 'account-detail-balances');
+    await tester.pumpAndSettle();
+
+    expect(find.text('92.00 EUR'), findsOneWidget);
+    expect(find.text('80.00 GBP'), findsNothing);
+    expect(find.text('100.00 USD'), findsOneWidget);
+  });
+
+  testWidgets('Balances retries when currency changes during a read', (
+    tester,
+  ) async {
+    final api = CurrencyRefreshAccounts()..setBalance(90);
+
+    await mount(tester, api);
+    await openBalances(tester);
+
+    final pending = api.balancesPending = Completer();
+
+    await pull(tester, 'account-detail-balances');
+
+    expect(api.balanceCalls, 2);
+
+    api.currency = 'GBP';
+    api.balancesPending = null;
+    api.setBalance(80);
+
+    pending.complete(
+      PortfolioAccountBalances([
+        PortfolioAccountBalance(
+          id: 'discarded',
+          accountId: fixture.accountId,
+          date: DateTime.utc(2026, 11, 28),
+          value: 100,
+          valueInBaseCurrency: 999,
+        ),
+      ]),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(api.balanceCalls, 3);
+    expect(find.text('80.00 GBP'), findsOneWidget);
+    expect(find.text('999.00 EUR'), findsNothing);
+    expect(find.text('999.00 GBP'), findsNothing);
+    expect(find.text('100.00 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Balances rejects unverified currency after a profile error', (
+    tester,
+  ) async {
+    final api = CurrencyRefreshAccounts()..setBalance(90);
+
+    await mount(tester, api);
+    await openBalances(tester);
+
+    final pending = api.balancesPending = Completer();
+
+    await pull(tester, 'account-detail-balances');
+
+    api.failProfile = true;
+    api.balancesPending = null;
+    api.setBalance(777);
+    pending.complete(api.balances);
+
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not load account balance history.'),
+      findsOneWidget,
+    );
+    expect(find.text('777.00 EUR'), findsNothing);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+
+    api.failProfile = false;
+    api.currency = 'GBP';
+    api.setBalance(80);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('80.00 GBP'), findsOneWidget);
+    expect(find.text('100.00 USD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'Overview gesture waits for catalog detail and summary then publishes all values',
     (tester) async {
@@ -162,7 +325,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('7000.00 EUR'), findsNothing);
+      expect(find.text('7,000.00 EUR'), findsNothing);
       api.catalogPending!.complete(
         const PortfolioAccountsCatalog([
           PortfolioAccount(
@@ -180,8 +343,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('70.00%'), findsOneWidget);
       expect(find.text('100.00%'), findsNothing);
-      expect(find.text('7000.00 EUR'), findsOneWidget);
-      expect(find.text('1500.00 USD'), findsOneWidget);
+      expect(find.text('7,000.00 EUR'), findsOneWidget);
+      expect(find.text('1,500.00 USD'), findsOneWidget);
       expect(find.text('3.75 EUR'), findsOneWidget);
       expect(api.balanceCalls, 0);
       expect(
@@ -284,8 +447,8 @@ void main() {
       expect(find.text('20.00 USD'), findsOneWidget);
       expect(find.text('18.00 EUR'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('01/02/2026')).dy,
-        lessThan(tester.getTopLeft(find.text('01/01/2026')).dy),
+        tester.getTopLeft(find.text('2/1/2026')).dy,
+        lessThan(tester.getTopLeft(find.text('1/1/2026')).dy),
       );
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

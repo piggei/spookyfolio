@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -96,10 +98,18 @@ Widget _app(_Harness harness, ActivitySessionLease lease) => MaterialApp(
 );
 
 Future<void> _reachCashChallenge(WidgetTester tester) async {
+  await revealReviewControl(
+    tester,
+    find.byKey(const ValueKey('activity-create-save')),
+  );
   await tester.tap(find.byKey(const ValueKey('activity-create-save')));
   await tester.pumpAndSettle();
 
   expect(find.text('Cash balance confirmation required.'), findsOneWidget);
+  await revealReviewControl(
+    tester,
+    find.byKey(const ValueKey('activity-create-confirm-cash')),
+  );
   expect(
     find.byKey(const ValueKey('activity-create-confirm-cash')),
     findsOneWidget,
@@ -116,6 +126,10 @@ void main() {
 
     expect(harness.writes, 1);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );
@@ -147,6 +161,10 @@ void main() {
 
     await _reachCashChallenge(tester);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );
@@ -188,6 +206,10 @@ void main() {
 
     await _reachCashChallenge(tester);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );

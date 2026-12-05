@@ -1,3 +1,8 @@
+import 'activity_data_changes.dart';
+import 'aligned_price_rows.dart';
+import 'display_format.dart';
+import 'financial_read_context.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'holding_detail_data.dart';
@@ -15,8 +20,10 @@ class HoldingDetailPage extends StatefulWidget {
     required this.jwt,
     this.client,
     this.loadDetail,
+    this.financialProfile,
   });
 
+  final GhostfolioProfile? financialProfile;
   final PortfolioHolding holding;
   final String baseCurrency;
   final String serverUrl;
@@ -29,12 +36,15 @@ class HoldingDetailPage extends StatefulWidget {
 }
 
 class _HoldingDetailPageState extends State<HoldingDetailPage>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        ActivityDataObserver<HoldingDetailPage> {
   late final TabController _tabs;
   Future<HoldingDetailData>? _detail;
   HoldingDetailData? _refreshedDetail;
   bool _transactionsOpened = false;
   late PortfolioHolding _holding;
+  late String _baseCurrency;
   int _contextRevision = 0;
   Future<void>? _refreshRequest;
   bool _refreshing = false;
@@ -50,6 +60,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
   void initState() {
     super.initState();
     _holding = widget.holding;
+    _baseCurrency = widget.baseCurrency;
     _tabs = TabController(length: 3, vsync: this);
     _tabs.addListener(_onTabChanged);
     _load();
@@ -61,9 +72,17 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
     if (oldWidget.serverUrl != widget.serverUrl ||
         oldWidget.jwt != widget.jwt ||
         oldWidget.holding.symbol != widget.holding.symbol ||
-        oldWidget.holding.dataSource != widget.holding.dataSource) {
+        oldWidget.holding.dataSource != widget.holding.dataSource ||
+        oldWidget.baseCurrency != widget.baseCurrency ||
+        oldWidget.financialProfile != null &&
+            widget.financialProfile != null &&
+            !sameFinancialContext(
+              oldWidget.financialProfile!,
+              widget.financialProfile!,
+            )) {
       _contextRevision++;
       _holding = widget.holding;
+      _baseCurrency = widget.baseCurrency;
       _refreshRequest = null;
       _refreshing = false;
       _gestureRefresh = false;
@@ -72,6 +91,13 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
       _transactionsOpened = _tabs.index == 2;
       _load();
     }
+  }
+
+  @override
+  void activityDataInvalidated() {
+    _contextRevision++;
+    _refreshRequest = null;
+    _refresh(gesture: false);
   }
 
   Future<void> _refresh({bool gesture = true}) {
@@ -109,20 +135,33 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
     final detailed =
         !cash &&
         (widget.loadDetail != null || (source != null && source.isNotEmpty));
+    final loadDetail = widget.loadDetail;
     try {
-      final values = await Future.wait<Object>([
-        api.getDetails(serverUrl: server, jwt: jwt),
-        if (detailed)
-          (widget.loadDetail?.call() ??
-                  api.getHoldingDetail(
-                    serverUrl: server,
-                    jwt: jwt,
-                    dataSource: source!,
-                    symbol: symbol,
-                  ))
-              .then<Object>((value) => value, onError: (Object error) => error),
-      ]);
+      final read = await readFinancialContext(
+        readProfile: () {
+          if (!mounted || revision != _contextRevision) {
+            throw const PortfolioApiException('Holding read superseded');
+          }
+          return api.getProfile(serverUrl: server, jwt: jwt);
+        },
+        readData: (_) => Future.wait<Object>([
+          api.getDetails(serverUrl: server, jwt: jwt),
+          if (detailed)
+            (loadDetail?.call() ??
+                    api.getHoldingDetail(
+                      serverUrl: server,
+                      jwt: jwt,
+                      dataSource: source!,
+                      symbol: symbol,
+                    ))
+                .then<Object>(
+                  (value) => value,
+                  onError: (Object error) => error,
+                ),
+        ]),
+      );
       if (!mounted || revision != _contextRevision) return;
+      final values = read.data;
       final snapshot = values.first as PortfolioSnapshot;
       if (snapshot.hasError) {
         throw const PortfolioApiException('Portfolio data unavailable');
@@ -142,7 +181,10 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
       }
       setState(() {
         _positionMissing = positions.isEmpty;
-        if (positions.isNotEmpty) _holding = positions.single;
+        if (positions.isNotEmpty) {
+          _holding = positions.single;
+          _baseCurrency = read.baseCurrency!;
+        }
         if (detailed && positions.isNotEmpty) {
           _refreshedDetail = values[1] as HoldingDetailData;
         }
@@ -175,190 +217,299 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
 
   void _load() {
     _refreshedDetail = null;
-    if (widget.loadDetail != null) {
-      _detail = widget.loadDetail!();
-    } else if (_isCash ||
-        widget.holding.dataSource == null ||
-        widget.holding.dataSource!.isEmpty) {
-      _detail = null;
-    } else {
-      _detail = (widget.client ?? PortfolioClient()).getHoldingDetail(
-        serverUrl: widget.serverUrl,
-        jwt: widget.jwt,
-        dataSource: widget.holding.dataSource!,
-        symbol: widget.holding.symbol,
-      );
-    }
+    // Gate the initial summary too: the caller's position and detail must use
+    // the same financial context. Original instrument currency remains intact.
+    final revision = _contextRevision;
+    final api = widget.client ?? PortfolioClient();
+    final server = widget.serverUrl, jwt = widget.jwt;
+    final holding = widget.holding;
+    final callerProfile = widget.financialProfile;
+    final cash = _isCash;
+    final custom = widget.loadDetail;
+    final detailed =
+        !cash &&
+        (custom != null ||
+            holding.dataSource != null && holding.dataSource!.isNotEmpty);
+    final request =
+        readFinancialContext(
+          readProfile: () {
+            if (!mounted || revision != _contextRevision) {
+              throw const PortfolioApiException('Holding read superseded');
+            }
+            return api.getProfile(serverUrl: server, jwt: jwt);
+          },
+          readData: (profile) async {
+            // Without the caller's full context compatibility is unknown.
+            final compatible =
+                callerProfile != null &&
+                sameFinancialContext(callerProfile, profile);
+            final values = await Future.wait<Object?>([
+              compatible
+                  ? Future.value(null)
+                  : api.getDetails(serverUrl: server, jwt: jwt),
+              if (detailed)
+                (custom?.call() ??
+                        api.getHoldingDetail(
+                          serverUrl: server,
+                          jwt: jwt,
+                          dataSource: holding.dataSource!,
+                          symbol: holding.symbol,
+                        ))
+                    .then<Object>(
+                      (value) => value,
+                      onError: (Object error) => error,
+                    ),
+            ]);
+            var position = holding;
+            var missing = false;
+            if (values.first case final PortfolioSnapshot snapshot) {
+              if (snapshot.hasError) {
+                throw const PortfolioApiException('Portfolio data unavailable');
+              }
+              final matches = snapshot.holdings
+                  .where(
+                    (item) =>
+                        item.symbol == holding.symbol &&
+                        (cash ||
+                            holding.dataSource == null ||
+                            item.dataSource == holding.dataSource),
+                  )
+                  .toList();
+              if (matches.length > 1) {
+                throw const FormatException('Ambiguous holding identity');
+              }
+              missing = matches.isEmpty;
+              if (!missing) position = matches.single;
+            }
+            if (detailed && !missing && values[1] is! HoldingDetailData) {
+              throw values[1]!;
+            }
+            return (
+              position: position,
+              missing: missing,
+              detail: detailed && !missing
+                  ? values[1] as HoldingDetailData
+                  : const HoldingDetailData(),
+            );
+          },
+        ).then((read) {
+          if (mounted && revision == _contextRevision) {
+            _holding = read.data.position;
+            _positionMissing = read.data.missing;
+            _baseCurrency = read.baseCurrency!;
+          }
+          return read.data.detail;
+        });
+    _detail = request;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.holding.symbol)),
-      body: _positionMissing
-          ? _refreshable(
-              ListView(
-                key: const ValueKey('holding-missing-page'),
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(18),
+      body: FutureBuilder<HoldingDetailData>(
+        future: _detail,
+        builder: (context, initial) {
+          if (initial.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (initial.hasError) {
+            final error = initial.error;
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('This position is no longer in the portfolio.'),
-                  if (_refreshError != null) Text(_refreshError!),
+                  Text(
+                    error is PortfolioApiException && error.statusCode == 404
+                        ? 'Additional details are not available for this holding.'
+                        : 'Could not load position details.',
+                  ),
                   TextButton(
-                    onPressed: () => _refresh(gesture: false),
+                    onPressed: () => setState(_load),
                     child: const Text('Retry'),
                   ),
                 ],
               ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_refreshing && !_gestureRefresh)
-                  const LinearProgressIndicator(),
-                if (_refreshError != null)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(_refreshError!)),
-                        TextButton(
-                          onPressed: () => _refresh(gesture: false),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_detail == null)
-                  Expanded(
-                    child: _refreshable(
-                      ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        key: const ValueKey('holding-cash-page'),
-                        padding: const EdgeInsets.all(18),
-                        children: [
-                          _Metric(
-                            'Current value',
-                            _money(_holding.value, widget.baseCurrency),
-                          ),
-                          const SizedBox(height: 8),
-                          _Metric('Allocation', _percent(_holding.allocation)),
-                          const SizedBox(height: 18),
-                          Text(
-                            _isCash ? 'Cash balance' : 'Position details',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _isCash
-                                ? 'Cash holdings do not have a market price or an average purchase price.'
-                                : 'Detailed data are not available for this position.',
-                          ),
-                        ],
+            );
+          }
+          return _positionMissing
+              ? _refreshable(
+                  ListView(
+                    key: const ValueKey('holding-missing-page'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      const Text(
+                        'This position is no longer in the portfolio.',
                       ),
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: FutureBuilder<HoldingDetailData>(
-                      key: ValueKey(_contextRevision),
-                      future: _detail,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState != ConnectionState.done &&
-                            !snapshot.hasData &&
-                            _refreshedDetail == null) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (snapshot.hasError && _refreshedDetail == null) {
-                          final error = snapshot.error;
-                          if (error is PortfolioApiException &&
-                              error.statusCode == 404) {
-                            return const Padding(
-                              padding: EdgeInsets.all(18),
-                              child: Text(
-                                'Additional details are not available for this holding.',
-                              ),
-                            );
-                          }
-                          return ListView(
-                            padding: const EdgeInsets.all(18),
-                            children: [
-                              Text(
-                                error is PortfolioApiException
-                                    ? error.message
-                                    : error is FormatException
-                                    ? error.message
-                                    : 'Could not load position details.',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: () => _refresh(gesture: false),
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Retry'),
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-                        final item = _refreshedDetail ?? snapshot.requireData;
-                        return Column(
+                      if (_refreshError != null) Text(_refreshError!),
+                      TextButton(
+                        onPressed: () => _refresh(gesture: false),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_refreshing && !_gestureRefresh)
+                      const LinearProgressIndicator(),
+                    if (_refreshError != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
                           children: [
-                            Expanded(
-                              child: TabBarView(
-                                controller: _tabs,
-                                children: [
-                                  _analysisTab(item),
-                                  _assetTab(item),
-                                  _ActivityTab(
-                                    baseCurrency: widget.baseCurrency,
-                                    enabled: _transactionsOpened,
-                                    serverUrl: widget.serverUrl,
-                                    jwt: widget.jwt,
-                                    dataSource: widget.holding.dataSource,
-                                    symbol: widget.holding.symbol,
-                                    client: widget.client,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SafeArea(
-                              top: false,
-                              child: TabBar(
-                                controller: _tabs,
-                                tabs: const [
-                                  Tab(
-                                    text: 'Analysis',
-                                    icon: Icon(Icons.show_chart),
-                                  ),
-                                  Tab(
-                                    text: 'Asset',
-                                    icon: Icon(Icons.info_outline),
-                                  ),
-                                  Tab(
-                                    text: 'Activity',
-                                    icon: Icon(Icons.swap_horiz),
-                                  ),
-                                ],
-                              ),
+                            Expanded(child: Text(_refreshError!)),
+                            TextButton(
+                              onPressed: () => _refresh(gesture: false),
+                              child: const Text('Retry'),
                             ),
                           ],
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
+                        ),
+                      ),
+                    if (_isCash ||
+                        (widget.loadDetail == null &&
+                            (widget.holding.dataSource == null ||
+                                widget.holding.dataSource!.isEmpty)))
+                      Expanded(
+                        child: _refreshable(
+                          ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            key: const ValueKey('holding-cash-page'),
+                            padding: const EdgeInsets.all(18),
+                            children: [
+                              _Metric(
+                                'Current value',
+                                _money(context, _holding.value, _baseCurrency),
+                              ),
+                              const SizedBox(height: 8),
+                              _Metric(
+                                'Allocation',
+                                _percent(context, _holding.allocation),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                _isCash ? 'Cash balance' : 'Position details',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _isCash
+                                    ? 'Cash holdings do not have a market price or an average purchase price.'
+                                    : 'Detailed data are not available for this position.',
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: FutureBuilder<HoldingDetailData>(
+                          key: ValueKey(_contextRevision),
+                          future: _detail,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState !=
+                                    ConnectionState.done &&
+                                !snapshot.hasData &&
+                                _refreshedDetail == null) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            if (snapshot.hasError && _refreshedDetail == null) {
+                              final error = snapshot.error;
+                              if (error is PortfolioApiException &&
+                                  error.statusCode == 404) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(18),
+                                  child: Text(
+                                    'Additional details are not available for this holding.',
+                                  ),
+                                );
+                              }
+                              return ListView(
+                                padding: const EdgeInsets.all(18),
+                                children: [
+                                  Text(
+                                    error is PortfolioApiException
+                                        ? error.message
+                                        : error is FormatException
+                                        ? error.message
+                                        : 'Could not load position details.',
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                    ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      onPressed: () => _refresh(gesture: false),
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Retry'),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+                            final item =
+                                _refreshedDetail ?? snapshot.requireData;
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: TabBarView(
+                                    controller: _tabs,
+                                    children: [
+                                      _analysisTab(item),
+                                      _assetTab(item),
+                                      _ActivityTab(
+                                        baseCurrency: _baseCurrency,
+                                        enabled: _transactionsOpened,
+                                        serverUrl: widget.serverUrl,
+                                        jwt: widget.jwt,
+                                        dataSource: widget.holding.dataSource,
+                                        symbol: widget.holding.symbol,
+                                        client: widget.client,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SafeArea(
+                                  top: false,
+                                  child: TabBar(
+                                    controller: _tabs,
+                                    tabs: const [
+                                      Tab(
+                                        text: 'Analysis',
+                                        icon: Icon(Icons.show_chart),
+                                      ),
+                                      Tab(
+                                        text: 'Asset',
+                                        icon: Icon(Icons.info_outline),
+                                      ),
+                                      Tab(
+                                        text: 'Activity',
+                                        icon: Icon(Icons.swap_horiz),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                );
+        },
+      ),
     );
   }
 
   Widget _analysisTab(HoldingDetailData item) {
-    final assetCurrency = item.assetCurrency ?? widget.baseCurrency;
+    final assetCurrency = item.assetCurrency ?? '';
     return _refreshable(
       ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -368,9 +519,9 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
           Text(_holding.name, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 10),
           _SummaryStrip(
-            value: _money(_holding.value, widget.baseCurrency),
-            allocation: _percent(_holding.allocation),
-            performance: _percent(_holding.netPerformancePercent),
+            value: _money(context, _holding.value, _baseCurrency),
+            allocation: _percent(context, _holding.allocation),
+            performance: _percent(context, _holding.netPerformancePercent),
           ),
           const SizedBox(height: 18),
           if (item.history.isNotEmpty) ...[
@@ -384,47 +535,54 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
           ],
           Text('Prices', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 6),
-          _Line('Market price', _money(item.marketPrice, assetCurrency)),
-          _Line(
-            'Average purchase price',
-            _money(item.averagePrice, assetCurrency),
+          AlignedPriceRows(
+            prices: {
+              'Market price': item.marketPrice,
+              'Average purchase price': item.averagePrice,
+              'Minimum price': item.marketPriceMin,
+              'Maximum price': item.marketPriceMax,
+            },
+            currency: assetCurrency,
           ),
-          _Line('Minimum price', _money(item.marketPriceMin, assetCurrency)),
-          _Line('Maximum price', _money(item.marketPriceMax, assetCurrency)),
           const Divider(height: 30),
           Text(
             'Investment and returns',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
-          _Line('Quantity', _quantity(item.quantity)),
+          _Line('Quantity', _quantity(context, item.quantity)),
           _Line(
             'Invested incl. FX',
             _money(
+              context,
               item.investmentInBaseCurrencyWithCurrencyEffect,
-              widget.baseCurrency,
+              _baseCurrency,
             ),
           ),
           _Line(
             'Net performance',
-            _money(item.netPerformance, widget.baseCurrency),
+            _money(context, item.netPerformance, _baseCurrency),
           ),
           _Line(
             'Net performance incl. FX',
-            _money(item.netPerformanceWithCurrencyEffect, widget.baseCurrency),
+            _money(
+              context,
+              item.netPerformanceWithCurrencyEffect,
+              _baseCurrency,
+            ),
           ),
           _Line(
             'Return incl. FX',
-            _percent(item.netPerformancePercentWithCurrencyEffect),
+            _percent(context, item.netPerformancePercentWithCurrencyEffect),
           ),
-          _Line('Fees', _money(item.feeInBaseCurrency, widget.baseCurrency)),
+          _Line('Fees', _money(context, item.feeInBaseCurrency, _baseCurrency)),
           _Line(
             'Dividends',
-            _money(item.dividendInBaseCurrency, widget.baseCurrency),
+            _money(context, item.dividendInBaseCurrency, _baseCurrency),
           ),
           _Line(
             'Dividend yield incl. FX',
-            _percent(item.dividendYieldPercentWithCurrencyEffect),
+            _percent(context, item.dividendYieldPercentWithCurrencyEffect),
           ),
         ],
       ),
@@ -470,7 +628,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
             'First activity',
             item.dateOfFirstActivity == null
                 ? 'Not available'
-                : _date(item.dateOfFirstActivity!),
+                : _date(context, item.dateOfFirstActivity!),
           ),
           _Line(
             'Transactions',
@@ -681,16 +839,14 @@ class _Line extends StatelessWidget {
   );
 }
 
-String _date(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _date(BuildContext context, DateTime date) =>
+    DisplayFormat.of(context).date(date);
 
-String _money(double? number, String currency) => number == null
-    ? 'Not available'
-    : '${number.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
+String _money(BuildContext context, double? number, String currency) =>
+    DisplayFormat.of(context).money(number, currency);
 
-String _percent(double? number) =>
-    number == null ? 'Not available' : '${(number * 100).toStringAsFixed(2)}%';
+String _percent(BuildContext context, double? number) =>
+    DisplayFormat.of(context).percent(number);
 
-String _quantity(double? number) =>
-    number == null ? 'Not available' : number.toStringAsFixed(4);
+String _quantity(BuildContext context, double? number) =>
+    DisplayFormat.of(context).quantity(number);

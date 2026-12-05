@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +88,9 @@ class _InteractiveInvestedEarnedChartState
         : _points[_selected ?? _points.length - 1];
     String money(double? value) => value == null
         ? 'Not available'
-        : '${value.toStringAsFixed(2)} ${validCurrency ? currency : '(currency unavailable)'}';
+        : DisplayFormat.of(
+            context,
+          ).money(value, validCurrency ? currency : '(currency unavailable)');
 
     Widget legend(String label, Color color, IconData icon) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -161,14 +165,15 @@ class _InteractiveInvestedEarnedChartState
             alignment: WrapAlignment.spaceBetween,
             spacing: 12,
             children: [
-              Text(_date(_points.first.date)),
-              if (_points.length > 1) Text(_date(_points.last.date)),
+              Text(DisplayFormat.of(context).date(_points.first.date)),
+              if (_points.length > 1)
+                Text(DisplayFormat.of(context).date(_points.last.date)),
             ],
           ),
           const SizedBox(height: 12),
           const Text('Tap or drag the chart to select a date'),
           Text(
-            _date(selected!.date),
+            '${DisplayFormat.of(context).date(selected!.date)} ${DisplayFormat.of(context).time(selected.date)}',
             key: const ValueKey('evolution-selected-date'),
           ),
           Text(
@@ -186,10 +191,6 @@ class _InteractiveInvestedEarnedChartState
 }
 
 const _inset = 12.0;
-
-String _date(DateTime date) =>
-    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} '
-    '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 
 double _position(List<PortfolioEvolutionPoint> points, int index) {
   if (points.length == 1) return 0.5;

@@ -1,3 +1,9 @@
+import 'activity_data_changes.dart';
+import 'display_format.dart';
+import 'financial_read_context.dart';
+import 'balance_management_service.dart';
+import 'cash_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_version_title.dart';
@@ -5,6 +11,8 @@ import 'about_page.dart';
 import 'activity_feed.dart';
 import 'activity_session_lease.dart';
 import 'accounts_page.dart';
+import 'account_write_models.dart';
+import 'account_management_service.dart';
 import 'portfolio_client.dart';
 import 'holdings_page.dart';
 import 'return_chart.dart';
@@ -22,6 +30,9 @@ class MobileShell extends StatefulWidget {
     this.isGhostfolioNg = false,
     this.sessionLease,
     this.client,
+    this.accountService,
+    this.cashService,
+    this.balanceService,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
   });
@@ -33,6 +44,9 @@ class MobileShell extends StatefulWidget {
   final ActivitySessionLease? sessionLease;
   final Future<void> Function() onSignOut;
   final PortfolioClient? client;
+  final AccountManagementService? accountService;
+  final CashService? cashService;
+  final BalanceManagementService? balanceService;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
 
@@ -40,26 +54,30 @@ class MobileShell extends StatefulWidget {
   State<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends State<MobileShell> {
+class _MobileShellState extends State<MobileShell>
+    with ActivityDataObserver<MobileShell> {
   static const _ranges = <String>['1d', 'wtd', 'mtd', 'ytd', '1y', '5y', 'max'];
 
   late Future<_Snapshot> _data;
   _Snapshot? _lastSnapshot;
   int _sessionRevision = 0;
+  GhostfolioProfile? _financialProfile;
+  int _financialRevision = 0;
+  int _accountsRevision = 0;
+  bool _accountsRequested = false;
   _ShellNavigation _navigation = _ShellNavigation();
   final _menuController = MenuController();
   bool _menuOpen = false;
-  int _accountsRefreshRevision = 0;
   bool _allocationsRequested = false;
-  Future<PortfolioSnapshot>? _allocationsData;
-  Future<PortfolioSnapshot>? _gestureAllocations;
+  Future<FinancialRead<PortfolioSnapshot>>? _allocationsData;
+  Future<FinancialRead<PortfolioSnapshot>>? _gestureAllocations;
   int _snapshotRevision = 0;
   bool _snapshotPending = false;
   Future<_Snapshot>? _gestureSnapshot;
   String _range = 'max';
   String? _accountId;
   String? _accountName;
-  Future<PortfolioAccountsCatalog>? _accountsFuture;
+  Future<FinancialRead<PortfolioAccountsCatalog>>? _accountsFuture;
   final _activityKey = GlobalKey<ActivityFeedState>();
 
   @override
@@ -75,14 +93,17 @@ class _MobileShellState extends State<MobileShell> {
         widget.serverUrl != oldWidget.serverUrl ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation();
-      _accountsRefreshRevision = 0;
       _allocationsRequested = false;
       _allocationsData = null;
       _range = 'max';
       _accountId = null;
       _accountName = null;
       _accountsFuture = null;
+      _accountsRequested = false;
       _lastSnapshot = null;
+      _financialProfile = null;
+      _financialRevision++;
+      _accountsRevision++;
       _sessionRevision++;
       final revision = _sessionRevision;
       final shellRoute = ModalRoute.of(context);
@@ -98,64 +119,150 @@ class _MobileShellState extends State<MobileShell> {
     }
   }
 
-  Future<_Snapshot> _fetch({Future<PortfolioSnapshot>? sharedDetails}) async {
+  @override
+  void activityDataInvalidated() {
+    if (widget.sessionLease?.isValid != true) return;
+    _accountsFuture = null;
+    _refresh();
+  }
+
+  // Only verified, current requests can advance the shared financial context.
+  // Currency changes are read invalidations, not Activity mutations.
+  void _acceptFinancialContext(
+    GhostfolioProfile profile, {
+    required String source,
+  }) {
+    final previous = _financialProfile;
+    _financialProfile = profile;
+    if (previous == null || sameFinancialContext(previous, profile)) return;
+    _financialRevision++;
+    if (source != 'snapshot' && source != 'allocations') _refresh();
+    if (source != 'accounts' && _accountsRequested) {
+      _reloadAccountsCatalog();
+      _accountsRevision++;
+    }
+  }
+
+  bool _currentSession(int revision) =>
+      mounted &&
+      revision == _sessionRevision &&
+      (widget.sessionLease?.isValid ?? true);
+
+  void _verifyRead(int session, int financial, {int? snapshot}) {
+    if (!_currentSession(session) ||
+        financial != _financialRevision ||
+        snapshot != null && snapshot != _snapshotRevision) {
+      throw const PortfolioApiException('Financial read superseded');
+    }
+  }
+
+  Future<_Snapshot> _fetch({
+    required bool enriched,
+    FinancialRead<PortfolioSnapshot>? verifiedDetails,
+  }) async {
     final api = widget.client ?? PortfolioClient();
-    // Capture the request context before awaiting to isolate in-flight sessions.
     final serverUrl = widget.serverUrl;
     final jwt = widget.jwt;
     final accountId = _accountId;
     final range = _range;
     final sessionRevision = _sessionRevision;
-    final profile = await api.getProfile(serverUrl: serverUrl, jwt: jwt);
-    final details = sharedDetails != null
-        ? await sharedDetails
-        : accountId == null
-        ? await api.getDetails(serverUrl: serverUrl, jwt: jwt)
-        : await api.getDetailsForAccount(
-            serverUrl: serverUrl,
-            jwt: jwt,
-            accountId: accountId,
-          );
-    PortfolioHistory? history;
-    String? historyIssue;
-    try {
-      history = accountId == null
-          ? await api.getHistory(serverUrl: serverUrl, jwt: jwt, range: range)
-          : await api.getHistoryForAccount(
-              serverUrl: serverUrl,
-              jwt: jwt,
-              accountId: accountId,
-              range: range,
-            );
-    } catch (error) {
-      historyIssue = error is PortfolioApiException
-          ? error.message
-          : 'Historical data unavailable';
-    }
+    final financialRevision = _financialRevision;
+    final snapshotRevision = _snapshotRevision;
+
+    final read = await readFinancialContext(
+      readProfile: () {
+        _verifyRead(
+          sessionRevision,
+          financialRevision,
+          snapshot: snapshotRevision,
+        );
+        return api.getProfile(serverUrl: serverUrl, jwt: jwt);
+      },
+      readData: (profile) async {
+        final details =
+            verifiedDetails != null &&
+                sameFinancialContext(profile, verifiedDetails.profile)
+            ? verifiedDetails.data
+            : enriched
+            ? await api.getAllocationDetails(
+                serverUrl: serverUrl,
+                jwt: jwt,
+                accountId: accountId,
+              )
+            : accountId == null
+            ? await api.getDetails(serverUrl: serverUrl, jwt: jwt)
+            : await api.getDetailsForAccount(
+                serverUrl: serverUrl,
+                jwt: jwt,
+                accountId: accountId,
+              );
+
+        PortfolioHistory? history;
+        String? historyIssue;
+
+        try {
+          history = accountId == null
+              ? await api.getHistory(
+                  serverUrl: serverUrl,
+                  jwt: jwt,
+                  range: range,
+                )
+              : await api.getHistoryForAccount(
+                  serverUrl: serverUrl,
+                  jwt: jwt,
+                  accountId: accountId,
+                  range: range,
+                );
+        } catch (error) {
+          historyIssue = error is PortfolioApiException
+              ? error.message
+              : 'Historical data unavailable';
+        }
+
+        return (details: details, history: history, historyIssue: historyIssue);
+      },
+    );
+
     return _Snapshot(
-      profile,
-      details,
-      history,
-      historyIssue,
+      read.profile,
+      read.data.details,
+      read.data.history,
+      read.data.historyIssue,
       accountId: accountId,
       sessionRevision: sessionRevision,
       range: range,
     );
   }
 
-  void _refresh() {
+  void _refresh({FinancialRead<PortfolioSnapshot>? verifiedDetails}) {
     _snapshotRevision++;
-    // Once Allocations has been opened, one enriched details request serves both
-    // the shared snapshot and Allocations on range/account/portfolio refresh.
-    final details = _allocationsRequested
-        ? _requestAllocations(publishSnapshot: false)
-        : null;
     _snapshotPending = true;
     final revision = _snapshotRevision;
-    _data = _fetch(sharedDetails: details);
+    final enriched = _allocationsRequested;
+
+    final session = _sessionRevision;
+    _data = _fetch(enriched: enriched, verifiedDetails: verifiedDetails);
+
+    if (enriched) {
+      final allocation = _data.then(
+        (snapshot) =>
+            FinancialRead(profile: snapshot.profile, data: snapshot.details),
+      );
+      _allocationsData = allocation;
+      allocation.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace trace) {},
+      );
+    }
+
     _data.then<void>(
-      (_) {
-        if (revision == _snapshotRevision) _snapshotPending = false;
+      (snapshot) {
+        if (!_currentSession(session) || revision != _snapshotRevision) return;
+        setState(() {
+          _snapshotPending = false;
+          _lastSnapshot = snapshot;
+          _acceptFinancialContext(snapshot.profile, source: 'snapshot');
+        });
       },
       onError: (Object error, StackTrace trace) {
         if (revision == _snapshotRevision) _snapshotPending = false;
@@ -163,39 +270,68 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
-  Future<PortfolioSnapshot> _requestAllocations({bool publishSnapshot = true}) {
+  Future<FinancialRead<PortfolioSnapshot>> _requestAllocations() {
     final session = _sessionRevision;
     final snapshotRevision = _snapshotRevision;
+    final financialRevision = _financialRevision;
     final range = _range;
     final accountId = _accountId;
-    final future = (widget.client ?? PortfolioClient()).getAllocationDetails(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      accountId: accountId,
+    final api = widget.client ?? PortfolioClient();
+    final serverUrl = widget.serverUrl;
+    final jwt = widget.jwt;
+
+    final future = readFinancialContext(
+      readProfile: () {
+        _verifyRead(session, financialRevision, snapshot: snapshotRevision);
+        return api.getProfile(serverUrl: serverUrl, jwt: jwt);
+      },
+      readData: (_) => api.getAllocationDetails(
+        serverUrl: serverUrl,
+        jwt: jwt,
+        accountId: accountId,
+      ),
     );
+
     _allocationsData = future;
-    // Attach the error handler immediately; the page displays the original
-    // future's error. Never publish a late account/session/range response.
-    future.then<void>((details) {
+
+    future.then<void>((read) async {
+      if (_snapshotPending) {
+        try {
+          await _data;
+        } catch (_) {
+          return;
+        }
+      }
       if (!mounted ||
-          !publishSnapshot ||
-          _snapshotPending ||
-          session != _sessionRevision ||
+          !_currentSession(session) ||
+          financialRevision != _financialRevision ||
           snapshotRevision != _snapshotRevision ||
           accountId != _accountId ||
           !identical(future, _allocationsData)) {
         return;
       }
+
       final current = _lastSnapshot;
+      if (_financialProfile != null &&
+          !sameFinancialContext(_financialProfile!, read.profile)) {
+        setState(() {
+          _acceptFinancialContext(read.profile, source: 'allocations');
+          // Reuse verified details, but never combine them with old history.
+          _refresh(verifiedDetails: read);
+        });
+        return;
+      }
+
       if (current != null &&
           current.accountId == accountId &&
           current.sessionRevision == session &&
-          current.range == range) {
+          current.range == range &&
+          sameFinancialContext(current.profile, read.profile)) {
         setState(() {
           _data = Future.value(
             _Snapshot(
-              current.profile,
-              details,
+              read.profile,
+              read.data,
               current.history,
               current.historyIssue,
               accountId: accountId,
@@ -206,6 +342,7 @@ class _MobileShellState extends State<MobileShell> {
         });
       }
     }, onError: (Object error, StackTrace trace) {});
+
     return future;
   }
 
@@ -237,7 +374,7 @@ class _MobileShellState extends State<MobileShell> {
       return;
     }
 
-    late Future<PortfolioSnapshot> request;
+    late Future<FinancialRead<PortfolioSnapshot>> request;
 
     setState(() {
       request = _requestAllocations();
@@ -359,19 +496,20 @@ class _MobileShellState extends State<MobileShell> {
                                 _Destination.investedEarned => _investedEarned(
                                   data,
                                 ),
-                                _Destination.allocations => AllocationsPage(
-                                  future: _allocationsData!,
-                                  baseCurrency: data.profile.baseCurrency,
-                                  accountName: _accountName,
-                                  contextRevision:
-                                      '$_sessionRevision:${_accountId ?? 'all'}',
-                                  onRetry: _refreshAllocations,
-                                  onRefresh: _refreshAllocationsFromGesture,
-                                  refreshingFromGesture: identical(
-                                    _gestureAllocations,
-                                    _allocationsData,
+                                _Destination.allocations =>
+                                  AllocationsPage.verified(
+                                    verifiedFuture: _allocationsData!,
+                                    parentHasError: snapshot.hasError,
+                                    accountName: _accountName,
+                                    contextRevision:
+                                        '$_sessionRevision:${_accountId ?? 'all'}',
+                                    onRetry: _refreshAllocations,
+                                    onRefresh: _refreshAllocationsFromGesture,
+                                    refreshingFromGesture: identical(
+                                      _gestureAllocations,
+                                      _allocationsData,
+                                    ),
                                   ),
-                                ),
                                 _Destination.holdings => _holdings(data),
                                 _Destination.accounts => AccountsPage(
                                   serverUrl: widget.serverUrl,
@@ -379,7 +517,16 @@ class _MobileShellState extends State<MobileShell> {
                                   baseCurrency: data.profile.baseCurrency ?? '',
                                   client: widget.client,
                                   embedded: true,
-                                  refreshRevision: _accountsRefreshRevision,
+                                  profile: data.profile,
+                                  sessionLease: widget.sessionLease,
+                                  onAccountChanged: _onAccountChanged,
+                                  loadCatalog: _reloadAccountsCatalog,
+                                  sharedCatalog: _accountsFuture,
+                                  refreshRevision: _accountsRevision,
+                                  accountService: widget.accountService,
+                                  cashService: widget.cashService,
+                                  balanceService: widget.balanceService,
+                                  isGhostfolioNg: widget.isGhostfolioNg,
                                 ),
                                 _Destination.activity => ActivityFeed(
                                   key: _activityKey,
@@ -463,15 +610,6 @@ class _MobileShellState extends State<MobileShell> {
           onPressed: () => setState(() => _navigation.selectSection(section)),
           child: Text(section.label),
         ),
-      const Divider(),
-      MenuItemButton(
-        key: const ValueKey('refresh-navigation'),
-        leadingIcon: const Icon(Icons.refresh),
-        onPressed: _navigation.section == _Section.settings
-            ? null
-            : _refreshCurrentDestination,
-        child: const Text('Refresh'),
-      ),
     ],
     builder: (context, controller, child) => IconButton(
       key: const ValueKey('main-navigation'),
@@ -482,31 +620,37 @@ class _MobileShellState extends State<MobileShell> {
     ),
   );
 
-  void _refreshCurrentDestination() {
-    switch (_navigation.destination) {
-      case _Destination.allocations:
-        _refreshAllocations();
-      case _Destination.accounts:
-        setState(() => _accountsRefreshRevision++);
-      case _Destination.activity:
-        _activityKey.currentState?.refresh();
-      case _Destination.overview:
-      case _Destination.investedEarned:
-      case _Destination.holdings:
-        setState(_refresh);
-      case _Destination.preferences:
-      case _Destination.about:
+  Future<FinancialRead<PortfolioAccountsCatalog>> _reloadAccountsCatalog() {
+    _accountsRequested = true;
+    final api = widget.client ?? PortfolioClient();
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+
+    final session = _sessionRevision;
+    final financialRevision = _financialRevision;
+    final request = readFinancialContext(
+      readProfile: () {
+        _verifyRead(session, financialRevision);
+        return api.getProfile(serverUrl: server, jwt: jwt);
+      },
+      readData: (_) => api.getAccountsCatalog(serverUrl: server, jwt: jwt),
+    );
+    _accountsFuture = request;
+    request.then<void>((read) {
+      if (!_currentSession(session) ||
+          financialRevision != _financialRevision ||
+          !identical(request, _accountsFuture)) {
         return;
-    }
+      }
+      setState(() => _acceptFinancialContext(read.profile, source: 'accounts'));
+    }, onError: (Object error, StackTrace trace) {});
+    return request;
   }
 
   Future<void> _openAccountSelector() async {
     if (!mounted) return;
     final sessionRevision = _sessionRevision;
-    _accountsFuture ??= (widget.client ?? PortfolioClient()).getAccountsCatalog(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-    );
+    _accountsFuture ??= _reloadAccountsCatalog();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -516,7 +660,7 @@ class _MobileShellState extends State<MobileShell> {
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
             ),
-            child: FutureBuilder<PortfolioAccountsCatalog>(
+            child: FutureBuilder<FinancialRead<PortfolioAccountsCatalog>>(
               future: _accountsFuture,
               builder: (sheetContext, snapshot) {
                 if (!snapshot.hasData) {
@@ -531,12 +675,7 @@ class _MobileShellState extends State<MobileShell> {
                           ),
                           TextButton(
                             onPressed: () => updateSheet(() {
-                              _accountsFuture =
-                                  (widget.client ?? PortfolioClient())
-                                      .getAccountsCatalog(
-                                        serverUrl: widget.serverUrl,
-                                        jwt: widget.jwt,
-                                      );
+                              _reloadAccountsCatalog();
                             }),
                             child: const Text('Retry'),
                           ),
@@ -549,7 +688,7 @@ class _MobileShellState extends State<MobileShell> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                final accounts = snapshot.requireData.accounts;
+                final accounts = snapshot.requireData.data.accounts;
                 return ListView(
                   shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -601,6 +740,23 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  void _onAccountChanged(AccountMutationResult result) {
+    if (!mounted) return;
+    setState(() {
+      // Accounts has already published its replacement catalog request.
+      // Keep that Future shared with the selector and context coordinator.
+      if (_accountId == result.id) {
+        if (result.operation == 'delete' || result.operation == 'reconcile') {
+          _accountId = null;
+          _accountName = null;
+        } else if (result.operation == 'update') {
+          _accountName = result.name;
+        }
+      }
+      _refresh();
+    });
+  }
+
   void _chooseAccount(
     String? id,
     String? name,
@@ -648,12 +804,12 @@ class _MobileShellState extends State<MobileShell> {
         const Text('Portfolio value'),
         const SizedBox(height: 4),
         Text(
-          _money(value, currency),
+          _money(context, value, currency),
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 5),
         Text(
-          '${_percentage(performance)}  ·  ${method ?? 'Return'} incl. currency effect',
+          '${_percentage(context, performance)}  ·  ${method ?? 'Return'} incl. currency effect',
           style: TextStyle(color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 18),
@@ -680,27 +836,32 @@ class _MobileShellState extends State<MobileShell> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _tile('Change incl. FX', _money(delta, currency), width),
-                _tile('Return incl. FX', _percentage(performance), width),
+                _tile(
+                  'Change incl. FX',
+                  _money(context, delta, currency),
+                  width,
+                ),
+                _tile(
+                  'Return incl. FX',
+                  _percentage(context, performance),
+                  width,
+                ),
                 if (data.details.investedValue != null)
                   _tile(
                     'Invested',
-                    _money(data.details.investedValue, currency),
+                    _money(context, data.details.investedValue, currency),
                     width,
                   ),
                 if (data.details.cash != null)
-                  _tile('Cash', _money(data.details.cash, currency), width),
+                  _tile(
+                    'Cash',
+                    _money(context, data.details.cash, currency),
+                    width,
+                  ),
               ],
             );
           },
         ),
-        if (data.details.hasError) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'Ghostfolio reports incomplete portfolio data.',
-            style: TextStyle(color: Colors.orangeAccent),
-          ),
-        ],
       ],
     );
 
@@ -807,6 +968,7 @@ class _MobileShellState extends State<MobileShell> {
 
   Widget _holdings(_Snapshot data) => HoldingsPage(
     holdings: data.details.holdings,
+    financialProfile: data.profile,
     baseCurrency: data.profile.baseCurrency ?? '',
     serverUrl: widget.serverUrl,
     jwt: widget.jwt,
@@ -896,12 +1058,11 @@ class _Snapshot {
   final String range;
 }
 
-String _money(double? amount, String currency) => amount == null
-    ? 'Not available'
-    : '${amount.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
+String _money(BuildContext context, double? amount, String currency) =>
+    DisplayFormat.of(context).money(amount, currency);
 
-String _percentage(double? ratio) =>
-    ratio == null ? 'Not available' : '${(ratio * 100).toStringAsFixed(2)}%';
+String _percentage(BuildContext context, double? ratio) =>
+    DisplayFormat.of(context).percent(ratio);
 
 enum _Destination {
   overview('Overview', Icons.dashboard_outlined),
