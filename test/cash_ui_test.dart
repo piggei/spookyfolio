@@ -30,18 +30,35 @@ GhostfolioProfile profile() => const GhostfolioProfile(
 );
 
 class Reader extends contract.Reader {
+  int catalogReads = 0;
+  bool duplicateNames = false;
+  String destinationCurrency = 'USD';
+
   @override
   Future<PortfolioAccountsCatalog> getAccountsCatalog({
     required String serverUrl,
     required String jwt,
-  }) async => const PortfolioAccountsCatalog([
-    PortfolioAccount(id: contract.account, name: 'Source', currency: 'EUR'),
-    PortfolioAccount(
-      id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-      name: 'Destination',
-      currency: 'USD',
-    ),
-  ]);
+  }) async {
+    catalogReads++;
+    return PortfolioAccountsCatalog([
+      const PortfolioAccount(
+        id: contract.account,
+        name: 'Source',
+        currency: 'EUR',
+      ),
+      PortfolioAccount(
+        id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        name: 'Destination',
+        currency: destinationCurrency,
+      ),
+      if (duplicateNames)
+        const PortfolioAccount(
+          id: 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+          name: 'Destination',
+          currency: 'GBP',
+        ),
+    ]);
+  }
 
   @override
   Future<PortfolioAccount> getAccountById({
@@ -66,8 +83,9 @@ class Backend {
   bool negative = false, uncertain = false;
   Completer<http.Response>? pending;
   Map<String, dynamic> data = contract.snapshotJson();
+  final reader = Reader();
   late final service = CashService(
-    reader: Reader(),
+    reader: reader,
     client: CashClient(
       clientFactory: () => MockClient((request) async {
         calls.add(request);
@@ -76,7 +94,11 @@ class Backend {
           return reply({
             ...data,
             'accountId': id,
-            'currency': id == contract.account ? 'EUR' : 'USD',
+            'currency': id == contract.account
+                ? 'EUR'
+                : id == 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+                ? 'GBP'
+                : 'USD',
             'revision': revision,
           });
         }
@@ -166,6 +188,247 @@ Future<void> review(WidgetTester tester) async {
 }
 
 void main() {
+  for (final locale in [const Locale('en', 'US'), const Locale('it', 'IT')]) {
+    testWidgets('P03 reconciliation DELETE review locale=$locale', (
+      tester,
+    ) async {
+      final b = Backend();
+      b.data = contract.snapshotJson(
+        events: [
+          {
+            'id': contract.eventId,
+            'type': 'CHECKPOINT',
+            'balance': '-1234.125',
+            'fee': '0',
+            'date': '2026-01-02',
+            'sequence': 1,
+            'comment': 'Verified balance',
+          },
+        ],
+      );
+
+      final original = jsonEncode(b.data);
+
+      tester.view.physicalSize = const Size(800, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(
+            body: CashPage(
+              serverUrl: 'https://example.test',
+              jwt: 'jwt',
+              accountId: contract.account,
+              baseCurrency: 'EUR',
+              lease: ActivitySessionLease(),
+              profile: profile(),
+              service: b.service,
+              onChanged: () {},
+              isContextValid: () => true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> openDelete() async {
+        await tester.tap(find.byTooltip('Delete Cash event'));
+        await tester.pumpAndSettle();
+      }
+
+      await openDelete();
+
+      final page = tester.widget<CashReviewPage>(find.byType(CashReviewPage));
+
+      expect(page.rows['Type'], 'Reconciliation');
+      expect(page.rows['Absolute balance'], '-1234.125');
+      expect(page.rows['Currency'], 'EUR');
+      expect(page.rows['Notes'], 'Verified balance');
+      expect(page.rows.containsKey('Amount'), isFalse);
+      expect(page.rows.containsKey('Fee'), isFalse);
+      expect(page.rows.containsKey('Classification'), isFalse);
+
+      expect(find.text('Reconciliation'), findsOneWidget);
+      expect(find.text('Absolute balance'), findsOneWidget);
+      expect(find.text('CHECKPOINT'), findsNothing);
+      expect(find.text('Unclassified'), findsNothing);
+      expect(find.text('Fee'), findsNothing);
+
+      expect(
+        find.text(
+          locale.languageCode == 'it' ? '-1.234,125 EUR' : '-1,234.125 EUR',
+        ),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text(locale.languageCode == 'it' ? '02/01/2026' : '1/2/2026'),
+        findsOneWidget,
+      );
+
+      expect(page.command.method, 'DELETE');
+      expect(page.command.eventId, contract.eventId);
+      expect(page.command.accounts, {contract.account: 3});
+      expect(page.command.currencies, {contract.account: 'EUR'});
+      expect(page.command.payload, {'expectedRevision': 3});
+
+      final status = find.byKey(const ValueKey('cash-review-status'));
+      final back = find.byKey(const ValueKey('cash-review-back'));
+      final save = find.byKey(const ValueKey('cash-review-save'));
+
+      expect(
+        tester.getBottomLeft(status).dy,
+        lessThan(tester.getTopLeft(back).dy),
+      );
+      expect(
+        tester.getBottomLeft(back).dy,
+        lessThan(tester.getTopLeft(save).dy),
+      );
+
+      expect(b.writes, isEmpty);
+      await tap(tester, 'cash-review-back');
+      expect(b.writes, isEmpty);
+      expect(jsonEncode(b.data), original);
+
+      await openDelete();
+      await tap(tester, 'cash-review-save');
+
+      expect(b.writes, hasLength(1));
+      expect(b.writes.single.method, 'DELETE');
+      expect(
+        b.writes.single.url.path,
+        '/api/v1/account/${contract.account}/cash/events/${contract.eventId}',
+      );
+      expect(jsonDecode(b.writes.single.body), {'expectedRevision': 3});
+      expect(find.text('Cash operation completed.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('P03 ordinary movement DELETE keeps original review fields', (
+    tester,
+  ) async {
+    final b = Backend();
+
+    await mount(
+      tester,
+      Scaffold(
+        body: CashPage(
+          serverUrl: 'https://example.test',
+          jwt: 'jwt',
+          accountId: contract.account,
+          baseCurrency: 'EUR',
+          lease: ActivitySessionLease(),
+          profile: profile(),
+          service: b.service,
+          onChanged: () {},
+          isContextValid: () => true,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Delete Cash event'));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<CashReviewPage>(find.byType(CashReviewPage));
+
+    expect(page.rows['Type'], 'MOVEMENT');
+    expect(page.rows['Amount'], '100');
+    expect(page.rows['Fee'], '1');
+    expect(page.rows['Classification'], 'Unclassified');
+    expect(page.rows.containsKey('Absolute balance'), isFalse);
+
+    await tap(tester, 'cash-review-back');
+    expect(b.writes, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final mismatchedCurrency in [false, true]) {
+    testWidgets(
+      'P07 transfer preserves selected identity mismatch=$mismatchedCurrency',
+      (tester) async {
+        final b = Backend();
+        b.reader.duplicateNames = true;
+
+        if (mismatchedCurrency) {
+          b.reader.destinationCurrency = 'CHF';
+        }
+
+        await mount(tester, editor(b));
+
+        await tester.tap(find.byKey(const ValueKey('cash-operation')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('TRANSFER').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('cash-destination')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find
+              .text(
+                mismatchedCurrency ? 'Destination · CHF' : 'Destination · GBP',
+              )
+              .last,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('cash-amount')),
+          '100',
+        );
+
+        await tap(tester, 'cash-editor-review');
+
+        expect(b.reader.catalogReads, 1);
+        expect(b.writes, isEmpty);
+
+        if (mismatchedCurrency) {
+          expect(find.byType(CashReviewPage), findsNothing);
+          expect(
+            find.text('Destination account changed. Reopen the editor.'),
+            findsOneWidget,
+          );
+        } else {
+          const destination = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+          final page = tester.widget<CashReviewPage>(
+            find.byType(CashReviewPage),
+          );
+
+          expect(page.rows['Destination'], 'Destination');
+          expect(page.rows['Destination currency'], 'GBP');
+          expect(page.command.payload['accountIdTo'], destination);
+          expect(find.text(destination), findsNothing);
+
+          await tap(tester, 'cash-review-back');
+          expect(b.writes, isEmpty);
+
+          await tap(tester, 'cash-editor-review');
+          await tap(tester, 'cash-review-save');
+
+          expect(b.writes, hasLength(1));
+          expect(b.writes.single.method, 'POST');
+          expect(b.writes.single.url.path, '/api/v1/account/transfer-balance');
+          expect(jsonDecode(b.writes.single.body), {
+            'accountIdFrom': contract.account,
+            'accountIdTo': destination,
+            'balance': 100,
+            'cashRevisions': {contract.account: 3, destination: 3},
+          });
+          expect(b.reader.catalogReads, 1);
+        }
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Cash review orders Back before Save, cancels with no mutation and preserves exact DTO',
     (tester) async {
@@ -421,11 +684,30 @@ void main() {
       );
       await tap(tester, 'cash-editor-review');
       expect(find.text('Determined by the server'), findsOneWidget);
+
+      final reviewPage = tester.widget<CashReviewPage>(
+        find.byType(CashReviewPage),
+      );
+      expect(reviewPage.rows['Destination'], 'Destination');
+      expect(reviewPage.rows['Destination currency'], 'USD');
+      expect(find.text('bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'), findsNothing);
+      expect(b.reader.catalogReads, 1);
       expect(b.writes, isEmpty);
+
       await tap(tester, 'cash-review-save');
       expect(b.writes.length, 1);
+      expect(b.writes.single.method, 'POST');
       expect(b.writes.single.url.path, '/api/v1/account/transfer-balance');
-      expect((jsonDecode(b.writes.single.body) as Map)['balance'], 100);
+      expect(jsonDecode(b.writes.single.body), {
+        'accountIdFrom': contract.account,
+        'accountIdTo': 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        'balance': 100,
+        'cashRevisions': {
+          contract.account: 3,
+          'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee': 3,
+        },
+      });
+      expect(b.reader.catalogReads, 1);
     },
   );
 }

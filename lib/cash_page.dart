@@ -284,11 +284,17 @@ class CashPageState extends State<CashPage>
           rows: {
             'Date': event.date,
             'Sequence': '${event.sequence}',
-            'Type': event.type,
+            'Type': event.type == 'CHECKPOINT'
+                ? cashEventLabel(event)
+                : event.type,
             'Currency': s.currency,
-            'Amount': event.amount,
-            'Fee': event.fee,
-            'Classification': event.classification ?? 'Unclassified',
+            if (event.type == 'CHECKPOINT')
+              'Absolute balance': event.amount
+            else ...{
+              'Amount': event.amount,
+              'Fee': event.fee,
+              'Classification': event.classification ?? 'Unclassified',
+            },
             'Notes': event.comment ?? 'None',
           },
           serverUrl: _server,
@@ -648,8 +654,32 @@ class _CashEditorPageState extends State<CashEditorPage> {
             'Enter an exactly representable positive transfer amount',
           );
         }
-        final target = await widget.service.load(_server, _jwt, _destination!);
+        final destinationId = _destination!;
+        final catalogFuture = _accounts;
+        if (catalogFuture == null) {
+          throw const FormatException('Destination account unavailable');
+        }
+        final catalog = await catalogFuture;
         if (!mounted || !_valid) return;
+
+        final matches = catalog.accounts.where(
+          (account) => account.id == destinationId,
+        );
+        if (matches.length != 1 || matches.single.name.trim().isEmpty) {
+          throw const FormatException('Destination account unavailable');
+        }
+        final destination = matches.single;
+
+        final target = await widget.service.load(_server, _jwt, destinationId);
+        if (!mounted || !_valid) return;
+        if (_destination != destinationId ||
+            _operation != 'TRANSFER' ||
+            target.accountId != destinationId ||
+            destination.currency != target.currency) {
+          throw const FormatException(
+            'Destination account changed. Reopen the editor.',
+          );
+        }
         command = CashCommand(
           method: 'POST',
           path: '/api/v1/account/transfer-balance',
@@ -675,7 +705,7 @@ class _CashEditorPageState extends State<CashEditorPage> {
         );
         rows.addAll({
           'Source amount': '$text ${s.currency}',
-          'Destination': target.accountId,
+          'Destination': destination.name,
           'Destination currency': target.currency,
           'Converted amount': 'Determined by the server',
           'Date': 'Today (server date)',
