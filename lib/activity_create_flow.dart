@@ -310,6 +310,7 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
       child: ActivityCreateReviewPage(
         payload: widget.payload,
         accountName: widget.accountName,
+        cashUpdateDescription: widget.request.cashUpdateDescription,
         showBackToEditor: canReturnToEditor,
         statusContent: Column(
           mainAxisSize: MainAxisSize.min,

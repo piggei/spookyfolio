@@ -16,11 +16,13 @@ class ActivityCreateReviewPage extends StatelessWidget {
     this.statusContent,
     this.bottomActions,
     this.showBackToEditor = true,
+    this.cashUpdateDescription,
   }) : payload = UnmodifiableMapView(Map<String, dynamic>.of(payload));
 
   final Map<String, dynamic> payload;
   final String? accountName;
   final String title;
+  final String? cashUpdateDescription;
   final Widget? statusContent;
   final Widget? bottomActions;
   final bool showBackToEditor;
@@ -209,9 +211,10 @@ class ActivityCreateReviewPage extends StatelessWidget {
                           _metric('Account', accountName ?? 'No account'),
                           _metric(
                             'Update Cash Balance',
-                            payload['updateAccountBalance'] == true
-                                ? 'Yes'
-                                : 'No',
+                            cashUpdateDescription ??
+                                (payload['updateAccountBalance'] == true
+                                    ? 'Yes'
+                                    : 'No'),
                           ),
 
                           if (payload['comment'] != null) ...[

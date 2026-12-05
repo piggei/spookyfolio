@@ -167,8 +167,10 @@ class ActivityWriteRequest {
     this.clearComment = false,
     this.clearTax = false,
     this.updateAccountBalance,
+    this.cashUpdateDescription,
   });
 
+  final String? cashUpdateDescription;
   final bool clearComment, clearTax;
   final String type, date, currency, symbol, dataSource;
   final String quantity, unitPrice, fee;
@@ -310,12 +312,25 @@ class CashWriteConfirmation {
   const CashWriteConfirmation._(
     this.accountId,
     this.revision,
-    this.negativeBalanceDate,
-  );
+    this.negativeBalanceDate, [
+    this._previousRevisions = const {},
+  ]);
 
   final String accountId;
   final int revision;
   final String negativeBalanceDate;
+  final Map<String, int> _previousRevisions;
+
+  CashWriteConfirmation withPrevious(CashWriteConfirmation previous) =>
+      CashWriteConfirmation._(
+        accountId,
+        revision,
+        negativeBalanceDate,
+        Map.unmodifiable({
+          ...previous._previousRevisions,
+          previous.accountId: previous.revision,
+        }),
+      );
 
   static final _uuid = RegExp(
     r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
@@ -355,6 +370,6 @@ class CashWriteConfirmation {
 
   Map<String, dynamic> toJson() => {
     'confirmNegativeBalance': true,
-    'cashRevisions': {accountId: revision},
+    'cashRevisions': {..._previousRevisions, accountId: revision},
   };
 }
