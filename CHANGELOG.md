@@ -1,11 +1,75 @@
 # Changelog
 
-## 0.2.0+36 — release candidate (publication pending)
+## Unreleased — 0.3.0 candidate
+
+### Account management and historical balances
+
+- Add authorized account creation, editing and explicitly confirmed deletion, with validated forms, server-provided currencies and platforms, and read-only reviews.
+- Preserve existing balances and tags unless explicitly changed. Managed NG Cash accounts protect their original currency and require reconciliation for balance changes.
+- Block account deletion when linked activities exist or their count is unavailable. Recheck permissions and account state before submission.
+- Add reviewed historical balance creation, fixed-date editing and deletion for traditional and compatible NG legacy accounts, including explicit same-day replacement.
+- Reuse the existing Cash reconciliation workflow for managed daily balance projections.
+- Display server-reported Change incl. FX and Return incl. FX after Holdings value in Account Overview, using the maximum performance range and verified portfolio base currency.
+
+### Ghostfolio-NG Cash management
+
+- Add account Cash journals, reviewed manual movements, reconciliations, preferences and atomic server-side transfers.
+- Support explicit negative-balance confirmations and revision-aware Cash operations.
+- Preserve NG account Cash defaults and distinguish retained, enabled and disabled activity links.
+- Support partial account-configuration recovery without duplicate account creation.
+- Keep Cash Movements separate from Daily Balances; never reconstruct historical activity movements or invent running balances.
+- Preserve GBp and other supported currency subunits in activity CREATE/EDIT and original-unit financial summaries.
+- Present reconciliation deletion as an absolute balance rather than a relative movement.
+- Show the destination account name and currency in transfer reviews while preserving its internal identity and the original API payload.
+
+### Activity management and financial consistency
+
+- Align standard Ghostfolio CREATE cash-update eligibility with the web client, including account and date restrictions and applicable activity exclusions.
+- Keep the standard cash-update checkbox initially unchecked; preserve NG-specific preference behavior.
+- Invalidate affected financial views after confirmed activity CREATE, EDIT and DELETE, without additional balance mutations.
+- Associate financial responses with a verified profile context, including base currency and performance calculation method.
+- Discard incompatible responses and coordinate invalidation across loaded financial views when the context changes.
+- Preserve lazy loading, shared requests, account filters, performance range and session isolation.
+- Verify initial Holding Detail context and use fresh financial context when opening editors without changing existing transaction currencies.
+
+### Interface and navigation
+
+- Use consistent regional number and date formatting, including Activity Detail totals.
+- Limit ordinary displayed price precision to four decimal places while preserving significant small values and original write precision.
+- Align Holding Analysis prices by their decimal separator.
+- Display quantities without unnecessary trailing fractional zeros.
+- Present transaction charges before the final total, with Tax before the total where applicable.
+- Simplify Cash cards and use descriptive event labels based on verified source semantics.
+- Keep account Edit/Delete actions in Overview and retain short subsection navigation labels.
+- Remove the general menu Refresh action while preserving pull-to-refresh and mutation refreshes.
+- Correct Android system Back routing through the authenticated session navigator, including propagation of confirmed mutation results.
+- Use the theme error color for negative account balances and sign-based colors for performance indicators.
+
+### Dependencies and Android configuration
+
+- Declare intl ^0.20.3 as a direct dependency for regional formatting.
+- Enable Android OnBackInvokedCallback in the main application manifest.
+- Retain application version 0.2.0+36 during development qualification.
+- These changes are not included in the published 0.2.0 APK.
+
+### Validation and known limitations
+
+- The project owner previously reported successful Android checks of account CRUD on standard Ghostfolio and NG.
+- Subsequent standard Ghostfolio device checks covered Cash-update eligibility, Daily Balances, activity mutation refreshes, Android Back and account performance.
+- P01 passed 448 distinct targeted automated tests, including 34 new regressions in its final completion stage.
+- P03/P07 passed 16 Cash UI tests, including five new regressions. Extended Cash qualification covered 210 distinct tests across the initial run and a targeted fixture-correction rerun.
+- Full-suite qualification and fresh Android acceptance of the final integrated candidate remain pending.
+- Financial context verification observes the profile before and after reads; it does not guarantee an atomic backend snapshot.
+- Legacy historical balance upserts have no atomic compare-and-swap or idempotency guarantee.
+- Adaptive formatting for very small percentages remains future work.
+- Historical LIABILITY device-test limitations remain unchanged.
+
+## 0.2.0+36 — published
 
 - Prepared version 0.2.0+36 for signed Android qualification; no dependency, SDK, signing configuration or publication workflow changes.
 - Includes activity EDIT/DELETE, uniform activity reviews and Cash handling, and pull-to-refresh across all 13 financial views. See the [official release notes](docs/releases/0.2.0.md).
 - The integrated 0.1.1+35 source passed 598 tests and functional Android checks. Three LIABILITY-specific device cases remain untested because no matching activities were available; automated regression coverage is accepted. LIABILITY editing remains unsupported.
-- The signed 0.2.0 APK requires device testing and explicit approval before publication.
+- The project owner completed signed-APK device acceptance and authorized the published 0.2.0 release. Unreleased functionality requires separate acceptance.
 
 ## 0.1.1+35 — qualified development candidate (not published)
 

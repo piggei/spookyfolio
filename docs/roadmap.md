@@ -20,9 +20,9 @@ Settings
   About
 ```
 
-The AppBar three-dot dropdown selects the main section and includes Refresh. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard has three implemented subsections. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
+The AppBar three-dot dropdown selects the main section without a Refresh action. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard has three implemented subsections. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
 
-The foundations include server connectivity and authentication, shared portfolio data, an interactive return chart, holdings with an allocation chart, account details and balance history, paginated Activity, transaction details, account and temporary asset filters, appearance preferences and About. An allocation chart within Holdings is not a dedicated Allocations screen. See the [README](../README.md) for the current feature summary and [Architecture](architecture.md) for navigation and state ownership.
+The foundations include server connectivity and authentication, shared portfolio data, an interactive return chart, holdings with an allocation chart, account details and balance history, paginated Activity, transaction details, account and temporary asset filters, appearance preferences and About. The Holdings allocation chart remains distinct from the implemented Dashboard Allocations screen. See the [README](../README.md) for the current feature summary and [Architecture](architecture.md) for navigation and state ownership.
 
 ## Activity management
 
@@ -30,9 +30,11 @@ Activity creation is implemented for BUY, SELL, DIVIDEND, FEE and INTEREST. The 
 
 The creation flow supports eligible account cash balance updates. Ghostfolio-NG can require an additional explicit confirmation before an operation that produces a negative Cash balance.
 
-The following work remains:
+The integrated unreleased 0.3.0 candidate includes account CRUD, historical balances, account performance, NG Cash journals, reviewed manual operations, preferences, reconciliations and atomic transfers. It distinguishes preserved/enabled/disabled activity Cash links and original-unit financial summaries.
 
-- Additional account cash management workflows beyond activity creation.
+The candidate also implements standard cash-update eligibility, activity-driven refresh, verified financial contexts, regional formatting and corrected Android Back routing. These changes are not part of the published 0.2.0 APK. Full-suite qualification and fresh device acceptance remain pending.
+
+See [Account management](account-management.md) and [NG Cash](ng-cash-management.md).
 
 Editing and explicitly confirmed deletion from the main feed are implemented and covered by integration and regression tests. Final device qualification of newly added detail refreshes is recorded separately from automated coverage.
 
@@ -44,21 +46,27 @@ Editing and explicitly confirmed deletion from the main feed are implemented and
 | Allocations | Implemented |
 | Invested vs Earned | Implemented |
 
-Initially, Dashboard Enhancement must use only information and REST capabilities available in **standard Ghostfolio**. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
+The implemented Dashboard Enhancement uses information and REST capabilities available in **standard Ghostfolio**. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
 
 Further Ghostfolio-NG extensions will be evaluated separately. The existing activity creation integration already supports selected NG-specific capabilities, including tax fields and negative Cash balance confirmation. Additional NG extensions are not a prerequisite for Dashboard Enhancement. Additional subsections must not appear as empty navigation destinations before their functionality is implemented.
 
 ## Subsequent development directions
 
-After the Dashboard Enhancement priority, further work should include the following areas. Their detailed scope and ordering remain to be defined:
+Beyond the implemented Dashboard and account/Cash functionality, future work may include the following areas. Their detailed scope and ordering remain to be defined:
 
 - Advanced ROI / ROAI / PnL analysis, beyond displaying returns and the calculation method reported by the server.
 - Additional Ghostfolio-NG-specific capabilities, beyond the implemented activity creation and Cash confirmation integration.
-- Extended Cash Management, beyond account balances and the activity-linked cash update workflow.
+- Cash capabilities beyond the reviewed journal/manual-operation/transfer workflows in the unreleased candidate; additional features remain subject to API review.
 - Further financial and allocation analysis beyond the initial Dashboard Enhancement scope.
+- Adaptive presentation of very small nonzero percentages, subject to an agreed formatting convention.
+- Stronger concurrency guarantees for legacy historical balance mutations, subject to backend API support.
 
 These are future development directions, not implemented features or committed delivery milestones. Specific indicators, comparisons and workflows within them remain exploratory until their data requirements, financial semantics and backend support have been reviewed.
 
 ## Release qualification
 
 Build numbers identify application revisions and must be distinguished from published GitHub Releases. Automated checks and Android device verification are recorded separately in the [Changelog](../CHANGELOG.md); they do not establish production qualification. Release signing, distribution and any artifact-publication workflow require separate review and qualification. No public release or automatic publication is implied by a development build number.
+
+## Historical balances (unreleased)
+
+Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). Android device qualification of this new candidate remains required.
