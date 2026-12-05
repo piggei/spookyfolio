@@ -1,3 +1,5 @@
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_models.dart';
@@ -281,8 +283,13 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
   void _refresh() => setState(_load);
 
-  String _number(double? value, {int digits = 2}) =>
-      value == null ? 'Not available' : value.toStringAsFixed(digits);
+  String _number(double? value, {int digits = 2}) {
+    if (value == null) return 'Not available';
+    final fixed = value.toStringAsFixed(digits);
+    return double.tryParse(fixed) == value
+        ? fixed
+        : formatActivityNumber(value);
+  }
 
   String _money(double? value, String? currency) {
     if (value == null) return 'Not available';
@@ -333,6 +340,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     final currency = activity.currency ?? activity.assetCurrency;
     final assetCurrency = activity.assetCurrency;
     final baseCurrency = widget.baseCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(activity);
 
     return ListView(
       key: const ValueKey('activity-detail-content'),
@@ -365,6 +373,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         if (activity.tax != null)
           _metric('Tax', _money(activity.tax, currency)),
         _metric('Value', _money(activity.value, currency)),
+        if (financial != null)
+          _metric(financial.label, '${financial.amount} ${financial.currency}'),
         if (activity.accountName != null)
           _metric('Account', activity.accountName!),
         if (activity.comment != null) ...[

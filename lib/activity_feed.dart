@@ -1,3 +1,6 @@
+import 'activity_write_models.dart';
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_session_lease.dart';
@@ -404,8 +407,13 @@ class ActivityCard extends StatelessWidget {
   final PortfolioActivity activity;
   final VoidCallback? onTap;
 
-  static String _number(double? value, {int digits = 2}) =>
-      value == null ? '—' : value.toStringAsFixed(digits);
+  static String _number(double? value, {int digits = 2}) {
+    if (value == null) return '—';
+    final fixed = value.toStringAsFixed(digits);
+    return double.tryParse(fixed) == value
+        ? fixed
+        : formatActivityNumber(value);
+  }
 
   static String _amount(double? value, String? currency) => value == null
       ? 'Not available'
@@ -415,6 +423,8 @@ class ActivityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = activity;
     final description = a.name ?? a.symbol ?? a.type;
+    final currency = a.currency ?? a.assetCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(a);
     final date =
         '${a.date.day.toString().padLeft(2, '0')}/'
         '${a.date.month.toString().padLeft(2, '0')}/${a.date.year}';
@@ -436,7 +446,7 @@ class ActivityCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    _amount(a.value, a.currency),
+                    _amount(a.value, currency),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ],
@@ -468,11 +478,15 @@ class ActivityCard extends StatelessWidget {
                   if (a.quantity != null)
                     Text('Quantity: ${_number(a.quantity, digits: 4)}'),
                   if (a.unitPrice != null)
-                    Text('Unit price: ${_amount(a.unitPrice, a.currency)}'),
-                  if (a.fee != null) Text('Fee: ${_amount(a.fee, a.currency)}'),
-                  if (a.tax != null) Text('Tax: ${_amount(a.tax, a.currency)}'),
+                    Text('Unit price: ${_amount(a.unitPrice, currency)}'),
+                  if (a.fee != null) Text('Fee: ${_amount(a.fee, currency)}'),
+                  if (a.tax != null) Text('Tax: ${_amount(a.tax, currency)}'),
                 ],
               ),
+              if (financial != null) ...[
+                const SizedBox(height: 6),
+                Text(financial.display),
+              ],
               if (a.comment != null) ...[
                 const SizedBox(height: 6),
                 Text('Note: ${a.comment}'),

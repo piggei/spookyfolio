@@ -150,7 +150,16 @@ void main() {
     expect(find.text('Custody fee'), findsNWidgets(2));
     expect(find.text('Description'), findsOneWidget);
     expect(find.text('Amount'), findsOneWidget);
-    expect(find.text('12.5 EUR'), findsNWidgets(2));
+    expect(find.text('12.5 EUR'), findsNWidgets(3));
+    expect(find.text('Total cost'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('activity-review-primary-amount')),
+          )
+          .data,
+      '12.5 EUR',
+    );
     expect(find.text('Quantity'), findsNothing);
     expect(find.text('Unit price'), findsNothing);
     expect(find.text('Update Cash Balance'), findsOneWidget);
@@ -182,10 +191,18 @@ void main() {
 
     expect(find.text('Cash interest'), findsNWidgets(2));
     expect(find.text('Description'), findsOneWidget);
-    expect(find.text('Amount'), findsOneWidget);
-    expect(find.text('4.25 EUR'), findsNWidgets(2));
-    expect(find.text('Quantity'), findsNothing);
-    expect(find.text('Unit price'), findsNothing);
+    expect(find.text('Quantity'), findsOneWidget);
+    expect(find.text('Unit price'), findsOneWidget);
+    expect(find.text('Net interest'), findsOneWidget);
+    expect(find.text('4.25 EUR'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('activity-review-primary-amount')),
+          )
+          .data,
+      '0 EUR',
+    );
     expect(find.text('Update Cash Balance'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
   });
@@ -214,7 +231,80 @@ void main() {
 
     expect(find.text('Gross dividend per unit'), findsOneWidget);
     expect(find.text('Unit price'), findsNothing);
-    expect(find.text('2.5 EUR'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('activity-review-primary-amount')),
+          )
+          .data,
+      '2.5 EUR',
+    );
+    expect(find.text('Net dividend'), findsOneWidget);
+    expect(find.text('2.5 EUR'), findsNWidgets(2));
     expect(find.text('0.25 EUR'), findsOneWidget);
   });
+  testWidgets(
+    'INTEREST with fractional quantity separates raw unit price gross and net',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityCreateReviewPage(
+            payload: const {
+              'type': 'INTEREST',
+              'symbol': 'Interest',
+              'currency': 'GBp',
+              'quantity': 3,
+              'unitPrice': 2.5,
+              'fee': 1,
+              'tax': 0.5,
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey('activity-review-primary-amount')),
+            )
+            .data,
+        '7.5 GBp',
+      );
+      expect(find.text('2.5 GBp'), findsOneWidget);
+      expect(find.text('6 GBp'), findsOneWidget);
+      expect(find.text('Net interest'), findsOneWidget);
+      expect(find.text('Fee'), findsOneWidget);
+      expect(find.text('1 GBp'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'FEE with original nonzero gross exposes preserved quantity price and charges',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivityCreateReviewPage(
+            payload: const {
+              'type': 'FEE',
+              'symbol': 'Original fee',
+              'currency': 'GBp',
+              'quantity': 3,
+              'unitPrice': 2.5,
+              'fee': 1,
+              'tax': 0.5,
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Quantity'), findsOneWidget);
+      expect(find.text('Unit price'), findsOneWidget);
+      expect(find.text('Gross value'), findsOneWidget);
+      expect(find.text('7.5 GBp'), findsOneWidget);
+      expect(find.text('2.5 GBp'), findsOneWidget);
+      expect(find.text('Total cost'), findsOneWidget);
+      expect(find.text('9 GBp'), findsOneWidget);
+      expect(find.text('Amount'), findsOneWidget);
+      expect(find.text('Tax'), findsOneWidget);
+    },
+  );
 }

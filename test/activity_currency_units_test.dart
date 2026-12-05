@@ -318,7 +318,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text(converted), findsOneWidget);
-        expect(find.text('3.13 USD'), findsOneWidget);
+        expect(find.text('3.125 USD'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

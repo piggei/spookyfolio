@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'activity_write_models.dart';
+import 'activity_financial_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -130,15 +131,20 @@ class ActivityCreateReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = _value(payload['type']);
-    final currency = payload['currency'] as String? ?? '';
+    final currency =
+        (payload['customCurrency'] ?? payload['currency']) as String? ?? '';
     final symbol = _value(payload['symbol']);
+    final financial = ActivityFinancialSummary.fromPayload(payload);
     final isManual = type == 'FEE' || type == 'INTEREST';
 
     final headline = symbol;
     final primaryAmount = type == 'FEE'
         ? _money(payload['fee'], currency)
         : type == 'INTEREST'
-        ? _money(payload['unitPrice'], currency)
+        ? _money(
+            _multiplyAmounts(payload['quantity'], payload['unitPrice']),
+            currency,
+          )
         : _money(
             _multiplyAmounts(payload['quantity'], payload['unitPrice']),
             currency,
@@ -184,17 +190,40 @@ class ActivityCreateReviewPage extends StatelessWidget {
                           _metric('Date', _date(payload['date'])),
                           if (isManual) ...[
                             _metric('Description', symbol),
-                            _metric(
-                              'Amount',
-                              _money(
-                                type == 'FEE'
-                                    ? payload['fee']
-                                    : payload['unitPrice'],
-                                currency,
+                            _metric('Currency', currency),
+                            if (type == 'FEE')
+                              _metric(
+                                'Amount',
+                                _money(payload['fee'], currency),
                               ),
-                            ),
+                            if (type == 'INTEREST') ...[
+                              _metric('Quantity', _value(payload['quantity'])),
+                              _metric(
+                                'Unit price',
+                                _money(payload['unitPrice'], currency),
+                              ),
+                              if (payload['fee'] != null)
+                                _metric(
+                                  'Fee',
+                                  _money(payload['fee'], currency),
+                                ),
+                            ],
+                            if (type == 'FEE' &&
+                                financial != null &&
+                                financial.grossValue != '0') ...[
+                              _metric('Quantity', _value(payload['quantity'])),
+                              _metric(
+                                'Unit price',
+                                _money(payload['unitPrice'], currency),
+                              ),
+                              _metric(
+                                'Gross value',
+                                '${financial.grossValue} $currency',
+                              ),
+                            ],
                           ] else ...[
                             _metric('Symbol', symbol),
+                            _metric('Currency', currency),
                             _metric('Quantity', _value(payload['quantity'])),
                             _metric(
                               type == 'DIVIDEND'
@@ -205,7 +234,11 @@ class ActivityCreateReviewPage extends StatelessWidget {
                             if (payload['fee'] != null)
                               _metric('Fee', _money(payload['fee'], currency)),
                           ],
-                          _metric('Currency', currency),
+                          if (financial != null)
+                            _metric(
+                              financial.label,
+                              '${financial.amount} ${financial.currency}',
+                            ),
                           if (payload['tax'] != null)
                             _metric('Tax', _money(payload['tax'], currency)),
                           _metric('Account', accountName ?? 'No account'),

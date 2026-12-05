@@ -1,3 +1,5 @@
+import 'activity_financial_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_backend_capabilities.dart';
@@ -244,6 +246,7 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
     }
 
     final currency = activity.currency ?? activity.assetCurrency;
+    final financial = ActivityFinancialSummary.fromActivity(activity);
     final date = activity.date;
     final dateText =
         '${date.day.toString().padLeft(2, '0')}/'
@@ -283,6 +286,11 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
             if (activity.value != null) ...[
               const Divider(),
               _previewRow('Activity value', _money(activity.value!, currency)),
+              if (financial != null)
+                _previewRow(
+                  financial.label,
+                  '${financial.amount} ${financial.currency}',
+                ),
             ],
           ],
         ),
@@ -334,6 +342,9 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
               if (status == ActivityDeleteStatus.ready)
                 FilledButton(
                   key: const ValueKey('activity-delete-confirm'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                  ),
                   onPressed: _busy ? null : delete,
                   child: const Text('Delete activity permanently'),
                 ),
