@@ -5,6 +5,7 @@ import 'activity_session_lease.dart';
 import 'activity_create_flow.dart';
 import 'activity_update_flow.dart';
 import 'activity_create_route.dart';
+import 'activity_mutation_route.dart';
 import 'activity_editor_result.dart';
 import 'activity_management_service.dart';
 import 'activity_backend_capabilities.dart';
@@ -443,9 +444,17 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         final original = widget.initialActivity!;
         final lease = widget.sessionLease!;
 
+        final flowKey = GlobalKey<ActivityUpdateFlowState>();
         final result = await Navigator.of(context).push<String>(
-          MaterialPageRoute(
+          ActivityMutationRoute(
+            result: () =>
+                lease.isValid &&
+                    flowKey.currentState?.status ==
+                        ActivityUpdateStatus.completed
+                ? 'updated'
+                : null,
             builder: (_) => ActivityUpdateFlow(
+              key: flowKey,
               activityId: original.id,
               sourceAccountId: original.accountId,
               request: request,

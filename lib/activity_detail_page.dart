@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'activity_models.dart';
 import 'activity_editor_page.dart';
 import 'activity_delete_flow.dart';
+import 'activity_mutation_route.dart';
 import 'activity_editor_result.dart';
 import 'activity_backend_capabilities.dart';
 import 'activity_management_service.dart';
@@ -93,9 +94,16 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     });
 
     try {
+      final flowKey = GlobalKey<ActivityDeleteFlowState>();
       final result = await Navigator.of(context).push<String>(
-        MaterialPageRoute(
+        ActivityMutationRoute(
+          result: () =>
+              lease.isValid &&
+                  flowKey.currentState?.status == ActivityDeleteStatus.completed
+              ? 'deleted'
+              : null,
           builder: (_) => ActivityDeleteFlow(
+            key: flowKey,
             activityId: activityId,
             serverUrl: serverUrl,
             jwt: jwt,

@@ -335,20 +335,19 @@ class _SessionGateState extends State<SessionGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_jwt != null && _serverUrl != null) {
-      return Navigator(
+      return _SessionNavigator(
         key: ValueKey(_sessionLease),
-        onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => MobileShell(
-            serverUrl: _serverUrl!,
-            jwt: _jwt!,
-            edition: _edition ?? 'Ghostfolio',
-            isGhostfolioNg: _isGhostfolioNg,
-            sessionLease: _sessionLease,
-            client: widget.portfolioClient,
-            onSignOut: _logout,
-            themeMode: widget.themeMode,
-            onThemeChanged: widget.onThemeChanged,
-          ),
+        lease: _sessionLease!,
+        builder: (_) => MobileShell(
+          serverUrl: _serverUrl!,
+          jwt: _jwt!,
+          edition: _edition ?? 'Ghostfolio',
+          isGhostfolioNg: _isGhostfolioNg,
+          sessionLease: _sessionLease,
+          client: widget.portfolioClient,
+          onSignOut: _logout,
+          themeMode: widget.themeMode,
+          onThemeChanged: widget.onThemeChanged,
         ),
       );
     }
@@ -402,4 +401,34 @@ class _SessionGateState extends State<SessionGate> {
       }),
     );
   }
+}
+
+/// The identity and back dispatcher live exactly as long as this session lease.
+class _SessionNavigator extends StatefulWidget {
+  const _SessionNavigator({
+    super.key,
+    required this.lease,
+    required this.builder,
+  });
+  final ActivitySessionLease lease;
+  final WidgetBuilder builder;
+  @override
+  State<_SessionNavigator> createState() => _SessionNavigatorState();
+}
+
+class _SessionNavigatorState extends State<_SessionNavigator> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  @override
+  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) {
+      if (!mounted || !widget.lease.isValid) return;
+      // maybePop honors the active route's PopScope, including shell history
+      // on its initial route and pending mutation guards on pushed routes.
+      _navigatorKey.currentState?.maybePop(result);
+    },
+    child: Navigator(
+      key: _navigatorKey,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(builder: widget.builder),
+    ),
+  );
 }
