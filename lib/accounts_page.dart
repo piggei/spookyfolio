@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'balance_management_service.dart';
 import 'account_balance_color.dart';
 
@@ -224,13 +225,11 @@ class _AccountsPageState extends State<AccountsPage> {
     }
   }
 
-  String _amount(double? value, String? currency) {
-    if (value == null) return 'Not available';
-    return '${value.toStringAsFixed(2)}${currency == null || currency.isEmpty ? '' : ' $currency'}';
-  }
+  String _amount(BuildContext context, double? value, String? currency) =>
+      DisplayFormat.of(context).money(value, currency);
 
-  String _allocation(double? value) =>
-      value == null ? 'Not available' : '${(value * 100).toStringAsFixed(2)}%';
+  String _allocation(BuildContext context, double? value) =>
+      DisplayFormat.of(context).percent(value);
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +323,7 @@ class _AccountsPageState extends State<AccountsPage> {
                         if (account.balance != null)
                           _metric(
                             'Cash balance',
-                            _amount(account.balance, account.currency),
+                            _amount(context, account.balance, account.currency),
                             color: accountBalanceColor(
                               context,
                               account.balance,
@@ -333,12 +332,16 @@ class _AccountsPageState extends State<AccountsPage> {
                         if (account.value != null)
                           _metric(
                             'Holdings value',
-                            _amount(account.value, widget.baseCurrency),
+                            _amount(
+                              context,
+                              account.value,
+                              widget.baseCurrency,
+                            ),
                           ),
                         if (account.allocation != null)
                           _metric(
                             'Portfolio allocation',
-                            _allocation(account.allocation),
+                            _allocation(context, account.allocation),
                           ),
                         if (account.activitiesCount != null)
                           _metric(
@@ -348,12 +351,20 @@ class _AccountsPageState extends State<AccountsPage> {
                         if (account.dividends != null)
                           _metric(
                             'Dividends',
-                            _amount(account.dividends, widget.baseCurrency),
+                            _amount(
+                              context,
+                              account.dividends,
+                              widget.baseCurrency,
+                            ),
                           ),
                         if (account.interest != null)
                           _metric(
                             'Interest',
-                            _amount(account.interest, widget.baseCurrency),
+                            _amount(
+                              context,
+                              account.interest,
+                              widget.baseCurrency,
+                            ),
                           ),
                         const SizedBox(height: 6),
                       ],

@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -212,6 +214,10 @@ void main() {
     expect(find.byType(ActivityCreateFlow), findsOneWidget);
     expect(payloads, isEmpty);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -219,6 +225,10 @@ void main() {
     expect(client.authorizations, 1);
     expect(client.reads, 1);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     expect(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
       findsOneWidget,
@@ -228,6 +238,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(payloads, hasLength(1));
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );
@@ -245,8 +259,16 @@ void main() {
     expect(confirmedPayload.remove('cashRevisions'), {_account: 7});
     expect(confirmedPayload, originalPayload);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 

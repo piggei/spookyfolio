@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account_balance_color.dart';
@@ -184,20 +186,24 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                           _context.account.name,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        row('Date', _date),
+                        row('Date', DisplayFormat.of(context).date(_date)),
                         row('Currency', currency),
                         if (!_delete)
                           row(
                             'Previously recorded balance',
                             old == null
                                 ? 'No recorded balance'
-                                : '${formatActivityNumber(old)} $currency',
+                                : DisplayFormat.of(context)
+                                      .money(old, currency, detailed: true),
                             balance: old,
                             money: true,
                           ),
                         row(
                           _delete ? 'Balance' : 'New balance',
-                          value == null ? 'Not available' : '$value $currency',
+                          value == null
+                              ? 'Not available'
+                              : DisplayFormat.of(context)
+                                    .money(value, currency, detailed: true),
                           balance: value,
                           money: true,
                         ),

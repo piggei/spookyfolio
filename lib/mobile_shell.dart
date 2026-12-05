@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'balance_management_service.dart';
 import 'cash_service.dart';
 
@@ -652,12 +653,12 @@ class _MobileShellState extends State<MobileShell> {
         const Text('Portfolio value'),
         const SizedBox(height: 4),
         Text(
-          _money(value, currency),
+          _money(context, value, currency),
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 5),
         Text(
-          '${_percentage(performance)}  ·  ${method ?? 'Return'} incl. currency effect',
+          '${_percentage(context, performance)}  ·  ${method ?? 'Return'} incl. currency effect',
           style: TextStyle(color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 18),
@@ -684,27 +685,32 @@ class _MobileShellState extends State<MobileShell> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _tile('Change incl. FX', _money(delta, currency), width),
-                _tile('Return incl. FX', _percentage(performance), width),
+                _tile(
+                  'Change incl. FX',
+                  _money(context, delta, currency),
+                  width,
+                ),
+                _tile(
+                  'Return incl. FX',
+                  _percentage(context, performance),
+                  width,
+                ),
                 if (data.details.investedValue != null)
                   _tile(
                     'Invested',
-                    _money(data.details.investedValue, currency),
+                    _money(context, data.details.investedValue, currency),
                     width,
                   ),
                 if (data.details.cash != null)
-                  _tile('Cash', _money(data.details.cash, currency), width),
+                  _tile(
+                    'Cash',
+                    _money(context, data.details.cash, currency),
+                    width,
+                  ),
               ],
             );
           },
         ),
-        if (data.details.hasError) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'Ghostfolio reports incomplete portfolio data.',
-            style: TextStyle(color: Colors.orangeAccent),
-          ),
-        ],
       ],
     );
 
@@ -900,12 +906,11 @@ class _Snapshot {
   final String range;
 }
 
-String _money(double? amount, String currency) => amount == null
-    ? 'Not available'
-    : '${amount.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
+String _money(BuildContext context, double? amount, String currency) =>
+    DisplayFormat.of(context).money(amount, currency);
 
-String _percentage(double? ratio) =>
-    ratio == null ? 'Not available' : '${(ratio * 100).toStringAsFixed(2)}%';
+String _percentage(BuildContext context, double? ratio) =>
+    DisplayFormat.of(context).percent(ratio);
 
 enum _Destination {
   overview('Overview', Icons.dashboard_outlined),

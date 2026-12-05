@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:collection';
 
 import 'activity_write_models.dart';
@@ -34,21 +36,11 @@ class ActivityCreateReviewPage extends StatelessWidget {
       ? formatActivityNumber(value)
       : value.toString();
 
-  String _date(Object? value) {
-    if (value == null) return 'Not specified';
+  String _date(BuildContext context, Object? value) =>
+      DisplayFormat.of(context).date(value);
 
-    final parsed = DateTime.tryParse(value.toString());
-    if (parsed == null) return value.toString();
-
-    return '${parsed.day.toString().padLeft(2, '0')}/'
-        '${parsed.month.toString().padLeft(2, '0')}/'
-        '${parsed.year}';
-  }
-
-  String _money(Object? value, String currency) {
-    if (value == null) return 'Not specified';
-    return '${_value(value)}${currency.isEmpty ? '' : ' $currency'}';
-  }
+  String _money(BuildContext context, Object? value, String currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
   String _multiplyAmounts(Object? left, Object? right) {
     if (left == null || right == null) return 'Not specified';
@@ -139,13 +131,15 @@ class ActivityCreateReviewPage extends StatelessWidget {
 
     final headline = symbol;
     final primaryAmount = type == 'FEE'
-        ? _money(payload['fee'], currency)
+        ? _money(context, payload['fee'], currency)
         : type == 'INTEREST'
         ? _money(
+            context,
             _multiplyAmounts(payload['quantity'], payload['unitPrice']),
             currency,
           )
         : _money(
+            context,
             _multiplyAmounts(payload['quantity'], payload['unitPrice']),
             currency,
           );
@@ -153,133 +147,147 @@ class ActivityCreateReviewPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: SafeArea(
-        child: Column(
+        child: ListView(
+          key: const ValueKey('activity-create-review'),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            Expanded(
-              child: ListView(
-                key: const ValueKey('activity-create-review'),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                children: [
-                  Card(
-                    key: const ValueKey('activity-review-card'),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            headline,
-                            key: const ValueKey('activity-review-headline'),
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            type,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            primaryAmount,
-                            key: const ValueKey(
-                              'activity-review-primary-amount',
-                            ),
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
+            Card(
+              key: const ValueKey('activity-review-card'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      headline,
+                      key: const ValueKey('activity-review-headline'),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(type, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                    Text(
+                      primaryAmount,
+                      key: const ValueKey('activity-review-primary-amount'),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
 
-                          _sectionTitle(context, 'Transaction'),
-                          _metric('Date', _date(payload['date'])),
-                          if (isManual) ...[
-                            _metric('Description', symbol),
-                            _metric('Currency', currency),
-                            if (type == 'FEE')
-                              _metric(
-                                'Amount',
-                                _money(payload['fee'], currency),
-                              ),
-                            if (type == 'INTEREST') ...[
-                              _metric('Quantity', _value(payload['quantity'])),
-                              _metric(
-                                'Unit price',
-                                _money(payload['unitPrice'], currency),
-                              ),
-                              if (payload['fee'] != null)
-                                _metric(
-                                  'Fee',
-                                  _money(payload['fee'], currency),
-                                ),
-                            ],
-                            if (type == 'FEE' &&
-                                financial != null &&
-                                financial.grossValue != '0') ...[
-                              _metric('Quantity', _value(payload['quantity'])),
-                              _metric(
-                                'Unit price',
-                                _money(payload['unitPrice'], currency),
-                              ),
-                              _metric(
-                                'Gross value',
-                                '${financial.grossValue} $currency',
-                              ),
-                            ],
-                          ] else ...[
-                            _metric('Symbol', symbol),
-                            _metric('Currency', currency),
-                            _metric('Quantity', _value(payload['quantity'])),
-                            _metric(
-                              type == 'DIVIDEND'
-                                  ? 'Gross dividend per unit'
-                                  : 'Unit price',
-                              _money(payload['unitPrice'], currency),
-                            ),
-                            if (payload['fee'] != null)
-                              _metric('Fee', _money(payload['fee'], currency)),
-                          ],
-                          if (payload['tax'] != null)
-                            _metric('Tax', _money(payload['tax'], currency)),
-                          if (financial != null)
-                            _metric(
-                              financial.label,
-                              '${financial.amount} ${financial.currency}',
-                            ),
-                          _metric('Account', accountName ?? 'No account'),
+                    _sectionTitle(context, 'Transaction'),
+                    _metric('Date', _date(context, payload['date'])),
+                    if (isManual) ...[
+                      _metric('Description', symbol),
+                      _metric('Currency', currency),
+                      if (type == 'FEE')
+                        _metric(
+                          'Amount',
+                          _money(context, payload['fee'], currency),
+                        ),
+                      if (type == 'INTEREST') ...[
+                        _metric(
+                          'Quantity',
+                          DisplayFormat.of(context)
+                              .quantity(payload['quantity']),
+                        ),
+                        _metric(
+                          'Unit price',
+                          DisplayFormat.of(context)
+                              .price(payload['unitPrice'], currency),
+                        ),
+                        if (payload['fee'] != null)
                           _metric(
-                            'Update Cash Balance',
-                            cashUpdateDescription ??
-                                (payload['updateAccountBalance'] == true
-                                    ? 'Yes'
-                                    : 'No'),
+                            'Fee',
+                            _money(context, payload['fee'], currency),
                           ),
-
-                          if (payload['comment'] != null) ...[
-                            _sectionTitle(context, 'Notes'),
-                            Text(
-                              payload['comment'] == ''
-                                  ? 'Removed'
-                                  : payload['comment'].toString(),
-                            ),
-                          ],
-                        ],
+                      ],
+                      if (type == 'FEE' &&
+                          financial != null &&
+                          financial.grossValue != '0') ...[
+                        _metric(
+                          'Quantity',
+                          DisplayFormat.of(context)
+                              .quantity(payload['quantity']),
+                        ),
+                        _metric(
+                          'Unit price',
+                          DisplayFormat.of(context)
+                              .price(payload['unitPrice'], currency),
+                        ),
+                        _metric(
+                          'Gross value',
+                          DisplayFormat.of(context).money(
+                            financial.grossValue,
+                            currency,
+                            detailed: true,
+                          ),
+                        ),
+                      ],
+                    ] else ...[
+                      _metric('Symbol', symbol),
+                      _metric('Currency', currency),
+                      _metric(
+                        'Quantity',
+                        DisplayFormat.of(context).quantity(payload['quantity']),
                       ),
+                      _metric(
+                        type == 'DIVIDEND'
+                            ? 'Gross dividend per unit'
+                            : 'Unit price',
+                        DisplayFormat.of(context)
+                            .price(payload['unitPrice'], currency),
+                      ),
+                      if (payload['fee'] != null)
+                        _metric(
+                          'Fee',
+                          _money(context, payload['fee'], currency),
+                        ),
+                    ],
+                    if (payload['tax'] != null)
+                      _metric('Tax', _money(context, payload['tax'], currency)),
+                    if (financial != null)
+                      _metric(
+                        financial.label,
+                        DisplayFormat.of(context).money(
+                          financial.amount,
+                          financial.currency,
+                          detailed: true,
+                        ),
+                      ),
+                    _metric('Account', accountName ?? 'No account'),
+                    _metric(
+                      'Update Cash Balance',
+                      cashUpdateDescription ??
+                          (payload['updateAccountBalance'] == true
+                              ? 'Yes'
+                              : 'No'),
                     ),
-                  ),
 
-                  if (showBackToEditor) ...[
-                    const SizedBox(height: 20),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Back to editor'),
-                    ),
+                    if (payload['comment'] != null) ...[
+                      _sectionTitle(context, 'Notes'),
+                      Text(
+                        payload['comment'] == ''
+                            ? 'Removed'
+                            : payload['comment'].toString(),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
+
             ?statusContent,
+            const SizedBox(height: 20),
+            if (showBackToEditor) ...[
+              OutlinedButton(
+                key: const ValueKey('activity-review-back'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Back to editor'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            ?bottomActions,
           ],
         ),
       ),
-      bottomNavigationBar: bottomActions == null
-          ? null
-          : SafeArea(top: false, child: bottomActions!),
     );
   }
 }

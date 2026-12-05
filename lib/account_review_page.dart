@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'account_balance_color.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +7,6 @@ import 'account_management_service.dart';
 import 'account_write_client.dart';
 import 'account_write_models.dart';
 import 'activity_session_lease.dart';
-import 'activity_write_models.dart';
 import 'portfolio_client.dart';
 import 'cash_service.dart';
 import 'cash_client.dart';
@@ -382,10 +382,18 @@ class AccountReviewPageState extends State<AccountReviewPage> {
                               ? (_operation == 'update'
                                     ? 'Unchanged'
                                     : 'Not set')
-                              : '${request.balance} ${request.currency}'
+                              : DisplayFormat.of(context).money(
+                                  request.balance,
+                                  request.currency,
+                                  detailed: true,
+                                )
                         : original!.balance == null
                         ? 'Not available'
-                        : '${formatActivityNumber(original.balance!)} ${original.currency}',
+                        : DisplayFormat.of(context).money(
+                            original.balance,
+                            original.currency,
+                            detailed: true,
+                          ),
                     color: accountBalanceColor(
                       context,
                       request != null ? request.balance : original?.balance,
@@ -489,45 +497,18 @@ class AccountReviewPageState extends State<AccountReviewPage> {
       child: Scaffold(
         appBar: AppBar(title: Text(title)),
         body: SafeArea(
-          child: _delete
-              ? ListView(
-                  padding: const EdgeInsets.all(20),
-                  children: [
-                    ?summary,
-                    const SizedBox(height: 20),
-                    status,
-                    const SizedBox(height: 24),
-                    if (back != null) ...[back, const SizedBox(height: 8)],
-                    ?action,
-                  ],
-                )
-              : Column(
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                        children: [
-                          ?summary,
-                          if (back != null) ...[
-                            const SizedBox(height: 20),
-                            back,
-                          ],
-                        ],
-                      ),
-                    ),
-                    Padding(padding: const EdgeInsets.all(16), child: status),
-                  ],
-                ),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              ?summary,
+              const SizedBox(height: 20),
+              status,
+              const SizedBox(height: 20),
+              if (back != null) ...[back, const SizedBox(height: 8)],
+              ?action,
+            ],
+          ),
         ),
-        bottomNavigationBar: !_delete && action != null
-            ? SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SizedBox(width: double.infinity, child: action),
-                ),
-              )
-            : null,
       ),
     );
   }

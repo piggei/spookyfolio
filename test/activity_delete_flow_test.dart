@@ -173,9 +173,9 @@ void main() {
     expect(find.text('Portfolio ETF'), findsOneWidget);
     expect(find.text('VWCE.MI'), findsOneWidget);
     expect(find.text('BUY'), findsOneWidget);
-    expect(find.text('28/11/2026'), findsOneWidget);
+    expect(find.text('11/28/2026'), findsOneWidget);
     expect(find.text('3.125'), findsOneWidget);
-    expect(find.text('99.123456 EUR'), findsOneWidget);
+    expect(find.text('99.1235 EUR'), findsOneWidget);
     expect(find.text('1.25 EUR'), findsOneWidget);
     expect(find.text('0.75 EUR'), findsOneWidget);
     expect(find.text('Brokerage'), findsOneWidget);
@@ -231,7 +231,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('FEE'), findsWidgets);
-    expect(find.text('28/11/2026'), findsOneWidget);
+    expect(find.text('11/28/2026'), findsOneWidget);
     expect(find.text('Quantity'), findsNothing);
     expect(find.text('Unit price'), findsNothing);
     expect(find.text('Activity value'), findsNothing);
@@ -271,7 +271,7 @@ void main() {
     );
     expect(find.text('DEPOSIT'), findsWidgets);
     expect(find.text('100.5'), findsOneWidget);
-    expect(find.text('100.5 USD'), findsOneWidget);
+    expect(find.text('100.50 USD'), findsOneWidget);
     expect(find.text('Cash Account'), findsOneWidget);
     expect(service.calls, 0);
     expect(tester.takeException(), isNull);

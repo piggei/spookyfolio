@@ -145,6 +145,11 @@ Future<void> transactions(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Finder marketPrice(String value) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics && widget.properties.label == 'Market price: $value',
+);
+
 void main() {
   testWidgets('Asset gesture ignores metadata from an expired session', (
     tester,
@@ -217,7 +222,7 @@ void main() {
     (tester) async {
       final api = RefreshHoldings();
       await mount(tester, api);
-      expect(find.text('1000.00 EUR'), findsOneWidget);
+      expect(find.text('1,000.00 EUR'), findsOneWidget);
       api.pendingSnapshot = Completer();
       api.pendingDetail = Completer();
       await pull(tester, 'holding-analysis-tab');
@@ -233,14 +238,14 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('20.00 USD'), findsNothing);
-      expect(find.text('1000.00 EUR'), findsOneWidget);
+      expect(marketPrice('20.00 USD'), findsNothing);
+      expect(find.text('1,000.00 EUR'), findsOneWidget);
       api.pendingSnapshot!.complete(snapshot());
       await tester.pumpAndSettle();
-      expect(find.text('2000.00 EUR'), findsOneWidget);
+      expect(find.text('2,000.00 EUR'), findsOneWidget);
       expect(find.text('75.00%'), findsOneWidget);
       expect(find.text('20.00%'), findsOneWidget);
-      expect(find.text('20.00 USD'), findsOneWidget);
+      expect(marketPrice('20.00 USD'), findsOneWidget);
       expect(find.byType(RefreshProgressIndicator), findsNothing);
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 0);
       expect(api.contexts, [
@@ -274,7 +279,7 @@ void main() {
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
       await tester.tap(find.text('Analysis').first);
       await tester.pumpAndSettle();
-      expect(find.text('2000.00 EUR'), findsOneWidget);
+      expect(find.text('2,000.00 EUR'), findsOneWidget);
       expect(api.details, 2);
     },
   );
@@ -289,15 +294,15 @@ void main() {
         const PortfolioApiException('Offline'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1000.00 EUR'), findsOneWidget);
-      expect(find.text('10.00 USD'), findsOneWidget);
-      expect(find.text('20.00 USD'), findsNothing);
+      expect(find.text('1,000.00 EUR'), findsOneWidget);
+      expect(marketPrice('10.00 USD'), findsOneWidget);
+      expect(marketPrice('20.00 USD'), findsNothing);
       expect(find.byType(RefreshProgressIndicator), findsNothing);
       api.pendingSnapshot = null;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.text('2000.00 EUR'), findsOneWidget);
-      expect(find.text('20.00 USD'), findsOneWidget);
+      expect(find.text('2,000.00 EUR'), findsOneWidget);
+      expect(marketPrice('20.00 USD'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -318,7 +323,7 @@ void main() {
         find.text('This position is no longer in the portfolio.'),
         findsOneWidget,
       );
-      expect(find.text('1000.00 EUR'), findsNothing);
+      expect(find.text('1,000.00 EUR'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -339,8 +344,8 @@ void main() {
         const HoldingDetailData(marketPrice: 999, assetCurrency: 'USD'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('999.00 USD'), findsNothing);
-      expect(find.text('1000.00 EUR'), findsOneWidget);
+      expect(marketPrice('999.00 USD'), findsNothing);
+      expect(find.text('1,000.00 EUR'), findsOneWidget);
       final disposed = api.pendingSnapshot = Completer();
       await pull(tester, 'holding-analysis-tab');
       await tester.pumpWidget(const SizedBox());
@@ -358,11 +363,11 @@ void main() {
       await pull(tester, 'holding-cash-page');
       expect(api.details, 0);
       expect(api.snapshots, 1);
-      expect(find.text('1000.00 EUR'), findsOneWidget);
+      expect(find.text('1,000.00 EUR'), findsOneWidget);
       expect(find.byType(RefreshProgressIndicator), findsOneWidget);
       api.pendingSnapshot!.complete(snapshot(cashOnly: true));
       await tester.pumpAndSettle();
-      expect(find.text('2000.00 EUR'), findsOneWidget);
+      expect(find.text('2,000.00 EUR'), findsOneWidget);
       expect(find.text('75.00%'), findsOneWidget);
       expect(find.byType(TabBar), findsNothing);
       expect(api.details, 0);
@@ -377,12 +382,12 @@ void main() {
     await pull(tester, 'holding-cash-page');
     api.pendingSnapshot!.completeError(const PortfolioApiException('Offline'));
     await tester.pumpAndSettle();
-    expect(find.text('1000.00 EUR'), findsOneWidget);
+    expect(find.text('1,000.00 EUR'), findsOneWidget);
     expect(find.byType(RefreshProgressIndicator), findsNothing);
     api.pendingSnapshot = null;
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('2000.00 EUR'), findsOneWidget);
+    expect(find.text('2,000.00 EUR'), findsOneWidget);
     final old = api.pendingSnapshot = Completer();
     await pull(tester, 'holding-cash-page');
     api.pendingSnapshot = null;
@@ -390,7 +395,7 @@ void main() {
     await tester.pumpAndSettle();
     old.complete(snapshot(cashOnly: true));
     await tester.pumpAndSettle();
-    expect(find.text('1000.00 EUR'), findsOneWidget);
+    expect(find.text('1,000.00 EUR'), findsOneWidget);
     expect(api.details, 0);
     expect(tester.takeException(), isNull);
   });

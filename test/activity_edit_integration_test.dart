@@ -467,9 +467,9 @@ void main() {
       find.descendant(of: symbolRow, matching: find.text('VWCE.MI')),
       findsOneWidget,
     );
-    expect(find.text('28/11/2026'), findsOneWidget);
+    expect(find.text('11/28/2026'), findsOneWidget);
     expect(find.text('3.125'), findsOneWidget);
-    expect(find.text('99 EUR'), findsOneWidget);
+    expect(find.text('99.00 EUR'), findsOneWidget);
     expect(find.text('1.25 EUR'), findsOneWidget);
     expect(find.text('Brokerage'), findsOneWidget);
     expect(find.text('309.375 EUR'), findsOneWidget);
@@ -646,7 +646,7 @@ void main() {
     expect(backend.feedReads, 1);
     expect(backend.feedOffsets, [0]);
     expect(backend.writes, 0);
-    expect(find.text('Quantity: 3.0000'), findsOneWidget);
+    expect(find.text('Quantity: 3'), findsOneWidget);
 
     await tester.tap(find.byType(ActivityCard).first);
     await tester.pumpAndSettle();
@@ -680,8 +680,8 @@ void main() {
     expect(find.text('Edit activity'), findsNothing);
     expect(find.byKey(const ValueKey('activity-update-done')), findsNothing);
 
-    expect(find.text('Quantity: 4.0000'), findsOneWidget);
-    expect(find.text('Quantity: 3.0000'), findsNothing);
+    expect(find.text('Quantity: 4'), findsOneWidget);
+    expect(find.text('Quantity: 3'), findsNothing);
     expect(backend.feedReads, 2);
     expect(tester.takeException(), isNull);
   });
@@ -702,7 +702,7 @@ void main() {
     await changeQuantity(tester);
     await openReview(tester);
 
-    expect(find.text('396 EUR'), findsOneWidget);
+    expect(find.text('396.00 EUR'), findsOneWidget);
     expect(backend.writes, 0);
 
     await tester.tap(find.byKey(const ValueKey('activity-update-save')));

@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +101,7 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
               ),
               child: CustomPaint(
                 painter: _PricePainter(
+                  format: DisplayFormat.of(context),
                   points: visible,
                   selectedIndex: selectedIndex,
                   marketColor: marketColor,
@@ -119,9 +122,9 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
           )
         else
           Text(
-            '${_date(selected.date)}  ·  '
-            'Market: ${_amount(selected.marketPrice, widget.currency)}  ·  '
-            'Cost: ${_amount(selected.averagePrice, widget.currency)}',
+            '${DisplayFormat.of(context).date(selected.date)}  ·  '
+            'Market: ${DisplayFormat.of(context).price(selected.marketPrice, widget.currency)}  ·  '
+            'Cost: ${DisplayFormat.of(context).price(selected.averagePrice, widget.currency)}',
             key: const ValueKey('holding-price-selected'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium,
@@ -147,15 +150,9 @@ class _Legend extends StatelessWidget {
   );
 }
 
-String _date(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-String _amount(double? value, String currency) =>
-    value == null ? '—' : '${value.toStringAsFixed(2)} $currency';
-
 class _PricePainter extends CustomPainter {
   const _PricePainter({
+    required this.format,
     required this.points,
     required this.selectedIndex,
     required this.marketColor,
@@ -164,6 +161,7 @@ class _PricePainter extends CustomPainter {
     required this.labelColor,
   });
 
+  final DisplayFormat format;
   final List<HoldingPricePoint> points;
   final int? selectedIndex;
   final Color marketColor;
@@ -227,11 +225,11 @@ class _PricePainter extends CustomPainter {
         Offset(size.width - right, yy),
         gridPaint,
       );
-      label(value.toStringAsFixed(2), Offset(0, yy - 7));
+      label(format.quantity(value), Offset(0, yy - 7));
     }
-    label(_date(points.first.date), Offset(left, size.height - 14));
+    label(format.date(points.first.date), Offset(left, size.height - 14));
     label(
-      _date(points.last.date),
+      format.date(points.last.date),
       Offset(size.width - right, size.height - 14),
       rightAlign: true,
     );
@@ -287,6 +285,7 @@ class _PricePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PricePainter old) =>
+      format.locale != old.format.locale ||
       !identical(old.points, points) ||
       old.selectedIndex != selectedIndex ||
       old.marketColor != marketColor ||

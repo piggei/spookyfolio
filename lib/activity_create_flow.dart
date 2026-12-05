@@ -333,7 +333,7 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
         ),
         bottomActions: (completed || canSave || canConfirmCash)
             ? Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.zero,
                 child: SizedBox(
                   width: double.infinity,
                   child: completed

@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -1583,6 +1585,10 @@ void main() {
 
     expect(identical(flow.sessionLease, oldLease), isTrue);
     expect(flow.payload['fee'], 2.5);
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
 
     // Simulate SessionGate replacing the authenticated session.

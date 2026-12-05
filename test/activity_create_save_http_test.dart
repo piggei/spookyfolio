@@ -94,7 +94,12 @@ void main() {
       ),
     );
 
-    // Building the review must never authorize or write.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('activity-create-save')),
+      200,
+    );
+    await tester.pumpAndSettle();
+    // Building or scrolling the review must never authorize or write.
     expect(profileReads, 0);
     expect(writes, 0);
     expect(find.text('Activity validated. Ready to save.'), findsOneWidget);

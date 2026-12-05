@@ -135,7 +135,7 @@ void main() {
   });
   for (final type in ['BUY', 'SELL', 'DIVIDEND', 'INTEREST']) {
     testWidgets(
-      'Shared $type card orders date type economic amount charges and instrument without technical ID',
+      'Shared $type card orders identity charges and final amount without technical ID',
       (tester) async {
         var opens = 0;
         final a = PortfolioActivity(
@@ -161,12 +161,12 @@ void main() {
         );
         fixes.ordered(tester, [
           find.byKey(const ValueKey('activity-card-header')),
-          find.byKey(const ValueKey('activity-card-economic')),
-          find.byKey(const ValueKey('activity-card-charges')),
           find.byKey(const ValueKey('activity-card-instrument')),
+          find.byKey(const ValueKey('activity-card-charges')),
+          find.byKey(const ValueKey('activity-card-economic')),
         ]);
         expect(
-          tester.getTopLeft(find.text('02/01/2026')).dx,
+          tester.getTopLeft(find.text('1/2/2026')).dx,
           lessThan(tester.getTopLeft(find.text(type)).dx),
         );
         expect(find.text('technical-activity-id'), findsNothing);

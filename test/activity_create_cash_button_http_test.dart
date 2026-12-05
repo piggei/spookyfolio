@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -115,6 +117,10 @@ void main() {
     expect(writes, 0);
     expect(profileReads, 0);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
 
     expect(
@@ -122,6 +128,10 @@ void main() {
       findsNothing,
     );
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -136,12 +146,20 @@ void main() {
 
     expect(find.byKey(const ValueKey('activity-create-save')), findsNothing);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     expect(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
       findsOneWidget,
     );
 
     // Explicit user confirmation starts the second POST.
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-confirm-cash')),
+    );
     await tester.tap(
       find.byKey(const ValueKey('activity-create-confirm-cash')),
     );

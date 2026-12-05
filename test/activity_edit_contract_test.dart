@@ -163,8 +163,8 @@ void main() {
         await mount(tester, api);
         await tester.enterText(field('Notes (optional)'), 'Changed note');
         await review(tester);
-        expect(find.text('297 $expected'), findsOneWidget);
-        expect(find.text('99 $expected'), findsOneWidget);
+        expect(find.text('297.00 $expected'), findsOneWidget);
+        expect(find.text('99.00 $expected'), findsOneWidget);
         expect(api.writes, isEmpty);
         await save(tester);
         expect(api.writes.single, containsPair('currency', expected));
@@ -228,7 +228,7 @@ void main() {
         if (ng) await tester.enterText(field('Tax (optional)'), '0.125');
         await review(tester);
         expect(find.text('Other account'), findsOneWidget);
-        expect(find.text('297 EUR'), findsOneWidget);
+        expect(find.text('297.00 EUR'), findsOneWidget);
         if (ng) expect(find.text('0.125 EUR'), findsOneWidget);
         await save(tester);
         expect(api.writes.single['accountId'], otherAccountId);
@@ -257,7 +257,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Removed'), findsOneWidget);
-      if (ng) expect(find.text('0 EUR'), findsOneWidget);
+      if (ng) expect(find.text('0.00 EUR'), findsOneWidget);
       await save(tester);
       expect(api.writes.single.containsKey('accountId'), isTrue);
       expect(api.writes.single['accountId'], isNull);
@@ -317,10 +317,10 @@ void main() {
             findsOneWidget,
           );
           final gross = change == 'quantity'
-              ? '346.5'
+              ? '346.50'
               : change == 'price'
               ? '300.375'
-              : '297';
+              : '297.00';
           expect(
             tester
                 .widget<Text>(
@@ -329,7 +329,10 @@ void main() {
                 .data,
             '$gross $expected',
           );
-          expect(find.text('$price $expected'), findsOneWidget);
+          expect(
+            find.text('${change == 'price' ? '100.125' : '99.00'} $expected'),
+            findsOneWidget,
+          );
           expect(find.text('1.25 $expected'), findsOneWidget);
           if (ng) expect(find.text('0.75 $expected'), findsOneWidget);
           expect(api.writes, isEmpty);

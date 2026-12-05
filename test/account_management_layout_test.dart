@@ -152,30 +152,29 @@ void main() {
           tester.getSize(back).width,
           closeTo(tester.getSize(action).width, 0.1),
         );
-        if (operation == 'delete') {
-          final list = tester.widget<ListView>(find.byType(ListView));
-          final children =
-              (list.childrenDelegate as SliverChildListDelegate).children;
-          expect(
-            children.indexOf(tester.widget(back)),
-            lessThan(children.indexOf(tester.widget(action))),
-          );
-          expect(
-            tester.getTopLeft(action).dy - tester.getBottomLeft(back).dy,
-            closeTo(8, 0.1),
-          );
-        } else {
-          expect(
-            find.ancestor(of: action, matching: find.byType(SafeArea)),
-            findsWidgets,
-          );
-          expect(
-            tester
-                .widget<Scaffold>(find.byType(Scaffold).last)
-                .bottomNavigationBar,
-            isNotNull,
-          );
-        }
+        final list = tester.widget<ListView>(find.byType(ListView));
+        final children =
+            (list.childrenDelegate as SliverChildListDelegate).children;
+        expect(
+          children.indexOf(tester.widget(back)),
+          lessThan(children.indexOf(tester.widget(action))),
+        );
+        expect(
+          tester.getTopLeft(action).dy - tester.getBottomLeft(back).dy,
+          closeTo(8, .1),
+        );
+        expect(
+          tester
+              .getBottomLeft(find.byKey(const ValueKey('account-write-status')))
+              .dy,
+          lessThan(tester.getTopLeft(back).dy),
+        );
+        expect(
+          tester
+              .widget<Scaffold>(find.byType(Scaffold).last)
+              .bottomNavigationBar,
+          isNull,
+        );
         expect(writer.writes, 0);
         await ui.tapKey(tester, 'account-review-back');
         expect(find.byType(AccountReviewPage), findsNothing);

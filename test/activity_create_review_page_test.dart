@@ -30,10 +30,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    final content = find.byKey(const ValueKey('activity-create-review'));
+    final content = find.byKey(const ValueKey('activity-review-card'));
     final status = find.byKey(const ValueKey('test-review-status'));
     final save = find.byKey(const ValueKey('test-review-save'));
 
+    await tester.scrollUntilVisible(save, 200);
+    await tester.pumpAndSettle();
     expect(content, findsOneWidget);
     expect(status, findsOneWidget);
     expect(save, findsOneWidget);
@@ -78,8 +80,8 @@ void main() {
 
     expect(find.text('Review activity'), findsOneWidget);
     expect(find.text('VWCE.MI'), findsNWidgets(2));
-    expect(find.text('297 EUR'), findsOneWidget);
-    expect(find.text('99 EUR'), findsOneWidget);
+    expect(find.text('297.00 EUR'), findsOneWidget);
+    expect(find.text('99.00 EUR'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('0.75 EUR'),
@@ -122,8 +124,8 @@ void main() {
     payload['unitPrice'] = 999;
     await tester.pump();
 
-    expect(find.text('297 EUR'), findsOneWidget);
-    expect(find.text('999 EUR'), findsNothing);
+    expect(find.text('297.00 EUR'), findsOneWidget);
+    expect(find.text('999.00 EUR'), findsNothing);
   });
 
   testWidgets('FEE review displays description and amount', (tester) async {
@@ -150,7 +152,7 @@ void main() {
     expect(find.text('Custody fee'), findsNWidgets(2));
     expect(find.text('Description'), findsOneWidget);
     expect(find.text('Amount'), findsOneWidget);
-    expect(find.text('12.5 EUR'), findsNWidgets(3));
+    expect(find.text('12.50 EUR'), findsNWidgets(3));
     expect(find.text('Total cost'), findsOneWidget);
     expect(
       tester
@@ -158,7 +160,7 @@ void main() {
             find.byKey(const ValueKey('activity-review-primary-amount')),
           )
           .data,
-      '12.5 EUR',
+      '12.50 EUR',
     );
     expect(find.text('Quantity'), findsNothing);
     expect(find.text('Unit price'), findsNothing);
@@ -201,7 +203,7 @@ void main() {
             find.byKey(const ValueKey('activity-review-primary-amount')),
           )
           .data,
-      '0 EUR',
+      '0.00 EUR',
     );
     expect(find.text('Update Cash Balance'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
@@ -237,10 +239,10 @@ void main() {
             find.byKey(const ValueKey('activity-review-primary-amount')),
           )
           .data,
-      '2.5 EUR',
+      '2.50 EUR',
     );
     expect(find.text('Net dividend'), findsOneWidget);
-    expect(find.text('2.5 EUR'), findsNWidgets(2));
+    expect(find.text('2.50 EUR'), findsNWidgets(2));
     expect(find.text('0.25 EUR'), findsOneWidget);
   });
   testWidgets(
@@ -268,13 +270,13 @@ void main() {
               find.byKey(const ValueKey('activity-review-primary-amount')),
             )
             .data,
-        '7.5 GBp',
+        '7.50 GBp',
       );
-      expect(find.text('2.5 GBp'), findsOneWidget);
-      expect(find.text('6 GBp'), findsOneWidget);
+      expect(find.text('2.50 GBp'), findsOneWidget);
+      expect(find.text('6.00 GBp'), findsOneWidget);
       expect(find.text('Net interest'), findsOneWidget);
       expect(find.text('Fee'), findsOneWidget);
-      expect(find.text('1 GBp'), findsOneWidget);
+      expect(find.text('1.00 GBp'), findsOneWidget);
     },
   );
   testWidgets(
@@ -299,10 +301,10 @@ void main() {
       expect(find.text('Quantity'), findsOneWidget);
       expect(find.text('Unit price'), findsOneWidget);
       expect(find.text('Gross value'), findsOneWidget);
-      expect(find.text('7.5 GBp'), findsOneWidget);
-      expect(find.text('2.5 GBp'), findsOneWidget);
+      expect(find.text('7.50 GBp'), findsOneWidget);
+      expect(find.text('2.50 GBp'), findsOneWidget);
       expect(find.text('Total cost'), findsOneWidget);
-      expect(find.text('9 GBp'), findsOneWidget);
+      expect(find.text('9.00 GBp'), findsOneWidget);
       expect(find.text('Amount'), findsOneWidget);
       expect(find.text('Tax'), findsOneWidget);
     },

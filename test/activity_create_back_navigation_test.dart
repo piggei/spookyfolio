@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -215,8 +217,16 @@ void main() {
     expect(state.writeInProgress, isFalse);
     expect(state.navigationResult, ActivityEditorResult.created);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     expect(find.byKey(const ValueKey('activity-create-done')), findsOneWidget);
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-done')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-done')));
     await tester.pumpAndSettle();
 

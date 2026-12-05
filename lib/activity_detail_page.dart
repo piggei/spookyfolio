@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'activity_financial_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -283,24 +284,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
   void _refresh() => setState(_load);
 
-  String _number(double? value, {int digits = 2}) {
-    if (value == null) return 'Not available';
-    final fixed = value.toStringAsFixed(digits);
-    return double.tryParse(fixed) == value
-        ? fixed
-        : formatActivityNumber(value);
-  }
+  String _number(BuildContext context, double? value) =>
+      DisplayFormat.of(context).quantity(value);
 
-  String _money(double? value, String? currency) {
-    if (value == null) return 'Not available';
-    final amount = _number(value);
-    return currency == null || currency.isEmpty ? amount : '$amount $currency';
-  }
+  String _money(BuildContext context, double? value, String? currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
-  String _date(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/'
-      '${date.month.toString().padLeft(2, '0')}/'
-      '${date.year}';
+  String _date(BuildContext context, DateTime date) =>
+      DisplayFormat.of(context).date(date);
 
   Widget _metric(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
@@ -354,25 +345,25 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         Text(activity.type, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),
         Text(
-          _money(activity.value, currency),
+          _money(context, activity.value, currency),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 20),
         Text('Transaction', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        _metric('Date', _date(activity.date)),
+        _metric('Date', _date(context, activity.date)),
         _metric('Type', activity.type),
         if (activity.symbol != null) _metric('Symbol', activity.symbol!),
         if (activity.dataSource != null)
           _metric('Data source', activity.dataSource!),
         if (activity.isin != null) _metric('ISIN', activity.isin!),
-        _metric('Quantity', _number(activity.quantity, digits: 4)),
-        _metric('Unit price', _money(activity.unitPrice, currency)),
+        _metric('Quantity', _number(context, activity.quantity)),
+        _metric('Unit price', _money(context, activity.unitPrice, currency)),
         if (activity.fee != null)
-          _metric('Fee', _money(activity.fee, currency)),
+          _metric('Fee', _money(context, activity.fee, currency)),
         if (activity.tax != null)
-          _metric('Tax', _money(activity.tax, currency)),
-        _metric('Value', _money(activity.value, currency)),
+          _metric('Tax', _money(context, activity.tax, currency)),
+        _metric('Value', _money(context, activity.value, currency)),
         if (financial != null)
           _metric(financial.label, '${financial.amount} ${financial.currency}'),
         if (activity.accountName != null)
@@ -395,12 +386,18 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           if (activity.valueInBaseCurrency != null)
             _metric(
               'Value',
-              _money(activity.valueInBaseCurrency, baseCurrency),
+              _money(context, activity.valueInBaseCurrency, baseCurrency),
             ),
           if (activity.feeInBaseCurrency != null)
-            _metric('Fee', _money(activity.feeInBaseCurrency, baseCurrency)),
+            _metric(
+              'Fee',
+              _money(context, activity.feeInBaseCurrency, baseCurrency),
+            ),
           if (activity.taxInBaseCurrency != null)
-            _metric('Tax', _money(activity.taxInBaseCurrency, baseCurrency)),
+            _metric(
+              'Tax',
+              _money(context, activity.taxInBaseCurrency, baseCurrency),
+            ),
         ],
         if (activity.unitPriceInAssetProfileCurrency != null ||
             activity.feeInAssetProfileCurrency != null) ...[
@@ -410,12 +407,20 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           if (activity.unitPriceInAssetProfileCurrency != null)
             _metric(
               'Unit price',
-              _money(activity.unitPriceInAssetProfileCurrency, assetCurrency),
+              _money(
+                context,
+                activity.unitPriceInAssetProfileCurrency,
+                assetCurrency,
+              ),
             ),
           if (activity.feeInAssetProfileCurrency != null)
             _metric(
               'Fee',
-              _money(activity.feeInAssetProfileCurrency, assetCurrency),
+              _money(
+                context,
+                activity.feeInAssetProfileCurrency,
+                assetCurrency,
+              ),
             ),
         ],
         if (activity.createdAt != null || activity.updatedAt != null) ...[
@@ -423,9 +428,9 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           Text('Metadata', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           if (activity.createdAt != null)
-            _metric('Created', _date(activity.createdAt!)),
+            _metric('Created', _date(context, activity.createdAt!)),
           if (activity.updatedAt != null)
-            _metric('Updated', _date(activity.updatedAt!)),
+            _metric('Updated', _date(context, activity.updatedAt!)),
         ],
       ],
     );

@@ -104,8 +104,8 @@ void main() {
     expect(client.requests, 1);
     expect(find.text('Vanguard ETF'), findsOneWidget);
     expect(find.text('Activity value: 169.10 EUR'), findsOneWidget);
-    expect(find.text('Total cost: 169.1 EUR'), findsOneWidget);
-    expect(find.text('Quantity: 1.0000'), findsOneWidget);
+    expect(find.text('Total cost: 169.10 EUR'), findsOneWidget);
+    expect(find.text('Quantity: 1'), findsOneWidget);
   });
 
   testWidgets('draft editor requires an authenticated profile', (tester) async {

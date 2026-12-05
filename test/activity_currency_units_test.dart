@@ -207,8 +207,8 @@ void main() {
             await tester.ensureVisible(find.text('Review activity'));
             await tester.tap(find.text('Review activity'));
             await tester.pumpAndSettle();
-            expect(find.text('312.5 $currency'), findsOneWidget);
-            expect(find.text('100 $currency'), findsOneWidget);
+            expect(find.text('312.50 $currency'), findsOneWidget);
+            expect(find.text('100.00 $currency'), findsOneWidget);
             expect(find.text('1.25 $currency'), findsOneWidget);
             if (ng) expect(find.text('0.75 $currency'), findsOneWidget);
             expect(writes, isEmpty);
@@ -310,7 +310,7 @@ void main() {
         expect(find.text('0.75 $expected'), findsOneWidget);
         expect(find.text('312.50 $expected'), findsWidgets);
         final converted = currency == 'GBP'
-            ? '10000.00 GBp'
+            ? '10,000.00 GBp'
             : '1.00 $assetCurrency';
         await tester.scrollUntilVisible(
           find.text(converted),
@@ -359,10 +359,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('100 $expected'), findsOneWidget);
+        expect(find.text('100.00 $expected'), findsOneWidget);
         expect(find.text('1.25 $expected'), findsOneWidget);
         expect(find.text('0.75 $expected'), findsOneWidget);
-        expect(find.text('312.5 $expected'), findsOneWidget);
+        expect(find.text('312.50 $expected'), findsOneWidget);
         expect(writes, isEmpty);
         final confirm = find.byKey(const ValueKey('activity-delete-confirm'));
         await tester.ensureVisible(confirm);

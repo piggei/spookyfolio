@@ -1,3 +1,6 @@
+import 'aligned_price_rows.dart';
+import 'display_format.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'holding_detail_data.dart';
@@ -239,10 +242,17 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                         children: [
                           _Metric(
                             'Current value',
-                            _money(_holding.value, widget.baseCurrency),
+                            _money(
+                              context,
+                              _holding.value,
+                              widget.baseCurrency,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          _Metric('Allocation', _percent(_holding.allocation)),
+                          _Metric(
+                            'Allocation',
+                            _percent(context, _holding.allocation),
+                          ),
                           const SizedBox(height: 18),
                           Text(
                             _isCash ? 'Cash balance' : 'Position details',
@@ -368,9 +378,9 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
           Text(_holding.name, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 10),
           _SummaryStrip(
-            value: _money(_holding.value, widget.baseCurrency),
-            allocation: _percent(_holding.allocation),
-            performance: _percent(_holding.netPerformancePercent),
+            value: _money(context, _holding.value, widget.baseCurrency),
+            allocation: _percent(context, _holding.allocation),
+            performance: _percent(context, _holding.netPerformancePercent),
           ),
           const SizedBox(height: 18),
           if (item.history.isNotEmpty) ...[
@@ -384,47 +394,57 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
           ],
           Text('Prices', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 6),
-          _Line('Market price', _money(item.marketPrice, assetCurrency)),
-          _Line(
-            'Average purchase price',
-            _money(item.averagePrice, assetCurrency),
+          AlignedPriceRows(
+            prices: {
+              'Market price': item.marketPrice,
+              'Average purchase price': item.averagePrice,
+              'Minimum price': item.marketPriceMin,
+              'Maximum price': item.marketPriceMax,
+            },
+            currency: assetCurrency,
           ),
-          _Line('Minimum price', _money(item.marketPriceMin, assetCurrency)),
-          _Line('Maximum price', _money(item.marketPriceMax, assetCurrency)),
           const Divider(height: 30),
           Text(
             'Investment and returns',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
-          _Line('Quantity', _quantity(item.quantity)),
+          _Line('Quantity', _quantity(context, item.quantity)),
           _Line(
             'Invested incl. FX',
             _money(
+              context,
               item.investmentInBaseCurrencyWithCurrencyEffect,
               widget.baseCurrency,
             ),
           ),
           _Line(
             'Net performance',
-            _money(item.netPerformance, widget.baseCurrency),
+            _money(context, item.netPerformance, widget.baseCurrency),
           ),
           _Line(
             'Net performance incl. FX',
-            _money(item.netPerformanceWithCurrencyEffect, widget.baseCurrency),
+            _money(
+              context,
+              item.netPerformanceWithCurrencyEffect,
+              widget.baseCurrency,
+            ),
           ),
           _Line(
             'Return incl. FX',
-            _percent(item.netPerformancePercentWithCurrencyEffect),
+            _percent(context, item.netPerformancePercentWithCurrencyEffect),
           ),
-          _Line('Fees', _money(item.feeInBaseCurrency, widget.baseCurrency)),
+          _Line(
+            'Fees',
+            _money(context, item.feeInBaseCurrency, widget.baseCurrency),
+          ),
           _Line(
             'Dividends',
-            _money(item.dividendInBaseCurrency, widget.baseCurrency),
+            _money(context, item.dividendInBaseCurrency, widget.baseCurrency),
           ),
           _Line(
             'Dividend yield incl. FX',
-            _percent(item.dividendYieldPercentWithCurrencyEffect),
+            _percent(context, item.dividendYieldPercentWithCurrencyEffect),
           ),
         ],
       ),
@@ -470,7 +490,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
             'First activity',
             item.dateOfFirstActivity == null
                 ? 'Not available'
-                : _date(item.dateOfFirstActivity!),
+                : _date(context, item.dateOfFirstActivity!),
           ),
           _Line(
             'Transactions',
@@ -681,16 +701,14 @@ class _Line extends StatelessWidget {
   );
 }
 
-String _date(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _date(BuildContext context, DateTime date) =>
+    DisplayFormat.of(context).date(date);
 
-String _money(double? number, String currency) => number == null
-    ? 'Not available'
-    : '${number.toStringAsFixed(2)}${currency.isEmpty ? '' : ' $currency'}';
+String _money(BuildContext context, double? number, String currency) =>
+    DisplayFormat.of(context).money(number, currency);
 
-String _percent(double? number) =>
-    number == null ? 'Not available' : '${(number * 100).toStringAsFixed(2)}%';
+String _percent(BuildContext context, double? number) =>
+    DisplayFormat.of(context).percent(number);
 
-String _quantity(double? number) =>
-    number == null ? 'Not available' : number.toStringAsFixed(4);
+String _quantity(BuildContext context, double? number) =>
+    DisplayFormat.of(context).quantity(number);

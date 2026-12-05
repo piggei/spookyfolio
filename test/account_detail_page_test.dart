@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'account_detail_refresh_test.dart' show pull;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/account_detail_page.dart';
@@ -412,8 +414,8 @@ void main() {
     await tester.pumpWidget(detailApp(api));
     await tester.pumpAndSettle();
 
-    expect(find.text('1250.75 USD'), findsOneWidget);
-    expect(find.text('4321.25 EUR'), findsOneWidget);
+    expect(find.text('1,250.75 USD'), findsOneWidget);
+    expect(find.text('4,321.25 EUR'), findsOneWidget);
     expect(find.text('40.50 EUR'), findsOneWidget);
     expect(find.text('40.00%'), findsOneWidget);
     expect(find.text('Test Broker'), findsOneWidget);
@@ -440,7 +442,7 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.text('1000.25 USD'), findsOneWidget);
+    expect(find.text('1,000.25 USD'), findsOneWidget);
     expect(find.text('920.50 EUR'), findsOneWidget);
     expect(find.text('Opening balance'), findsOneWidget);
 
@@ -527,7 +529,8 @@ void main() {
     expect(api.activityCalls, 0);
 
     // Refresh Overview.
-    await tester.tap(find.byTooltip('Refresh account section'));
+    expect(find.byTooltip('Refresh account section'), findsNothing);
+    await pull(tester, 'account-detail-overview');
     await tester.pumpAndSettle();
 
     expect(api.detailCalls, 2);
@@ -540,7 +543,7 @@ void main() {
 
     expect(api.balanceCalls, 1);
 
-    await tester.tap(find.byTooltip('Refresh account section'));
+    await pull(tester, 'account-detail-balances');
     await tester.pumpAndSettle();
 
     expect(api.detailCalls, 2);
@@ -553,7 +556,7 @@ void main() {
 
     expect(api.activityCalls, 1);
 
-    await tester.tap(find.byTooltip('Refresh account section'));
+    await pull(tester, 'activity-page');
     await tester.pumpAndSettle();
 
     expect(api.detailCalls, 2);

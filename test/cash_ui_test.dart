@@ -272,7 +272,7 @@ void main() {
           isContextValid: () => true,
         ),
       );
-      expect(find.text('1745 EUR'), findsOneWidget);
+      expect(find.text('1,745.00 EUR'), findsOneWidget);
       expect(find.byTooltip('Edit Cash event'), findsNothing);
       expect(find.byTooltip('Delete Cash event'), findsNothing);
       expect(find.byTooltip('Add Cash operation'), findsOneWidget);

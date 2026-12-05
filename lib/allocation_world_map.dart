@@ -239,6 +239,7 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
                       selected?.value,
                       widget.data.unit,
                       widget.currency,
+                      context: context,
                     ),
                   ),
                 ],

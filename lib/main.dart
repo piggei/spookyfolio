@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'mobile_shell.dart';
 import 'portfolio_client.dart';
 import 'app_version_title.dart';
@@ -50,6 +51,11 @@ class _SpookyfolioAppState extends State<SpookyfolioApp> {
     animation: _theme,
     builder: (context, _) => MaterialApp(
       title: 'Spookyfolio',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: [
+        for (final language in kMaterialSupportedLanguages) Locale(language),
+      ],
+      localeListResolutionCallback: DisplayFormat.resolveLocale,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

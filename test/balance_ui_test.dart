@@ -161,8 +161,8 @@ void main() {
         find.textContaining('replaces the balance already recorded'),
         findsOneWidget,
       );
-      expect(find.text('10 EUR'), findsOneWidget);
-      expect(find.text('20 EUR'), findsOneWidget);
+      expect(find.text('10.00 EUR'), findsOneWidget);
+      expect(find.text('20.00 EUR'), findsOneWidget);
       expect(find.text('Keep note'), findsOneWidget);
       expect(b.writes, isEmpty);
       await tap(tester, 'balance-review-save');
@@ -386,11 +386,11 @@ void main() {
         (jsonDecode(b.writes.single.body) as Map)['event']['type'],
         'CHECKPOINT',
       );
-      expect(find.text('2000.00 EUR'), findsWidgets);
+      expect(find.text('2,000.00 EUR'), findsWidgets);
       expect(changed, 1);
       await tester.tap(find.text('Cash').last);
       await tester.pumpAndSettle();
-      expect(find.text('2000 EUR'), findsOneWidget);
+      expect(find.text('2,000.00 EUR'), findsOneWidget);
     },
   );
   testWidgets(

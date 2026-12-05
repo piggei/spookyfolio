@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +92,7 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
               ),
               child: CustomPaint(
                 painter: _ChartPainter(
+                  format: DisplayFormat.of(context),
                   points: points,
                   selectedIndex: _selected,
                   lineColor: scheme.primary,
@@ -110,8 +113,8 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
           )
         else
           Text(
-            '${_dateLabel(selected.date, includeTime: sameDay)}  ·  '
-            '${(selected.returnWithCurrencyEffect! * 100).toStringAsFixed(2)}%',
+            '${DisplayFormat.of(context).date(selected.date)}${sameDay ? ' ${DisplayFormat.of(context).time(selected.date)}' : ''}  ·  '
+            '${DisplayFormat.of(context).percent(selected.returnWithCurrencyEffect!)}',
             key: const ValueKey('chart-selected-value'),
             style: Theme.of(context).textTheme.labelMedium,
             textAlign: TextAlign.center,
@@ -121,18 +124,9 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
   }
 }
 
-String _dateLabel(DateTime date, {bool includeTime = false}) {
-  final day = date.day.toString().padLeft(2, '0');
-  final month = date.month.toString().padLeft(2, '0');
-  final year = date.year.toString();
-  if (!includeTime) return '$day/$month/$year';
-  final hour = date.hour.toString().padLeft(2, '0');
-  final minute = date.minute.toString().padLeft(2, '0');
-  return '$day/$month/$year $hour:$minute';
-}
-
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
+    required this.format,
     required this.points,
     required this.selectedIndex,
     required this.lineColor,
@@ -141,6 +135,7 @@ class _ChartPainter extends CustomPainter {
     required this.sameDay,
   });
 
+  final DisplayFormat format;
   final List<PortfolioPoint> points;
   final int? selectedIndex;
   final Color lineColor;
@@ -205,7 +200,7 @@ class _ChartPainter extends CustomPainter {
         Offset(size.width - _right, yy),
         gridPaint,
       );
-      _label(canvas, '${(value * 100).toStringAsFixed(1)}%', Offset(0, yy - 6));
+      _label(canvas, format.percent(value, digits: 1), Offset(0, yy - 6));
     }
     final zeroY = y(0);
     canvas.drawLine(
@@ -236,8 +231,8 @@ class _ChartPainter extends CustomPainter {
       isUtc: points.first.date.isUtc,
     );
     String axisLabel(DateTime date) {
-      if (!sameDay) return _dateLabel(date);
-      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+      if (!sameDay) return format.date(date);
+      return format.time(date);
     }
 
     _label(
@@ -284,6 +279,7 @@ class _ChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ChartPainter old) =>
+      format.locale != old.format.locale ||
       old.points != points ||
       old.selectedIndex != selectedIndex ||
       old.lineColor != lineColor ||

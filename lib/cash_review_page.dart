@@ -1,3 +1,4 @@
+import 'display_format.dart';
 import 'account_balance_color.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,33 @@ class CashReviewPage extends StatefulWidget {
 }
 
 class CashReviewPageState extends State<CashReviewPage> {
+  String _displayRow(String key, String value) {
+    final format = DisplayFormat.of(context);
+    if (key == 'Date' && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(value)) {
+      return format.date(value);
+    }
+    if (const {
+      'Balance',
+      'Amount',
+      'Fee',
+      'Source amount',
+      'Target amount',
+      'Absolute balance',
+    }.contains(key)) {
+      final match = RegExp(r'^([+-]?[0-9]+(?:\.[0-9]+)?) ([A-Za-z]{3})$')
+          .firstMatch(value);
+      if (match != null) {
+        return format.money(match[1], match[2], detailed: true);
+      }
+      final currency = widget.rows['Currency'];
+      if (currency != null &&
+          RegExp(r'^[+-]?[0-9]+(?:\.[0-9]+)?$').hasMatch(value)) {
+        return format.money(value, currency, detailed: true);
+      }
+    }
+    return value;
+  }
+
   bool _busy = false,
       _attempted = false,
       _completed = false,
@@ -199,7 +227,7 @@ class CashReviewPageState extends State<CashReviewPage> {
                                 const SizedBox(width: 12),
                                 Flexible(
                                   child: Text(
-                                    row.value,
+                                    _displayRow(row.key, row.value),
                                     textAlign: TextAlign.end,
                                     style: row.key == 'Balance'
                                         ? TextStyle(

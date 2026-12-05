@@ -1,3 +1,5 @@
+import 'display_format.dart';
+
 import 'dart:async';
 import 'dart:collection';
 
@@ -80,12 +82,36 @@ class CashPageState extends State<CashPage> {
       });
 
   Widget _eventTitle(CashEvent event) => event.orderId == null
-      ? Text(cashEventLabel(event))
+      ? _eventHeader(event, cashEventLabel(event))
       : FutureBuilder<PortfolioActivity?>(
           future: _activityLabel(event.orderId!),
-          builder: (context, result) =>
-              Text(cashEventLabel(event, activityType: result.data?.type)),
+          builder: (context, result) => _eventHeader(
+            event,
+            cashEventLabel(event, activityType: result.data?.type),
+          ),
         );
+
+  Widget _eventHeader(CashEvent event, String label) => Row(
+    key: ValueKey('cash-header-${event.id}'),
+    children: [
+      Text(
+        DisplayFormat.of(context).date(event.date),
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6),
+        child: Text('—'),
+      ),
+      Flexible(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+    ],
+  );
 
   late final String _id = widget.accountId,
       _server = widget.serverUrl,
@@ -289,33 +315,46 @@ class CashPageState extends State<CashPage> {
                       onPressed: () => _openEditor(s, a),
                       icon: const Icon(Icons.add),
                     ),
+                  if (managed && _write)
+                    IconButton(
+                      key: const ValueKey('cash-preferences'),
+                      tooltip: 'Cash preferences',
+                      onPressed: () => _openEditor(s, a, mode: 'PREFERENCES'),
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
                 ],
               ),
               Text(
-                '${s.currentBalance} ${s.currency}',
+                'Cash balance',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                DisplayFormat.of(context).money(s.currentBalance, s.currency),
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: accountBalanceColor(context, s.currentBalance),
                 ),
               ),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: 'Opening: ${s.opening['date']} · '),
-                    TextSpan(
-                      text: '${s.opening['balance']} ${s.currency}',
-                      style: TextStyle(
-                        color: accountBalanceColor(
-                          context,
-                          s.opening['balance'],
+              if (!s.automaticOpening && s.opening['date'] != '0001-01-01')
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text:
+                            'Opening: ${DisplayFormat.of(context).date(s.opening['date'])} · ',
+                      ),
+                      TextSpan(
+                        text: DisplayFormat.of(context)
+                            .money(s.opening['balance'], s.currency),
+                        style: TextStyle(
+                          color: accountBalanceColor(
+                            context,
+                            s.opening['balance'],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Text(
-                'Individual Cash events are distinct from daily Balance History. Event-level running balances are not supplied by this API.',
-              ),
               if (!managed) ...[
                 const Text(
                   'Cash Management is not active. The preview preserves legacy balance history; viewing it makes no changes.',
@@ -327,62 +366,95 @@ class CashPageState extends State<CashPage> {
                     child: const Text('Enable Cash Management'),
                   ),
               ],
-              if (managed && _write)
-                OutlinedButton(
-                  key: const ValueKey('cash-preferences'),
-                  onPressed: () => _openEditor(s, a, mode: 'PREFERENCES'),
-                  child: const Text('Cash preferences'),
-                ),
               for (final e in s.events)
                 Card(
                   key: ValueKey('cash-event-${e.id}'),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        title: Builder(builder: (context) => _eventTitle(e)),
-                        subtitle: Text(
-                          '${e.date} · #${e.sequence}\n${e.amount} ${s.currency}${e.orderId != null ? ' · Includes activity charges' : ' · Fee ${e.fee}'}\n${e.classification ?? 'Unclassified'}${e.comment == null ? '' : '\n${e.comment}'}',
-                        ),
-                        onTap: e.orderId == null
-                            ? null
-                            : () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) => ActivityDetailPage(
-                                    activityId: e.orderId!,
-                                    serverUrl: _server,
-                                    jwt: _jwt,
-                                    baseCurrency: widget.baseCurrency,
-                                    client: widget.service.reader,
-                                  ),
-                                ),
+                  child: InkWell(
+                    onTap: e.orderId == null
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => ActivityDetailPage(
+                                activityId: e.orderId!,
+                                serverUrl: _server,
+                                jwt: _jwt,
+                                baseCurrency: widget.baseCurrency,
+                                client: widget.service.reader,
                               ),
-                        trailing: _write && managed && !e.linked
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Edit Cash event',
-                                    onPressed: () =>
-                                        _openEditor(s, a, event: e),
-                                    icon: const Icon(Icons.edit_outlined),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete Cash event',
-                                    onPressed: () => _delete(s, e),
-                                    icon: const Icon(Icons.delete_outline),
-                                  ),
-                                ],
-                              )
-                            : null,
-                      ),
-                      if (e.json['transferCounterparty'] is Map)
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            'Counterparty: ${(e.json['transferCounterparty'] as Map)['accountId']} · ${(e.json['transferCounterparty'] as Map)['amount']} ${(e.json['transferCounterparty'] as Map)['currency']}\nLinked transfers cannot be edited or deleted as manual events.',
+                            ),
                           ),
-                        ),
-                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Builder(builder: (_) => _eventTitle(e)),
+                          const SizedBox(height: 8),
+                          Text(
+                            e.type == 'CHECKPOINT'
+                                ? 'Absolute balance: ${DisplayFormat.of(context).money(e.amount, s.currency)}'
+                                : 'Value: ${DisplayFormat.of(context).money(e.amount, s.currency)}',
+                            key: ValueKey('cash-amount-${e.id}'),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.normal,
+                                  color: e.type == 'CHECKPOINT'
+                                      ? accountBalanceColor(context, e.amount)
+                                      : null,
+                                ),
+                          ),
+                          if (e.orderId != null)
+                            const Text('Includes activity charges'),
+                          if (e.orderId == null &&
+                              !RegExp(r'^-?0(?:\.0+)?$').hasMatch(e.fee))
+                            Text(
+                              'Fee: ${DisplayFormat.of(context).money(e.fee, s.currency)}',
+                              key: ValueKey('cash-fee-${e.id}'),
+                            ),
+                          if (e.classification != null)
+                            Text(
+                              e.classification!,
+                              key: ValueKey('cash-classification-${e.id}'),
+                            ),
+                          if (e.comment != null && e.comment!.trim().isNotEmpty)
+                            Text(
+                              e.comment!,
+                              key: ValueKey('cash-notes-${e.id}'),
+                            ),
+                          if (e.json['transferCounterparty']
+                              case {
+                                'amount': final String counterpartyAmount,
+                                'currency': final String counterpartyCurrency,
+                              }
+                              when counterpartyAmount.trim().isNotEmpty &&
+                                  counterpartyCurrency.trim().isNotEmpty)
+                            Text(
+                              'Counterparty amount: ${DisplayFormat.of(context).money(counterpartyAmount, counterpartyCurrency)}',
+                            ),
+                          if (e.transferId != null ||
+                              e.json['transferCounterparty'] is Map)
+                            const Text(
+                              'Linked transfers cannot be edited or deleted as manual events.',
+                            ),
+                          if (_write && managed && !e.linked)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Edit Cash event',
+                                  onPressed: () => _openEditor(s, a, event: e),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete Cash event',
+                                  onPressed: () => _delete(s, e),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],

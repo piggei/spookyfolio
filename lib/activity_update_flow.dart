@@ -281,7 +281,7 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
         bottomActions:
             canSave || canConfirm || status == ActivityUpdateStatus.completed
             ? Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.zero,
                 child: SizedBox(
                   width: double.infinity,
                   child: status == ActivityUpdateStatus.completed

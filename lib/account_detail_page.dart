@@ -1,4 +1,4 @@
-import 'activity_write_models.dart';
+import 'display_format.dart';
 import 'balance_write_models.dart';
 import 'balance_editor_page.dart';
 import 'balance_review_page.dart';
@@ -496,15 +496,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     }
   }
 
-  String _balanceMoney(double? value, String currency) {
-    if (value == null) return 'Not available';
-    final fixed = value.toStringAsFixed(2);
-    final amount =
-        !fixed.contains(RegExp('[eE]')) && double.tryParse(fixed) == value
-        ? fixed
-        : formatActivityNumber(value);
-    return '$amount $currency';
-  }
+  String _balanceMoney(BuildContext context, double? value, String currency) =>
+      DisplayFormat.of(context).money(value, currency, detailed: true);
 
   Future<void> _refreshOverview({bool gesture = false}) async {
     if (!mounted) return;
@@ -594,18 +587,6 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     }
   }
 
-  void _refresh() {
-    if (_section == 0) {
-      _refreshOverview();
-    } else if (_section == 1) {
-      _refreshBalances();
-    } else if (_section == 3) {
-      _cashKey.currentState?.refresh();
-    } else {
-      _activityKey.currentState?.refresh();
-    }
-  }
-
   void _selectSection(int index) {
     if (!_pages.hasClients) return;
     _pages.animateToPage(
@@ -622,22 +603,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     setState(() => _section = index);
   }
 
-  String _money(double? value, String currency) {
-    if (value == null) return 'Not available';
-    return '${value.toStringAsFixed(2)}'
-        '${currency.isEmpty ? '' : ' $currency'}';
-  }
+  String _money(BuildContext context, double? value, String currency) =>
+      DisplayFormat.of(context).money(value, currency);
 
-  String _percent(double? value) {
-    if (value == null) return 'Not available';
-    return '${(value * 100).toStringAsFixed(2)}%';
-  }
+  String _percent(BuildContext context, double? value) =>
+      DisplayFormat.of(context).percent(value);
 
-  String _date(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/'
-        '${date.month.toString().padLeft(2, '0')}/'
-        '${date.year}';
-  }
+  String _date(BuildContext context, DateTime date) =>
+      DisplayFormat.of(context).date(date);
 
   Widget _metric(String label, String value, {Color? color}) {
     return Padding(
@@ -712,18 +685,21 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
               if (account.balance != null)
                 _metric(
                   'Cash balance',
-                  _money(account.balance, account.currency),
+                  _money(context, account.balance, account.currency),
                   color: accountBalanceColor(context, account.balance),
                 ),
               if (account.value != null)
                 _metric(
                   'Holdings value',
-                  _money(account.value, widget.baseCurrency),
+                  _money(context, account.value, widget.baseCurrency),
                 ),
               if ((_catalogAccount?.allocation ?? account.allocation) != null)
                 _metric(
                   'Portfolio allocation',
-                  _percent(_catalogAccount?.allocation ?? account.allocation),
+                  _percent(
+                    context,
+                    _catalogAccount?.allocation ?? account.allocation,
+                  ),
                 ),
               if (account.activitiesCount != null)
                 _metric('Transactions', account.activitiesCount.toString()),
@@ -750,7 +726,11 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         ),
                         _metric(
                           'Trading fees',
-                          _money(summary!.tradingFees, widget.baseCurrency),
+                          _money(
+                            context,
+                            summary!.tradingFees,
+                            widget.baseCurrency,
+                          ),
                         ),
                       ],
                       if (account.interest != null) ...[
@@ -761,7 +741,11 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         ),
                         _metric(
                           'Interest received',
-                          _money(account.interest, widget.baseCurrency),
+                          _money(
+                            context,
+                            account.interest,
+                            widget.baseCurrency,
+                          ),
                         ),
                       ],
                       if (account.dividends != null) ...[
@@ -772,16 +756,25 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         ),
                         _metric(
                           'Gross dividends',
-                          _money(account.dividends, widget.baseCurrency),
+                          _money(
+                            context,
+                            account.dividends,
+                            widget.baseCurrency,
+                          ),
                         ),
                         if (taxesReconciled) ...[
                           _metric(
                             'Of which taxes',
-                            _money(summary.dividendTaxes, widget.baseCurrency),
+                            _money(
+                              context,
+                              summary.dividendTaxes,
+                              widget.baseCurrency,
+                            ),
                           ),
                           _metric(
                             'Net dividends',
                             _money(
+                              context,
                               account.dividends! - summary.dividendTaxes!,
                               widget.baseCurrency,
                             ),
@@ -878,13 +871,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _date(balance.date),
+                          _date(context, balance.date),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
                         _metric(
                           'Balance',
                           _balanceMoney(
+                            context,
                             balance.value,
                             (_balanceAccount ?? widget.account).currency,
                           ),
@@ -894,6 +888,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                           _metric(
                             'Base currency value',
                             _balanceMoney(
+                              context,
                               balance.valueInBaseCurrency,
                               widget.baseCurrency,
                             ),
@@ -986,11 +981,6 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
               icon: const Icon(Icons.delete_outline),
               onPressed: _writeBusy ? null : () => _openWrite(delete: true),
             ),
-          IconButton(
-            tooltip: 'Refresh account section',
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
-          ),
         ],
       ),
       body: SafeArea(

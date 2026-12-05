@@ -1,3 +1,5 @@
+import 'support/ui_layout_checks.dart' show revealReviewControl;
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -72,23 +74,43 @@ Widget _app({
   ),
 );
 
+Future<void> _mount(WidgetTester tester, Widget widget) async {
+  await tester.pumpWidget(widget);
+  final flow = (widget as MaterialApp).home! as ActivityCreateFlow;
+  final target = flow.sessionLease?.isValid != true
+      ? find.byKey(const ValueKey('activity-create-session-expired'))
+      : flow.serverUrl == null
+      ? find.text('Back to editor')
+      : find.byKey(const ValueKey('activity-create-status'));
+  await revealReviewControl(tester, target);
+}
+
 void main() {
-  testWidgets('Save is visible but does not execute automatically', (
-    tester,
-  ) async {
-    final service = _FakeService();
+  testWidgets(
+    'Save is visible after scrolling and does not execute automatically',
+    (tester) async {
+      final service = _FakeService();
 
-    await tester.pumpWidget(
-      _app(lease: ActivitySessionLease(), service: service),
-    );
+      await _mount(
+        tester,
+        _app(lease: ActivitySessionLease(), service: service),
+      );
 
-    expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
-    expect(service.calls, 0);
-    expect(
-      find.byKey(const ValueKey('activity-review-read-only')),
-      findsNothing,
-    );
-  });
+      await revealReviewControl(
+        tester,
+        find.byKey(const ValueKey('activity-create-save')),
+      );
+      expect(
+        find.byKey(const ValueKey('activity-create-save')),
+        findsOneWidget,
+      );
+      expect(service.calls, 0);
+      expect(
+        find.byKey(const ValueKey('activity-review-read-only')),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('Save starts one operation and blocks repeated taps', (
     tester,
@@ -97,10 +119,12 @@ void main() {
     final pending = Completer<Map<String, dynamic>>();
     service.response = () => pending.future;
 
-    await tester.pumpWidget(
-      _app(lease: ActivitySessionLease(), service: service),
-    );
+    await _mount(tester, _app(lease: ActivitySessionLease(), service: service));
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pump();
 
@@ -124,10 +148,12 @@ void main() {
       throw const ActivityWriteException('Forbidden', statusCode: 403);
     };
 
-    await tester.pumpWidget(
-      _app(lease: ActivitySessionLease(), service: service),
-    );
+    await _mount(tester, _app(lease: ActivitySessionLease(), service: service));
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -142,10 +168,12 @@ void main() {
       throw const ActivityWriteOutcomeUnknownException('Timeout');
     };
 
-    await tester.pumpWidget(
-      _app(lease: ActivitySessionLease(), service: service),
-    );
+    await _mount(tester, _app(lease: ActivitySessionLease(), service: service));
 
+    await revealReviewControl(
+      tester,
+      find.byKey(const ValueKey('activity-create-save')),
+    );
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));
     await tester.pumpAndSettle();
 
@@ -162,7 +190,8 @@ void main() {
   testWidgets('missing write context never exposes Save', (tester) async {
     final service = _FakeService();
 
-    await tester.pumpWidget(
+    await _mount(
+      tester,
       _app(
         lease: ActivitySessionLease(),
         service: service,
@@ -179,7 +208,7 @@ void main() {
     final lease = ActivitySessionLease()..invalidate();
     final service = _FakeService();
 
-    await tester.pumpWidget(_app(lease: lease, service: service));
+    await _mount(tester, _app(lease: lease, service: service));
 
     expect(find.byKey(const ValueKey('activity-create-save')), findsNothing);
     expect(

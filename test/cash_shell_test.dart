@@ -110,7 +110,7 @@ void main() {
           accounts.accountId,
           accounts.accountId,
         ]);
-        expect(find.text('1845 EUR'), findsOneWidget);
+        expect(find.text('1,845.00 EUR'), findsOneWidget);
         expect(
           tester
               .widget<NavigationBar>(find.byType(NavigationBar).last)

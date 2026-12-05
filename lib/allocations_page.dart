@@ -214,6 +214,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
                   data.proportionOfNetWorth,
                   AllocationUnit.fraction,
                   null,
+                  context: context,
                 ),
                 key: const ValueKey('net-worth-proportion'),
                 style: Theme.of(context).textTheme.headlineMedium,
@@ -247,7 +248,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
               const SizedBox(height: 4),
               if (data.regions.total != null)
                 Text(
-                  'Regional total: ${allocationValue(data.regions.total, unit, baseCurrency)}',
+                  'Regional total: ${allocationValue(data.regions.total, unit, baseCurrency, context: context)}',
                 ),
               if (data.regions.hasUnavailableValues && data.regions.isAvailable)
                 const Text('Some regional values are unavailable.'),
@@ -255,7 +256,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '${allocationLabel(bucket)}: ${allocationValue(bucket.value, unit, baseCurrency)}',
+                    '${allocationLabel(bucket)}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
                   ),
                 ),
               if (!data.regions.isAvailable)
@@ -308,7 +309,7 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
           const SizedBox(height: 6),
           const SizedBox(height: 8),
           Text(
-            'Funds with available composition: ${allocationValue(data.coveredFundValue, data.unit, widget.currency)}',
+            'Funds with available composition: ${allocationValue(data.coveredFundValue, data.unit, widget.currency, context: context)}',
           ),
           if (data.positionsWithoutComposition.isNotEmpty)
             ExpansionTile(
@@ -339,10 +340,15 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    allocationValue(holding.value, data.unit, widget.currency),
+                    allocationValue(
+                      holding.value,
+                      data.unit,
+                      widget.currency,
+                      context: context,
+                    ),
                   ),
                   Text(
-                    '${allocationValue(holding.allocationInPercentage, AllocationUnit.fraction, null)} ${data.unit == AllocationUnit.fraction ? 'of portfolio' : 'of funds with available composition'}',
+                    '${allocationValue(holding.allocationInPercentage, AllocationUnit.fraction, null, context: context)} ${data.unit == AllocationUnit.fraction ? 'of portfolio' : 'of funds with available composition'}',
                   ),
                 ],
               ),
@@ -359,6 +365,7 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
                             parent.value,
                             data.unit,
                             widget.currency,
+                            context: context,
                           ),
                         ),
                       ],

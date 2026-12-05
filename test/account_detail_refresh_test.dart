@@ -162,7 +162,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('7000.00 EUR'), findsNothing);
+      expect(find.text('7,000.00 EUR'), findsNothing);
       api.catalogPending!.complete(
         const PortfolioAccountsCatalog([
           PortfolioAccount(
@@ -180,8 +180,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('70.00%'), findsOneWidget);
       expect(find.text('100.00%'), findsNothing);
-      expect(find.text('7000.00 EUR'), findsOneWidget);
-      expect(find.text('1500.00 USD'), findsOneWidget);
+      expect(find.text('7,000.00 EUR'), findsOneWidget);
+      expect(find.text('1,500.00 USD'), findsOneWidget);
       expect(find.text('3.75 EUR'), findsOneWidget);
       expect(api.balanceCalls, 0);
       expect(
@@ -284,8 +284,8 @@ void main() {
       expect(find.text('20.00 USD'), findsOneWidget);
       expect(find.text('18.00 EUR'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('01/02/2026')).dy,
-        lessThan(tester.getTopLeft(find.text('01/01/2026')).dy),
+        tester.getTopLeft(find.text('2/1/2026')).dy,
+        lessThan(tester.getTopLeft(find.text('1/1/2026')).dy),
       );
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

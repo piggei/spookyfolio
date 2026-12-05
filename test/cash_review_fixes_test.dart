@@ -124,11 +124,7 @@ void main() {
           );
           final numeric = tester
               .widgetList<Text>(balances)
-              .where(
-                (w) =>
-                    w.data?.contains('EUR') == true ||
-                    w.data == 'Not available',
-              )
+              .where((w) => w.data?.contains('EUR') == true || w.data == '—')
               .toList();
           expect(numeric, isNotEmpty);
           for (final t in numeric) {
@@ -188,16 +184,14 @@ void main() {
           ),
           brightness: theme,
         );
-        expect(
-          find.textContaining('-100 EUR · Includes activity charges'),
-          findsOneWidget,
-        );
+        expect(find.text('Includes activity charges'), findsOneWidget);
         expect(find.textContaining('Fee 0'), findsNothing);
-        expect(find.textContaining('-99 EUR · Fee 1.125'), findsOneWidget);
-        final t = tester.widget<Text>(find.text('-12.5 EUR'));
+        expect(find.text('Value: -99.00 EUR'), findsOneWidget);
+        expect(find.text('Fee: 1.13 EUR'), findsOneWidget);
+        final t = tester.widget<Text>(find.text('-12.50 EUR'));
         expect(
           t.style?.color,
-          Theme.of(tester.element(find.text('-12.5 EUR'))).colorScheme.error,
+          Theme.of(tester.element(find.text('-12.50 EUR'))).colorScheme.error,
         );
         expect(jsonEncode(b.data), original);
         expect(b.writes, isEmpty);
@@ -321,7 +315,7 @@ void main() {
             find.text(type == 'BUY' ? 'Total cost' : 'Net proceeds'),
           ]);
           expect(
-            find.text(type == 'BUY' ? '102 GBp' : '96 GBp'),
+            find.text(type == 'BUY' ? '102.00 GBp' : '96.00 GBp'),
             findsOneWidget,
           );
           expect(jsonEncode(payload), original);
@@ -364,7 +358,10 @@ void main() {
         find.text('Tax'),
         find.text(type == 'BUY' ? 'Total cost' : 'Net proceeds'),
       ]);
-      expect(find.text(type == 'BUY' ? '102 GBp' : '96 GBp'), findsOneWidget);
+      expect(
+        find.text(type == 'BUY' ? '102.00 GBp' : '96.00 GBp'),
+        findsOneWidget,
+      );
       expect(service.calls, 0);
     });
   }

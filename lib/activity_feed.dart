@@ -1,4 +1,4 @@
-import 'activity_write_models.dart';
+import 'display_format.dart';
 import 'activity_financial_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -407,23 +407,12 @@ class ActivityCard extends StatelessWidget {
   final PortfolioActivity activity;
   final VoidCallback? onTap;
 
-  static String _number(double? value, {int digits = 2}) {
-    if (value == null) return '—';
-    final fixed = value.toStringAsFixed(digits);
-    return double.tryParse(fixed) == value
-        ? fixed
-        : formatActivityNumber(value);
-  }
-
-  static String _amount(double? value, String? currency) => value == null
-      ? 'Not available'
-      : '${_number(value)}${currency == null ? '' : ' $currency'}';
-
   @override
   Widget build(BuildContext context) {
     final a = activity;
     String? identity(String? value) =>
         value == null ||
+            value.trim().isEmpty ||
             value == a.id ||
             RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
                 .hasMatch(value)
@@ -432,9 +421,10 @@ class ActivityCard extends StatelessWidget {
     final description = identity(a.name) ?? identity(a.symbol);
     final currency = a.currency ?? a.assetCurrency;
     final financial = ActivityFinancialSummary.fromActivity(a);
-    final date =
-        '${a.date.day.toString().padLeft(2, '0')}/'
-        '${a.date.month.toString().padLeft(2, '0')}/${a.date.year}';
+    final format = DisplayFormat.of(context);
+    final date = format.date(a.date);
+    final normal = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.normal);
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -443,66 +433,94 @@ class ActivityCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
+              Row(
                 key: const ValueKey('activity-card-header'),
-                spacing: 6,
                 children: [
-                  Text(date),
-                  const Text('—'),
                   Text(
-                    a.type,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
+                    date,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Text('—'),
+                  ),
+                  Flexible(
+                    child: Text(
+                      a.type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                financial?.display ?? _amount(a.value, currency),
-                key: const ValueKey('activity-card-economic'),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              if (a.fee != null || a.tax != null) ...[
+              if (description != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  key: const ValueKey('activity-card-instrument'),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+              if (identity(a.symbol) != null && a.symbol != description)
+                Text(a.symbol!),
+              if (a.quantity != null || a.unitPrice != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (a.quantity != null)
+                      Text('Quantity: ${format.quantity(a.quantity)}'),
+                    if (a.unitPrice != null)
+                      Text(
+                        'Unit price: ${format.price(a.unitPrice, currency)}',
+                      ),
+                  ],
+                ),
+              ],
+              if (a.value != null || financial != null)
+                Text(
+                  'Activity value: ${format.money(a.value ?? financial?.grossValue, currency)}',
+                  style: normal,
+                ),
+              if ((a.fee != null && a.fee != 0) ||
+                  (a.tax != null && a.tax != 0)) ...[
                 const SizedBox(height: 6),
                 Wrap(
                   key: const ValueKey('activity-card-charges'),
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    if (a.fee != null) Text('Fee: ${_amount(a.fee, currency)}'),
-                    if (a.tax != null) Text('Tax: ${_amount(a.tax, currency)}'),
+                    if (a.fee != null && a.fee != 0)
+                      Text('Fee: ${format.money(a.fee, currency)}'),
+                    if (a.tax != null && a.tax != 0)
+                      Text('Tax: ${format.money(a.tax, currency)}'),
                   ],
                 ),
               ],
-              if (description != null) ...[
-                const SizedBox(height: 8),
+              if (financial != null) ...[
+                const SizedBox(height: 6),
                 Text(
-                  description,
-                  key: const ValueKey('activity-card-instrument'),
-                  style: Theme.of(context).textTheme.titleSmall,
+                  '${financial.label}: ${format.money(financial.amount, financial.currency)}',
+                  key: const ValueKey('activity-card-economic'),
+                  style: normal,
                 ),
-              ],
-              if (identity(a.symbol) != null && a.symbol != description)
-                Text(a.symbol!),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  if (a.quantity != null)
-                    Text('Quantity: ${_number(a.quantity, digits: 4)}'),
-                  if (a.unitPrice != null)
-                    Text('Unit price: ${_amount(a.unitPrice, currency)}'),
-                  if (financial != null && a.value != null)
-                    Text('Activity value: ${_amount(a.value, currency)}'),
-                ],
-              ),
-              if (a.comment != null) ...[
+              ] else if (a.value == null)
+                const Text(
+                  'Value: Not available',
+                  key: ValueKey('activity-card-economic'),
+                ),
+              if (a.comment != null && a.comment!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text('Note: ${a.comment}'),
               ],
-              if (a.accountName != null) ...[
+              if (a.accountName != null &&
+                  a.accountName!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   'Account: ${a.accountName}',
