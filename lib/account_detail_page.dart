@@ -1,3 +1,10 @@
+import 'activity_write_models.dart';
+import 'balance_write_models.dart';
+import 'balance_editor_page.dart';
+import 'balance_review_page.dart';
+import 'cash_models.dart';
+import 'cash_client.dart';
+import 'balance_management_service.dart';
 import 'account_balance_color.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -27,11 +34,13 @@ class AccountDetailPage extends StatefulWidget {
     this.isContextValid,
     this.isGhostfolioNg = false,
     this.cashService,
+    this.balanceService,
     this.onCashChanged,
   });
 
   final bool isGhostfolioNg;
   final CashService? cashService;
+  final BalanceManagementService? balanceService;
   final VoidCallback? onCashChanged;
   final PortfolioAccount account;
   final String baseCurrency;
@@ -61,6 +70,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   String? _writeError;
   int _contextRevision = 0;
   PortfolioAccount? _catalogAccount;
+  PortfolioAccount? _balanceAccount;
+  bool _balanceManaged = false;
   Future<PortfolioAccount>? _pendingOverview;
   Future<PortfolioAccount>? _gestureOverview;
   Future<PortfolioAccountBalances>? _pendingBalances;
@@ -73,6 +84,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     super.initState();
     _pages = PageController();
     _catalogAccount = widget.account;
+    _balanceAccount = widget.account;
+    _balanceManaged = widget.account.cashManagement != null;
     widget.sessionLease?.addListener(_sessionChanged);
     _loadAccount();
   }
@@ -95,6 +108,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       _writeBusy = false;
       _writeError = null;
       _catalogAccount = widget.account;
+      _balanceAccount = widget.account;
+      _balanceManaged = widget.account.cashManagement != null;
       _pendingOverview = null;
       _gestureOverview = null;
       _pendingBalances = null;
@@ -235,15 +250,260 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     _watchAccount(_account);
   }
 
+  bool get _balanceAccess =>
+      _writeReady &&
+      widget.sessionLease?.isValid == true &&
+      widget.profile != null &&
+      (widget.isContextValid?.call() ?? true);
+  bool get _legacySave => _balanceAccess && balanceCanWrite(widget.profile!);
+  bool get _legacyDelete =>
+      _balanceAccess && balanceCanWrite(widget.profile!, delete: true);
+  bool get _cashWrite =>
+      _balanceAccess &&
+      widget.isGhostfolioNg &&
+      cashCanWriteProfile(
+        widget.profile!.permissions,
+        widget.profile!.scopes,
+        widget.profile!.isRestrictedView,
+      );
+  bool get _canAddBalance => _balanceManaged ? _cashWrite : _legacySave;
+  BalanceManagementService get _balanceService =>
+      widget.balanceService ??
+      BalanceManagementService(reader: _api, cashService: widget.cashService);
+
   void _loadBalances() {
-    _balances = _api.getAccountBalances(
-      serverUrl: widget.serverUrl,
-      jwt: widget.jwt,
-      accountId: widget.account.id,
-    );
-    // PageView can preload this future while another section is visible.
-    // Keep an error listener without replacing the future used by its builder.
-    _balances!.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    final profile = widget.profile;
+    final verifyMode =
+        profile != null &&
+        (balanceCanWrite(profile) ||
+            balanceCanWrite(profile, delete: true) ||
+            widget.isGhostfolioNg &&
+                cashCanWriteProfile(
+                  profile.permissions,
+                  profile.scopes,
+                  profile.isRestrictedView,
+                ));
+    late Future<PortfolioAccountBalances> request;
+    request = () async {
+      var account = _balanceAccount ?? widget.account;
+      var managed = account.cashManagement != null;
+      if (verifyMode) {
+        account = await _api.getAccountById(
+          serverUrl: server,
+          jwt: jwt,
+          accountId: id,
+        );
+        if (account.id != id) {
+          throw const FormatException('Balance account identity mismatch');
+        }
+        managed = account.cashManagement != null;
+        if (widget.isGhostfolioNg) {
+          try {
+            final cash =
+                await (widget.cashService ?? _balanceService.cashService).load(
+                  server,
+                  jwt,
+                  id,
+                );
+            if (cash.currency != account.currency ||
+                managed && cash.revision == 0) {
+              throw const FormatException('Cash state could not be verified');
+            }
+            managed = managed || cash.revision > 0;
+          } on CashUnsupported {
+            if (managed) rethrow;
+          }
+        }
+      }
+      final result = await _api.getAccountBalances(
+        serverUrl: server,
+        jwt: jwt,
+        accountId: id,
+      );
+      if (mounted &&
+          revision == _contextRevision &&
+          identical(_balances, request)) {
+        _balanceAccount = account;
+        _balanceManaged = managed;
+      }
+      return result;
+    }();
+    _balances = request;
+    request.then<void>((_) {}, onError: (Object error, StackTrace stack) {});
+  }
+
+  Future<void> _financialChanged({bool reloadCash = true}) async {
+    if (!mounted) return;
+    setState(() {
+      _contextRevision++;
+      _pendingOverview = null;
+      _gestureOverview = null;
+      _pendingBalances = null;
+      _gestureBalances = null;
+      _balances = null;
+      _financialSummary = null;
+    });
+    final revision = _contextRevision;
+    await Future.wait<void>([
+      _refreshOverview(),
+      _refreshBalances(),
+      if (reloadCash && widget.isGhostfolioNg && _cashKey.currentState != null)
+        _cashKey.currentState!.refresh(),
+    ]);
+    if (mounted &&
+        revision == _contextRevision &&
+        widget.sessionLease?.isValid == true &&
+        (widget.isContextValid?.call() ?? true)) {
+      widget.onCashChanged?.call();
+    }
+  }
+
+  Future<void> _openBalance({
+    PortfolioAccountBalance? original,
+    bool delete = false,
+  }) async {
+    if (_writeBusy || !_balanceAccess) return;
+    if (original == null
+        ? !_canAddBalance
+        : _balanceManaged ||
+              original.value == null ||
+              !(delete ? _legacyDelete : _legacySave)) {
+      return;
+    }
+    final lease = widget.sessionLease!;
+    final revision = _contextRevision;
+    final server = widget.serverUrl, jwt = widget.jwt, id = widget.account.id;
+    bool current() =>
+        mounted &&
+        revision == _contextRevision &&
+        lease.isValid &&
+        identical(lease, widget.sessionLease) &&
+        server == widget.serverUrl &&
+        jwt == widget.jwt &&
+        id == widget.account.id &&
+        (widget.isContextValid?.call() ?? true);
+    setState(() {
+      _writeBusy = true;
+      _writeError = null;
+    });
+    try {
+      final service = _balanceService;
+      final fresh = await service.load(
+        server: server,
+        jwt: jwt,
+        accountId: id,
+        isGhostfolioNg: widget.isGhostfolioNg,
+        isCurrent: current,
+      );
+      if (!mounted || !current()) return;
+      if (fresh.account.currency !=
+          (_balanceAccount ?? widget.account).currency) {
+        throw const BalanceFailure(
+          'Account currency changed. Refresh Daily Balances before continuing.',
+        );
+      }
+      bool? result;
+      if (fresh.managedCash) {
+        if (original != null || delete) {
+          throw const BalanceFailure(
+            'Use Cash reconciliation for managed daily balances.',
+          );
+        }
+        if (!widget.isGhostfolioNg ||
+            fresh.cash == null ||
+            !cashCanWriteProfile(
+              fresh.profile.permissions,
+              fresh.profile.scopes,
+              fresh.profile.isRestrictedView,
+            )) {
+          throw const BalanceFailure('Cash reconciliation access denied.');
+        }
+        result = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => CashEditorPage(
+              snapshot: fresh.cash!,
+              account: fresh.account,
+              serverUrl: server,
+              jwt: jwt,
+              baseCurrency: widget.baseCurrency,
+              lease: lease,
+              service: widget.cashService ?? service.cashService,
+              isContextValid: current,
+              mode: 'CHECKPOINT',
+            ),
+          ),
+        );
+      } else {
+        if (!balanceCanWrite(fresh.profile, delete: delete)) {
+          throw const BalanceFailure(
+            'Balance write access denied.',
+            status: 403,
+          );
+        }
+        if (original != null &&
+            !sameBalance(fresh.onDate(balanceDay(original.date)), original)) {
+          throw const BalanceFailure(
+            'This balance changed. Refresh and review again.',
+          );
+        }
+        result = await Navigator.of(context).push<bool>(
+          delete
+              ? BalanceReviewRoute(
+                  builder: (key) => BalanceReviewPage(
+                    key: key,
+                    server: server,
+                    jwt: jwt,
+                    lease: lease,
+                    service: service,
+                    reviewed: fresh,
+                    date: balanceDay(original!.date),
+                    original: original,
+                    isCurrent: current,
+                    isGhostfolioNg: widget.isGhostfolioNg,
+                    delete: true,
+                  ),
+                )
+              : MaterialPageRoute(
+                  builder: (_) => BalanceEditorPage(
+                    server: server,
+                    jwt: jwt,
+                    lease: lease,
+                    service: service,
+                    contextData: fresh,
+                    original: original,
+                    isCurrent: current,
+                    isGhostfolioNg: widget.isGhostfolioNg,
+                  ),
+                ),
+        );
+      }
+      if (current() && result == true) {
+        setState(() => _writeBusy = false);
+        await _financialChanged();
+      }
+    } catch (e) {
+      if (current()) {
+        setState(
+          () => _writeError = e is BalanceFailure ? e.message : 'Could not verify the account and its balance history. Refresh and try again.',
+        );
+      }
+    } finally {
+      if (mounted && identical(lease, widget.sessionLease)) {
+        setState(() => _writeBusy = false);
+      }
+    }
+  }
+
+  String _balanceMoney(double? value, String currency) {
+    if (value == null) return 'Not available';
+    final fixed = value.toStringAsFixed(2);
+    final amount =
+        !fixed.contains(RegExp('[eE]')) && double.tryParse(fixed) == value
+        ? fixed
+        : formatActivityNumber(value);
+    return '$amount $currency';
   }
 
   Future<void> _refreshOverview({bool gesture = false}) async {
@@ -578,15 +838,28 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
             key: const ValueKey('account-detail-balances'),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              Text(
-                'Daily Balances (${balances.length})',
-                style: Theme.of(context).textTheme.headlineSmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Daily Balances (${balances.length})',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  if (_canAddBalance)
+                    IconButton(
+                      key: const ValueKey('balance-create'),
+                      tooltip: _balanceManaged
+                          ? 'Reconcile balance'
+                          : 'Add balance',
+                      onPressed: _writeBusy ? null : () => _openBalance(),
+                      icon: const Icon(Icons.add),
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
               Text(
-                (_catalogAccount?.cashManagement ??
-                            widget.account.cashManagement) !=
-                        null
+                _balanceManaged
                     ? 'Daily projections generated by Cash Movements. Change a balance through a reviewed reconciliation.'
                     : 'Recorded daily account balances, not individual cash movements. Missing dates are not filled in by the client.',
               ),
@@ -611,13 +884,16 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         const SizedBox(height: 8),
                         _metric(
                           'Balance',
-                          _money(balance.value, widget.account.currency),
+                          _balanceMoney(
+                            balance.value,
+                            (_balanceAccount ?? widget.account).currency,
+                          ),
                           color: accountBalanceColor(context, balance.value),
                         ),
                         if (widget.baseCurrency.isNotEmpty)
                           _metric(
                             'Base currency value',
-                            _money(
+                            _balanceMoney(
                               balance.valueInBaseCurrency,
                               widget.baseCurrency,
                             ),
@@ -625,6 +901,35 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                               context,
                               balance.valueInBaseCurrency,
                             ),
+                          ),
+                        if (!_balanceManaged &&
+                            balance.value != null &&
+                            (_legacySave || _legacyDelete))
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (_legacySave)
+                                IconButton(
+                                  key: ValueKey('balance-edit-${balance.id}'),
+                                  tooltip: 'Edit balance',
+                                  onPressed: _writeBusy
+                                      ? null
+                                      : () => _openBalance(original: balance),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                              if (_legacyDelete)
+                                IconButton(
+                                  key: ValueKey('balance-delete-${balance.id}'),
+                                  tooltip: 'Delete balance',
+                                  onPressed: _writeBusy
+                                      ? null
+                                      : () => _openBalance(
+                                          original: balance,
+                                          delete: true,
+                                        ),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                            ],
                           ),
                         if (balance.comment != null &&
                             balance.comment!.isNotEmpty)
@@ -732,21 +1037,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                           CashService(reader: widget.client),
                       isContextValid: () =>
                           mounted && (widget.isContextValid?.call() ?? true),
-                      onChanged: () {
-                        if (mounted) {
-                          setState(() {
-                            _contextRevision++;
-                            _pendingOverview = null;
-                            _gestureOverview = null;
-                            _pendingBalances = null;
-                            _gestureBalances = null;
-                            _balances = null;
-                            _financialSummary = null;
-                          });
-                          _refreshOverview();
-                          widget.onCashChanged?.call();
-                        }
-                      },
+                      onChanged: () => _financialChanged(reloadCash: false),
                     ),
                 ],
               ),

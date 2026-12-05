@@ -1,3 +1,4 @@
+import 'balance_management_service.dart';
 import 'account_balance_color.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -27,10 +28,12 @@ class AccountsPage extends StatefulWidget {
     this.onAccountChanged,
     this.isGhostfolioNg = false,
     this.cashService,
+    this.balanceService,
   });
 
   final bool isGhostfolioNg;
   final CashService? cashService;
+  final BalanceManagementService? balanceService;
   final String serverUrl;
   final String jwt;
   final String baseCurrency;
@@ -191,6 +194,7 @@ class _AccountsPageState extends State<AccountsPage> {
           accountService: widget.accountService,
           isGhostfolioNg: widget.isGhostfolioNg,
           cashService: widget.cashService,
+          balanceService: widget.balanceService,
           onCashChanged: () {
             if (mounted && revision == _contextRevision) {
               setState(_reload);

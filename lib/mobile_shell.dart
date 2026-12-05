@@ -1,3 +1,4 @@
+import 'balance_management_service.dart';
 import 'cash_service.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ class MobileShell extends StatefulWidget {
     this.client,
     this.accountService,
     this.cashService,
+    this.balanceService,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
   });
@@ -41,6 +43,7 @@ class MobileShell extends StatefulWidget {
   final PortfolioClient? client;
   final AccountManagementService? accountService;
   final CashService? cashService;
+  final BalanceManagementService? balanceService;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
 
@@ -390,6 +393,7 @@ class _MobileShellState extends State<MobileShell> {
                                   onAccountChanged: _onAccountChanged,
                                   accountService: widget.accountService,
                                   cashService: widget.cashService,
+                                  balanceService: widget.balanceService,
                                   isGhostfolioNg: widget.isGhostfolioNg,
                                 ),
                                 _Destination.activity => ActivityFeed(
