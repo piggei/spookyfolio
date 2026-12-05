@@ -57,7 +57,6 @@ class _MobileShellState extends State<MobileShell> {
   _ShellNavigation _navigation = _ShellNavigation();
   final _menuController = MenuController();
   bool _menuOpen = false;
-  int _accountsRefreshRevision = 0;
   bool _allocationsRequested = false;
   Future<PortfolioSnapshot>? _allocationsData;
   Future<PortfolioSnapshot>? _gestureAllocations;
@@ -83,7 +82,6 @@ class _MobileShellState extends State<MobileShell> {
         widget.serverUrl != oldWidget.serverUrl ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation();
-      _accountsRefreshRevision = 0;
       _allocationsRequested = false;
       _allocationsData = null;
       _range = 'max';
@@ -393,7 +391,6 @@ class _MobileShellState extends State<MobileShell> {
                                   accountService: widget.accountService,
                                   cashService: widget.cashService,
                                   isGhostfolioNg: widget.isGhostfolioNg,
-                                  refreshRevision: _accountsRefreshRevision,
                                 ),
                                 _Destination.activity => ActivityFeed(
                                   key: _activityKey,
@@ -477,15 +474,6 @@ class _MobileShellState extends State<MobileShell> {
           onPressed: () => setState(() => _navigation.selectSection(section)),
           child: Text(section.label),
         ),
-      const Divider(),
-      MenuItemButton(
-        key: const ValueKey('refresh-navigation'),
-        leadingIcon: const Icon(Icons.refresh),
-        onPressed: _navigation.section == _Section.settings
-            ? null
-            : _refreshCurrentDestination,
-        child: const Text('Refresh'),
-      ),
     ],
     builder: (context, controller, child) => IconButton(
       key: const ValueKey('main-navigation'),
@@ -495,24 +483,6 @@ class _MobileShellState extends State<MobileShell> {
           controller.isOpen ? controller.close() : controller.open(),
     ),
   );
-
-  void _refreshCurrentDestination() {
-    switch (_navigation.destination) {
-      case _Destination.allocations:
-        _refreshAllocations();
-      case _Destination.accounts:
-        setState(() => _accountsRefreshRevision++);
-      case _Destination.activity:
-        _activityKey.currentState?.refresh();
-      case _Destination.overview:
-      case _Destination.investedEarned:
-      case _Destination.holdings:
-        setState(_refresh);
-      case _Destination.preferences:
-      case _Destination.about:
-        return;
-    }
-  }
 
   Future<void> _openAccountSelector() async {
     if (!mounted) return;

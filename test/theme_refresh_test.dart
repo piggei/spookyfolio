@@ -43,35 +43,47 @@ class _Api extends PortfolioClient {
 }
 
 void main() {
-  testWidgets('activity uses only the dropdown refresh', (tester) async {
-    final api = _Api();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MobileShell(
-          serverUrl: 'https://ghostfol.io',
-          jwt: 'jwt',
-          client: api,
-          onSignOut: () async {},
+  testWidgets(
+    'activity refresh remains available through pull-to-refresh without a menu action',
+    (tester) async {
+      final api = _Api();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MobileShell(
+            serverUrl: 'https://ghostfol.io',
+            jwt: 'jwt',
+            client: api,
+            onSignOut: () async {},
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('main-navigation')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('section-portfolio')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('destination-activity')));
-    await tester.pumpAndSettle();
-    expect(api.activityCalls, 1);
-    expect(find.byTooltip('Refresh activities'), findsNothing);
-    expect(find.byTooltip('Refresh'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('main-navigation')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('refresh-navigation')));
-    await tester.pumpAndSettle();
-    expect(api.activityCalls, 2);
-    expect(api.profileCalls, 1);
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('main-navigation')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('section-portfolio')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('destination-activity')));
+      await tester.pumpAndSettle();
+      expect(api.activityCalls, 1);
+      expect(find.byTooltip('Refresh activities'), findsNothing);
+      expect(find.byTooltip('Refresh'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('main-navigation')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('refresh-navigation')), findsNothing);
+      expect(find.text('Refresh'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('main-navigation')));
+      await tester.pumpAndSettle();
+      tester
+          .state<RefreshIndicatorState>(
+            find.byType(RefreshIndicator).hitTestable().last,
+          )
+          .show()
+          .ignore();
+      await tester.pumpAndSettle();
+      expect(api.activityCalls, 2);
+      expect(api.profileCalls, 1);
+    },
+  );
 
   testWidgets('theme choices forward preference to root application', (
     tester,

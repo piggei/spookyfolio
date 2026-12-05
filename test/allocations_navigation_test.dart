@@ -129,16 +129,15 @@ Future<void> section(WidgetTester tester, String name) async {
 }
 
 Future<void> refresh(WidgetTester tester, {bool settle = true}) async {
-  await tester.tap(find.byKey(const ValueKey('main-navigation')));
+  tester
+      .state<RefreshIndicatorState>(
+        find.byType(RefreshIndicator).hitTestable().last,
+      )
+      .show()
+      .ignore();
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.byKey(const ValueKey('refresh-navigation')));
-  await tester.pump();
-  if (settle) {
-    await tester.pumpAndSettle();
-  } else {
-    await tester.pump(const Duration(milliseconds: 300));
-  }
+  await tester.pump(const Duration(milliseconds: 400));
+  if (settle) await tester.pumpAndSettle();
 }
 
 Future<void> chooseAccount(WidgetTester tester, {bool settle = true}) async {
@@ -465,28 +464,24 @@ void main() {
   );
 
   testWidgets(
-    'menu Refresh updates allocations only; overlapping requests use the latest result',
+    'pull-to-refresh updates allocations only and coalesces overlapping gestures',
     (tester) async {
       final api = Api();
       await tester.pumpWidget(app(api));
       await tester.pumpAndSettle();
       await allocations(tester);
-      final old = Completer<http.Response>();
-      final newest = Completer<http.Response>();
-      var index = 0;
-      api.allocations = (_) => index++ == 0 ? old.future : newest.future;
+      final pending = Completer<http.Response>();
+      api.allocations = (_) => pending.future;
       await refresh(tester, settle: false);
       await refresh(tester, settle: false);
-      newest.complete(response(body('Latest refresh')));
-      await tester.pumpAndSettle();
-      expect(currentMarker(tester), 'Latest refresh');
-      old.complete(response(body('Old refresh')));
+      expect(api.allocationRequests, hasLength(2));
+      pending.complete(response(body('Latest refresh')));
       await tester.pumpAndSettle();
       expect(currentMarker(tester), 'Latest refresh');
       expect(api.count('/api/v1/user'), 1);
       expect(api.count('/api/v2/portfolio/performance'), 1);
       expect(api.ordinaryDetails, 1);
-      expect(api.allocationRequests, hasLength(3));
+      expect(api.allocationRequests, hasLength(2));
     },
   );
 
@@ -654,7 +649,8 @@ void main() {
       api.failProfile = true;
       await chooseAccount(tester);
       expect(find.text('Could not update portfolio data.'), findsOneWidget);
-      await refresh(tester);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
       expect(find.text('Could not update portfolio data.'), findsOneWidget);
       api.failProfile = false;
       await tester.tap(find.text('Retry'));

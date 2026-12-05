@@ -1,3 +1,5 @@
+import 'account_balance_color.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account_detail_page.dart';
@@ -319,6 +321,10 @@ class _AccountsPageState extends State<AccountsPage> {
                           _metric(
                             'Cash balance',
                             _amount(account.balance, account.currency),
+                            color: accountBalanceColor(
+                              context,
+                              account.balance,
+                            ),
                           ),
                         if (account.value != null)
                           _metric(
@@ -367,7 +373,7 @@ class _AccountsPageState extends State<AccountsPage> {
     return Scaffold(appBar: header, body: body);
   }
 
-  Widget _metric(String label, String value) => Padding(
+  Widget _metric(String label, String value, {Color? color}) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
     child: Row(
       children: [
@@ -377,7 +383,7 @@ class _AccountsPageState extends State<AccountsPage> {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(fontWeight: FontWeight.w600, color: color),
           ),
         ),
       ],

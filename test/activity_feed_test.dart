@@ -103,7 +103,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(client.requests, 1);
     expect(find.text('Vanguard ETF'), findsOneWidget);
-    expect(find.text('169.10 EUR'), findsOneWidget);
+    expect(find.text('Activity value: 169.10 EUR'), findsOneWidget);
+    expect(find.text('Total cost: 169.1 EUR'), findsOneWidget);
     expect(find.text('Quantity: 1.0000'), findsOneWidget);
   });
 

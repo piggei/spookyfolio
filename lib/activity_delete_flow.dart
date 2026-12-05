@@ -264,34 +264,30 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
               activity.name ?? activity.symbol ?? activity.type,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            if (activity.symbol != null &&
-                activity.name != null &&
-                activity.symbol != activity.name)
-              Text(activity.symbol!),
             const SizedBox(height: 12),
             _previewRow('Type', activity.type),
             _previewRow('Date', dateText),
+            _previewRow('Symbol', activity.symbol ?? 'Not specified'),
+            _previewRow('Currency', currency ?? 'Not specified'),
             if (activity.quantity != null)
               _previewRow('Quantity', _number(activity.quantity!)),
             if (activity.unitPrice != null)
               _previewRow('Unit price', _money(activity.unitPrice!, currency)),
+            if (activity.value != null)
+              _previewRow('Activity value', _money(activity.value!, currency)),
             if (activity.fee != null)
               _previewRow('Fees', _money(activity.fee!, currency)),
             if (activity.tax != null)
               _previewRow('Tax', _money(activity.tax!, currency)),
+            if (financial != null)
+              _previewRow(
+                financial.label,
+                '${financial.amount} ${financial.currency}',
+              ),
             if (activity.accountName != null)
               _previewRow('Account', activity.accountName!),
             if (activity.comment != null && activity.comment!.trim().isNotEmpty)
               _previewRow('Notes', activity.comment!),
-            if (activity.value != null) ...[
-              const Divider(),
-              _previewRow('Activity value', _money(activity.value!, currency)),
-              if (financial != null)
-                _previewRow(
-                  financial.label,
-                  '${financial.amount} ${financial.currency}',
-                ),
-            ],
           ],
         ),
       ),

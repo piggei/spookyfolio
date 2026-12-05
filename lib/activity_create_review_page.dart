@@ -234,13 +234,13 @@ class ActivityCreateReviewPage extends StatelessWidget {
                             if (payload['fee'] != null)
                               _metric('Fee', _money(payload['fee'], currency)),
                           ],
+                          if (payload['tax'] != null)
+                            _metric('Tax', _money(payload['tax'], currency)),
                           if (financial != null)
                             _metric(
                               financial.label,
                               '${financial.amount} ${financial.currency}',
                             ),
-                          if (payload['tax'] != null)
-                            _metric('Tax', _money(payload['tax'], currency)),
                           _metric('Account', accountName ?? 'No account'),
                           _metric(
                             'Update Cash Balance',

@@ -291,9 +291,14 @@ Future<void> _destination(WidgetTester tester, String name) async {
 }
 
 Future<void> _refresh(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('main-navigation')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('refresh-navigation')));
+  tester
+      .state<RefreshIndicatorState>(
+        find.byType(RefreshIndicator).hitTestable().last,
+      )
+      .show()
+      .ignore();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
   await tester.pumpAndSettle();
 }
 
@@ -660,7 +665,7 @@ void main() {
       expect(find.byKey(const ValueKey('section-dashboard')), findsOneWidget);
       expect(find.byKey(const ValueKey('section-portfolio')), findsOneWidget);
       expect(find.byKey(const ValueKey('section-settings')), findsOneWidget);
-      expect(find.byKey(const ValueKey('refresh-navigation')), findsOneWidget);
+      expect(find.byKey(const ValueKey('refresh-navigation')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('section-portfolio')));
       await tester.pumpAndSettle();
       expectAppBar();
@@ -726,7 +731,7 @@ void main() {
       find.byKey(const ValueKey('section-dashboard')),
     );
     expect(selected.trailingIcon, isNotNull);
-    expect(find.text('Refresh'), findsOneWidget);
+    expect(find.text('Refresh'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('section-portfolio')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('holdings-page')), findsOneWidget);
@@ -1018,7 +1023,7 @@ void main() {
     expect(api.catalogs, 0);
   });
 
-  testWidgets('dropdown refresh targets only the active data source', (
+  testWidgets('pull-to-refresh targets only the active data source', (
     tester,
   ) async {
     final api = _FakePortfolioClient();
@@ -1057,14 +1062,7 @@ void main() {
     await _section(tester, 'Settings');
     await tester.tap(find.byKey(const ValueKey('main-navigation')));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<MenuItemButton>(
-            find.byKey(const ValueKey('refresh-navigation')),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(find.byKey(const ValueKey('refresh-navigation')), findsNothing);
     expect(api.profiles, 1);
     expect(api.catalogs, 0);
     expect(api.activities, 0);

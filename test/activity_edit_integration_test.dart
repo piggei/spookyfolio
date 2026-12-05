@@ -460,7 +460,13 @@ void main() {
     );
 
     expect(find.text('BUY'), findsOneWidget);
-    expect(find.text('VWCE.MI'), findsOneWidget);
+    final symbolRow = find
+        .ancestor(of: find.text('Symbol'), matching: find.byType(Row))
+        .first;
+    expect(
+      find.descendant(of: symbolRow, matching: find.text('VWCE.MI')),
+      findsOneWidget,
+    );
     expect(find.text('28/11/2026'), findsOneWidget);
     expect(find.text('3.125'), findsOneWidget);
     expect(find.text('99 EUR'), findsOneWidget);

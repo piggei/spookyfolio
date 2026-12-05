@@ -136,10 +136,12 @@ Future<void> section(WidgetTester tester, String name) async {
 }
 
 Future<void> refresh(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('main-navigation')));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.byKey(const ValueKey('refresh-navigation')));
+  tester
+      .state<RefreshIndicatorState>(
+        find.byType(RefreshIndicator).hitTestable().last,
+      )
+      .show()
+      .ignore();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -253,26 +255,30 @@ void main() {
     expect(find.text('Portfolio Value: 23.00 EUR'), findsOneWidget);
   });
 
-  testWidgets('refresh ignores late overlapping responses', (tester) async {
-    final api = Api();
-    await tester.pumpWidget(app(api));
-    await tester.pumpAndSettle();
-    await destination(tester, 'investedEarned');
-    api.delay = true;
-    await refresh(tester);
-    final first = api.requests.last;
-    await refresh(tester);
-    final latest = api.requests.last;
-    expect(api.requests, hasLength(3));
-    expect(first.range, 'max');
-    latest.result.complete(money(200));
-    await tester.pumpAndSettle();
-    expect(find.text('Portfolio Value: 203.00 EUR'), findsOneWidget);
-    first.result.complete(money(900));
-    await tester.pumpAndSettle();
-    expect(find.text('Portfolio Value: 203.00 EUR'), findsOneWidget);
-    expect(find.textContaining('903.00'), findsNothing);
-  });
+  testWidgets(
+    'account change supersedes pending pull refresh and ignores its late response',
+    (tester) async {
+      final api = Api();
+      await tester.pumpWidget(app(api));
+      await tester.pumpAndSettle();
+      await destination(tester, 'investedEarned');
+      api.delay = true;
+      await refresh(tester);
+      final first = api.requests.last;
+      await account(tester, 'Account A');
+      final latest = api.requests.last;
+      expect(api.requests, hasLength(3));
+      expect(first.range, 'max');
+      latest.result.complete(money(200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Portfolio Value: 203.00 EUR'), findsOneWidget);
+      first.result.complete(money(900));
+      await tester.pumpAndSettle();
+      expect(find.text('Portfolio Value: 203.00 EUR'), findsOneWidget);
+      expect(find.textContaining('903.00'), findsNothing);
+    },
+  );
 
   testWidgets('late range response cannot replace a newer account response', (
     tester,

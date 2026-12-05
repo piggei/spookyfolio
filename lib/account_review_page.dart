@@ -1,3 +1,5 @@
+import 'account_balance_color.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account_management_service.dart';
@@ -306,7 +308,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
     }
   }
 
-  Widget _row(String label, String value) => Padding(
+  Widget _row(String label, String value, {Color? color}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
       children: [
@@ -316,7 +318,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(fontWeight: FontWeight.w600, color: color),
           ),
         ),
       ],
@@ -384,6 +386,10 @@ class AccountReviewPageState extends State<AccountReviewPage> {
                         : original!.balance == null
                         ? 'Not available'
                         : '${formatActivityNumber(original.balance!)} ${original.currency}',
+                    color: accountBalanceColor(
+                      context,
+                      request != null ? request.balance : original?.balance,
+                    ),
                   ),
                   if (request?.balance != null)
                     const Text('The cash balance will be recorded for today.'),

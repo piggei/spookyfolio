@@ -422,7 +422,14 @@ class ActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = activity;
-    final description = a.name ?? a.symbol ?? a.type;
+    String? identity(String? value) =>
+        value == null ||
+            value == a.id ||
+            RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+                .hasMatch(value)
+        ? null
+        : value;
+    final description = identity(a.name) ?? identity(a.symbol);
     final currency = a.currency ?? a.assetCurrency;
     final financial = ActivityFinancialSummary.fromActivity(a);
     final date =
@@ -436,41 +443,49 @@ class ActivityCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      description,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _amount(a.value, currency),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
               Wrap(
-                spacing: 10,
-                runSpacing: 4,
+                key: const ValueKey('activity-card-header'),
+                spacing: 6,
                 children: [
+                  Text(date),
+                  const Text('—'),
                   Text(
                     a.type,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                  Text(date),
-                  if (a.symbol != null &&
-                      !RegExp(
-                        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-                      ).hasMatch(a.symbol!))
-                    Text(a.symbol!),
                 ],
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 8),
+              Text(
+                financial?.display ?? _amount(a.value, currency),
+                key: const ValueKey('activity-card-economic'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (a.fee != null || a.tax != null) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  key: const ValueKey('activity-card-charges'),
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (a.fee != null) Text('Fee: ${_amount(a.fee, currency)}'),
+                    if (a.tax != null) Text('Tax: ${_amount(a.tax, currency)}'),
+                  ],
+                ),
+              ],
+              if (description != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  key: const ValueKey('activity-card-instrument'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+              if (identity(a.symbol) != null && a.symbol != description)
+                Text(a.symbol!),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 12,
                 runSpacing: 4,
@@ -479,14 +494,10 @@ class ActivityCard extends StatelessWidget {
                     Text('Quantity: ${_number(a.quantity, digits: 4)}'),
                   if (a.unitPrice != null)
                     Text('Unit price: ${_amount(a.unitPrice, currency)}'),
-                  if (a.fee != null) Text('Fee: ${_amount(a.fee, currency)}'),
-                  if (a.tax != null) Text('Tax: ${_amount(a.tax, currency)}'),
+                  if (financial != null && a.value != null)
+                    Text('Activity value: ${_amount(a.value, currency)}'),
                 ],
               ),
-              if (financial != null) ...[
-                const SizedBox(height: 6),
-                Text(financial.display),
-              ],
               if (a.comment != null) ...[
                 const SizedBox(height: 6),
                 Text('Note: ${a.comment}'),

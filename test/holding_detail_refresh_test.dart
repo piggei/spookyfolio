@@ -40,7 +40,7 @@ PortfolioSnapshot snapshot({bool cashOnly = false}) => PortfolioSnapshot(
 ActivityBatch batch(String marker, {int count = 1}) => ActivityBatch(
   activities: [
     PortfolioActivity(
-      id: marker,
+      id: '00000000-0000-4000-8000-${marker.hashCode.abs().toRadixString(16).padLeft(12, '0')}',
       name: marker,
       symbol: 'ETF',
       date: DateTime.utc(2026, 11, 28),

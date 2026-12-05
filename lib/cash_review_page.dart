@@ -1,3 +1,5 @@
+import 'account_balance_color.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_session_lease.dart';
@@ -140,109 +142,118 @@ class CashReviewPageState extends State<CashReviewPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<bool>(
-    canPop: !_busy,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(widget.destructive ? 'Delete Cash event' : 'Review Cash'),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_valid)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final row in widget.rows.entries)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: [
-                              Expanded(child: Text(row.key)),
-                              const SizedBox(width: 12),
-                              Flexible(
-                                child: Text(
-                                  row.value,
-                                  textAlign: TextAlign.end,
+  Widget build(BuildContext context) {
+    final Widget? action;
+    if (!_valid) {
+      action = null;
+    } else if (_completed || _unknown) {
+      action = FilledButton(
+        key: const ValueKey('cash-review-done'),
+        onPressed: () => Navigator.of(context).pop(true),
+        child: Text(_unknown ? 'Return and refresh' : 'Done'),
+      );
+    } else if (_confirm) {
+      action = FilledButton(
+        key: const ValueKey('cash-review-confirm-negative'),
+        onPressed: _busy ? null : () => _submit(confirm: true),
+        child: const Text('Confirm negative Cash balance'),
+      );
+    } else if (!_attempted) {
+      action = FilledButton(
+        key: const ValueKey('cash-review-save'),
+        onPressed: _busy ? null : _submit,
+        style: widget.destructive
+            ? FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+              )
+            : null,
+        child: Text(widget.command.label),
+      );
+    } else {
+      action = null;
+    }
+    return PopScope<bool>(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(widget.destructive ? 'Delete Cash event' : 'Review Cash'),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_valid)
+                Card(
+                  key: const ValueKey('cash-review-card'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final row in widget.rows.entries)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(row.key)),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Text(
+                                    row.value,
+                                    textAlign: TextAlign.end,
+                                    style: row.key == 'Balance'
+                                        ? TextStyle(
+                                            color: accountBalanceColor(
+                                              context,
+                                              row.value.split(' ').first,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+              if (widget.destructive)
+                const Text(
+                  'This manual event will be permanently deleted. Balances will be rebuilt by the server.',
+                ),
+              const SizedBox(height: 20),
+              if (_busy) const LinearProgressIndicator(),
+              Text(
+                !_valid
+                    ? 'Session expired.'
+                    : _completed
+                    ? 'Cash operation completed.'
+                    : _unknown
+                    ? 'The result is uncertain. Return and refresh before continuing.'
+                    : _error ?? 'Review before saving.',
+                key: const ValueKey('cash-review-status'),
               ),
-            if (widget.destructive)
-              const Text(
-                'This manual event will be permanently deleted. Balances will be rebuilt by the server.',
-              ),
-            const SizedBox(height: 20),
-            if (!_busy && !_completed && !_unknown)
-              OutlinedButton(
-                key: const ValueKey('cash-review-back'),
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Back to editor'),
-              ),
-            if (_busy) const LinearProgressIndicator(),
-            Text(
-              !_valid
-                  ? 'Session expired.'
-                  : _completed
-                  ? 'Cash operation completed.'
-                  : _unknown
-                  ? 'The result is uncertain. Return and refresh before continuing.'
-                  : _error ?? 'Review before saving.',
-              key: const ValueKey('cash-review-status'),
-            ),
-            if (_confirm)
-              const Text(
-                'Confirm only if you accept the negative Cash balance at the reviewed revisions.',
-              ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            width: double.infinity,
-            child: !_valid
-                ? const SizedBox.shrink()
-                : _completed || _unknown
-                ? FilledButton(
-                    key: const ValueKey('cash-review-done'),
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: Text(_unknown ? 'Return and refresh' : 'Done'),
-                  )
-                : _confirm
-                ? FilledButton(
-                    key: const ValueKey('cash-review-confirm-negative'),
-                    onPressed: _busy ? null : () => _submit(confirm: true),
-                    child: const Text('Confirm negative Cash balance'),
-                  )
-                : !_attempted
-                ? FilledButton(
-                    key: const ValueKey('cash-review-save'),
-                    onPressed: _busy ? null : _submit,
-                    style: widget.destructive
-                        ? FilledButton.styleFrom(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .error,
-                          )
-                        : null,
-                    child: Text(widget.command.label),
-                  )
-                : const SizedBox.shrink(),
+              if (_confirm)
+                const Text(
+                  'Confirm only if you accept the negative Cash balance at the reviewed revisions.',
+                ),
+              const SizedBox(height: 20),
+              if (!_busy && !_completed && !_unknown) ...[
+                OutlinedButton(
+                  key: const ValueKey('cash-review-back'),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: Text(
+                    widget.destructive ? 'Back to Cash' : 'Back to editor',
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              ?action,
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
