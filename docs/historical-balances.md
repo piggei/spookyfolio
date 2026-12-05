@@ -1,4 +1,4 @@
-# Historical account balances (unreleased)
+# Historical account balances
 
 Traditional Ghostfolio and compatible NG legacy accounts support reviewed creation, editing and deletion in Daily Balances. The account currency is fixed; EDIT keeps the original date. Existing comments are displayed and preserved, without adding a comment editor.
 
@@ -22,4 +22,4 @@ Daily Balances are projections of the Cash journal. There are no direct projecti
 
 Confirmed changes and reconciliation after uncertain outcomes reload Daily Balances and authoritative Account Overview, refresh the mounted Cash journal when relevant, and invalidate account catalogs and the shared portfolio/allocation snapshot. Account filter and active section remain selected. Editing an older checkpoint never substitutes that value for current balance; removing the last record displays the backend's resulting zero or unavailable value. Pending requests block duplicate submissions and navigation; changed sessions cannot submit or publish stale results.
 
-This contribution changes no backend, version, dependency, Android signing or publication configuration. It is not included in published 0.2.0.
+This functionality is included in Spookyfolio 0.3.0. It requires no backend changes. The integrated debug candidate passed the reported Daily Balances and Cash reconciliation device checks. The legacy concurrency limitations described above remain applicable.

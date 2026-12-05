@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. The published baseline is `0.2.0+36`. Sections explicitly marked unreleased describe local account and Cash development; they do not imply a new published version.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.3.0, including integrated account management, historical balances, NG Cash and verified financial contexts.
 
 ## Main responsibilities
 
@@ -13,7 +13,7 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 - **Activity creation:** validated editor, read-only review, explicit authenticated Save action and session-aware write coordination.
 - **Cash integration:** optional activity-linked account balance updates and explicit Ghostfolio-NG negative Cash confirmation when required by the backend.
 - **Holdings:** positions and an allocation chart from server-provided portfolio data; holding details and transactions.
-- **Accounts:** catalog and read-only details, recorded balance history and account-specific Activity, preserving currency distinctions.
+- **Accounts:** catalog, account details and authorized account mutations, recorded balance history, account-specific Activity and NG Cash, preserving currency distinctions.
 
 ## Navigation
 
@@ -135,7 +135,7 @@ EDIT preserves the effective transaction currency separately from the instrument
 
 Update payload intent is explicit: retained accounts are sent by ID, removal sends `accountId: null`, and removed notes send an empty comment. Both inspected backend controllers disconnect a falsy/omitted account; both services normalize empty comments to null. NG tax is a non-null numeric field: retaining or changing tax sends its value, while clearing a previously present tax sends zero. Standard Ghostfolio receives no NG tax field. Omission is not treated as an interchangeable representation for every field.
 
-## Account management (unreleased)
+## Account management
 
 Account writes use separate DTOs and transport in `account_write_models.dart` and `account_write_client.dart`. `AccountManagementService` fetches fresh role permissions and account scopes before every mutation and checks the session again after asynchronous reads. Editor and review routes retain their original server/JWT/account context. A typed result refreshes the account list and shell snapshot, invalidates the account selector cache, and updates or clears the selected account. Confirmed outcomes survive AppBar/system Back through `AccountReviewRoute`.
 
@@ -145,7 +145,7 @@ Account EDIT explicitly preserves platform ID and notes from a complete detail r
 
 Transport timeouts, interrupted connections, unverifiable success responses, unexpected IDs and server failures are uncertain outcomes. They never trigger an automatic mutation retry. Returning from an uncertain result reloads the relevant data without claiming that the mutation succeeded. See [Account management](account-management.md) for the UI and contract details.
 
-## Verified financial context (unreleased)
+## Verified financial context
 
 Financial reads associate server-owned values with the observed profile identity, base currency and performance calculation method. The shared FinancialRead helper observes the profile before and after the data request, discards incompatible results and permits a bounded retry.
 
@@ -157,15 +157,15 @@ Session, request and context checks prevent obsolete asynchronous responses from
 
 This design detects observable profile changes. It cannot guarantee atomic backend reads or detect every possible intervening context change.
 
-## Android session navigation (unreleased)
+## Android session navigation
 
 The authenticated session navigator receives system Back through NavigatorPopHandler. The inner navigator handles detail routes and protected review flows before the outer route can exit the application. Confirmed mutation results are preserved when returning through Back.
 
 The main Android manifest enables OnBackInvokedCallback. The debug and profile manifests do not override that setting.
 
-The project owner reported successful Android Back checks on a previous standard Ghostfolio candidate. The final integrated candidate still requires device acceptance.
+The project owner confirmed Android Back behavior on the final integrated debug candidate, including detail routes, editors, reviews and propagation of confirmed mutation results.
 
-## Regional formatting (unreleased)
+## Regional formatting
 
 The shared display formatting layer uses the direct intl dependency for locale-aware monetary values, quantities, percentages and dates. Display rounding does not alter original transaction values or write precision. Existing currency subunits retain their case and meaning.
 
@@ -177,7 +177,7 @@ The shared display formatting layer uses the direct intl dependency for locale-a
 4. Use server-side account filtering for portfolio details, performance and Activity.
 5. Reset Activity pagination and reject stale responses after an account or session change.
 
-The next functional phase uses only information and REST capabilities available in standard Ghostfolio. Additional Ghostfolio-NG extensions require separate evaluation. Activity creation already includes the supported NG-specific tax and Cash confirmation integration. See the [Roadmap](roadmap.md).
+Standard Ghostfolio capabilities remain separate from Ghostfolio-NG extensions. Additional financial features require review of the applicable backend contracts and financial semantics. See the [Roadmap](roadmap.md).
 
 ## Native resources
 
@@ -190,13 +190,13 @@ Navigation regression coverage is in [test/mobile_shell_test.dart](../test/mobil
 Use `flutter analyze`, sequential `flutter test --concurrency=1`, then a device build and functional tests. A passing unit/widget suite does not prove Android lifecycle, authentication or financial API behavior on a device.
 
 
-## NG Cash candidate
+## NG Cash management
 
 `cash_models`, `cash_client` and `cash_service` separate exact string DTOs, bounded authenticated transport and fresh revision/permission checks. `cash_review_page` owns explicit confirmation and uncertain outcomes; `cash_page` renders the server journal and daily projection without an accounting engine. Account setup retains a successful account identity across partial Cash configuration. `activity_financial_summary` performs only exact original-unit presentation arithmetic, with no FX or invented persisted Cash effect. Contracts and capability limitations are documented in [NG Cash](ng-cash-management.md).
 
-## Historical balances (unreleased)
+## Historical balances
 
-Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). Android device qualification of this new candidate remains required.
+Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). The integrated debug candidate passed the reported Daily Balances and managed Cash reconciliation checks. Signed release qualification remains separate.
 
 ## Review and operation-card layout
 

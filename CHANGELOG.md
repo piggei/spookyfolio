@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.3.0 candidate
+## 0.3.0+37 — release candidate
 
 ### Account management and historical balances
 
@@ -49,8 +49,9 @@
 
 - Declare intl ^0.20.3 as a direct dependency for regional formatting.
 - Enable Android OnBackInvokedCallback in the main application manifest.
-- Retain application version 0.2.0+36 during development qualification.
-- These changes are not included in the published 0.2.0 APK.
+- Prepare application version 0.3.0+37 for signed Android distribution.
+- Preserve the permanent release certificate, application ID and existing publication workflow.
+- See the [0.3.0 release notes](docs/releases/0.3.0.md).
 
 ### Validation and known limitations
 
@@ -58,7 +59,11 @@
 - Subsequent standard Ghostfolio device checks covered Cash-update eligibility, Daily Balances, activity mutation refreshes, Android Back and account performance.
 - P01 passed 448 distinct targeted automated tests, including 34 new regressions in its final completion stage.
 - P03/P07 passed 16 Cash UI tests, including five new regressions. Extended Cash qualification covered 210 distinct tests across the initial run and a targeted fixture-correction rerun.
-- Full-suite qualification and fresh Android acceptance of the final integrated candidate remain pending.
+- All 1,296 automated Flutter tests passed, including 72 additional cases compared with the original 1,224-test audit.
+- Static analysis, formatting and complete diff checks passed.
+- All 39 functional Android checks passed on the ARM64 debug candidate, covering standard Ghostfolio, Ghostfolio-NG, financial context consistency and interface/navigation behavior.
+- The consolidated 14-commit source tree exactly matches all 312 qualified files and Git modes.
+- Signed universal APK qualification and upgrade acceptance remain separate release requirements.
 - Financial context verification observes the profile before and after reads; it does not guarantee an atomic backend snapshot.
 - Legacy historical balance upserts have no atomic compare-and-swap or idempotency guarantee.
 - Adaptive formatting for very small percentages remains future work.

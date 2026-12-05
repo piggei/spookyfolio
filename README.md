@@ -6,7 +6,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** unreleased 0.3.0 development candidate based on published `0.2.0+36`. The new account, historical balance, NG Cash and financial-context functionality is not included in the published 0.2.0 APK. Full qualification and fresh Android acceptance remain pending. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** version `0.3.0+37` release candidate. The integrated development candidate passed all 1,296 automated Flutter tests, static analysis and formatting checks. The project owner completed all 39 functional Android checks on the ARM64 debug candidate using standard Ghostfolio and Ghostfolio-NG, with no reported anomalies. The consolidated source tree was verified against all 312 qualified files and Git modes. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Implemented features
 
@@ -76,6 +76,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 ## Documentation
 
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.3.0](docs/releases/0.3.0.md): new features, improvements and known limitations.
 - [Architecture](docs/architecture.md): API, session, filtering and data ownership.
 - [Roadmap](docs/roadmap.md): implemented navigation, agreed priorities and future work.
 - [Account management](docs/account-management.md): account operations and performance.
@@ -95,4 +96,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ### Current scope
 
-Import/export and broker synchronization remain web-only. Advanced financial analysis remains future work. See the [Changelog](CHANGELOG.md) for the distinction between previous device acceptance and the pending qualification of this integrated candidate.
+Import/export and broker synchronization remain web-only. Advanced financial analysis remains future work. See the [Changelog](CHANGELOG.md) for the distinction between development qualification, Android device acceptance and signed release qualification.

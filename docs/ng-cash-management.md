@@ -1,6 +1,6 @@
-# NG Cash candidate (unreleased)
+# NG Cash management
 
-This candidate retains application version `0.2.0+36`. It prepares local functionality for future release qualification; it is not a published 0.3.0 release. Imports, exports, broker synchronization and Google Play distribution are outside its scope.
+NG Cash management is included in Spookyfolio 0.3.0. Imports, exports, broker synchronization and Google Play distribution are outside its scope.
 
 ## Sources and financial contract
 
@@ -60,16 +60,16 @@ The permanent synthetic `prova 2` regression contains a CHECKPOINT at 1844 and a
 
 Automated qualification and Android acceptance are distinct. Standard and NG account CRUD plus prior UI alignment were reported accepted by the project owner. Later standard Ghostfolio checks also covered cash-update eligibility, Daily Balances and activity-driven refreshes.
 
-The P03/P07 Cash UI qualification passed 16 tests, including five new regressions. Extended Cash qualification covered 210 distinct tests across the initial run and a targeted fixture-correction rerun. Fresh Android acceptance of the integrated standard and NG candidate remains pending.
+The P03/P07 Cash UI qualification passed 16 tests, including five new regressions. Extended Cash qualification covered 210 distinct tests across the initial run and a targeted fixture-correction rerun. The integrated development candidate passed all 1,296 automated Flutter tests, static analysis and formatting checks. The project owner completed all 39 functional Android checks on the ARM64 debug candidate using standard Ghostfolio and Ghostfolio-NG, with no reported anomalies. The consolidated source tree was verified against all 312 qualified files and Git modes. Signed universal APK qualification and upgrade acceptance remain separate release requirements.
 
 See the [Changelog](../CHANGELOG.md) for cumulative qualification status.
 
-## Android review refinements (unreleased)
+## Android review refinements
 
 Account Cash balances use the theme error color only when negative; positive, zero and unavailable values retain ordinary text color. This policy does not recolor portfolio performance indicators.
 
 Cash event amounts linked to activities already include the activity charges; the journal displays “Includes activity charges” instead of a misleading zero fee. Manual event fees remain separate according to the API. Event titles reflect explicit classifications and links; unclassified signs alone never imply deposits or withdrawals. Activity types come from lazy, session-bound source reads with at most two concurrent lookups, cached per refresh; unavailable or unauthorized source metadata keeps the neutral Cash movement label.
 
-Cash reviews place the summary card, status, Back and confirmation in one scrollable column with an 8-pixel button gap. Account Edit/Delete actions are restricted to Overview. Daily Balances keeps the short Balances navigation label and distinguishes recorded traditional balances from managed daily projections; Cash Movements is the separate event journal. Reviewed historical balance CRUD for traditional/compatible legacy accounts and a managed-account reconciliation shortcut are now implemented in this unreleased candidate; see [historical balances](historical-balances.md).
+Cash reviews place the summary card, status, Back and confirmation in one scrollable column with an 8-pixel button gap. Account Edit/Delete actions are restricted to Overview. Daily Balances keeps the short Balances navigation label and distinguishes recorded traditional balances from managed daily projections; Cash Movements is the separate event journal. Reviewed historical balance CRUD for traditional/compatible legacy accounts and a managed-account reconciliation shortcut are implemented in Spookyfolio 0.3.0; see [historical balances](historical-balances.md).
 
 The Cash journal header retains movement count and current balance. Automatic opening metadata and placeholder dates are hidden; explicit nonautomatic opening data remain visible. Cash preferences uses a settings icon next to Add, with the same authorization and tooltip. Cards render date — descriptive type in one row, amount (explicit absolute balance for a checkpoint), nonzero manual fee, available classification and nonempty notes. Sequences, identifiers, zero fees and absent classifications are not presented. Linked charges stay included in the server amount, and linked editing protections are unchanged. Account Detail uses section pull-to-refresh rather than an AppBar refresh action.

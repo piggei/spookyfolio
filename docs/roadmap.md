@@ -30,9 +30,9 @@ Activity creation is implemented for BUY, SELL, DIVIDEND, FEE and INTEREST. The 
 
 The creation flow supports eligible account cash balance updates. Ghostfolio-NG can require an additional explicit confirmation before an operation that produces a negative Cash balance.
 
-The integrated unreleased 0.3.0 candidate includes account CRUD, historical balances, account performance, NG Cash journals, reviewed manual operations, preferences, reconciliations and atomic transfers. It distinguishes preserved/enabled/disabled activity Cash links and original-unit financial summaries.
+Spookyfolio 0.3.0 includes account CRUD, historical balances, account performance, NG Cash journals, reviewed manual operations, preferences, reconciliations and atomic transfers. It distinguishes preserved/enabled/disabled activity Cash links and original-unit financial summaries.
 
-The candidate also implements standard cash-update eligibility, activity-driven refresh, verified financial contexts, regional formatting and corrected Android Back routing. These changes are not part of the published 0.2.0 APK. Full-suite qualification and fresh device acceptance remain pending.
+Version 0.3.0 also implements standard cash-update eligibility, activity-driven refresh, verified financial contexts, regional formatting and corrected Android Back routing. The integrated development candidate passed all 1,296 automated Flutter tests, static analysis and formatting checks. The project owner completed all 39 functional Android checks on the ARM64 debug candidate using standard Ghostfolio and Ghostfolio-NG, with no reported anomalies. The consolidated source tree was verified against all 312 qualified files and Git modes. Signed universal APK qualification and upgrade acceptance remain separate release requirements.
 
 See [Account management](account-management.md) and [NG Cash](ng-cash-management.md).
 
@@ -56,7 +56,7 @@ Beyond the implemented Dashboard and account/Cash functionality, future work may
 
 - Advanced ROI / ROAI / PnL analysis, beyond displaying returns and the calculation method reported by the server.
 - Additional Ghostfolio-NG-specific capabilities, beyond the implemented activity creation and Cash confirmation integration.
-- Cash capabilities beyond the reviewed journal/manual-operation/transfer workflows in the unreleased candidate; additional features remain subject to API review.
+- Cash capabilities beyond the reviewed journal/manual-operation/transfer workflows in version 0.3.0; additional features remain subject to API review.
 - Further financial and allocation analysis beyond the initial Dashboard Enhancement scope.
 - Adaptive presentation of very small nonzero percentages, subject to an agreed formatting convention.
 - Stronger concurrency guarantees for legacy historical balance mutations, subject to backend API support.
@@ -67,6 +67,6 @@ These are future development directions, not implemented features or committed d
 
 Build numbers identify application revisions and must be distinguished from published GitHub Releases. Automated checks and Android device verification are recorded separately in the [Changelog](../CHANGELOG.md); they do not establish production qualification. Release signing, distribution and any artifact-publication workflow require separate review and qualification. No public release or automatic publication is implied by a development build number.
 
-## Historical balances (unreleased)
+## Historical balances
 
-Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). Android device qualification of this new candidate remains required.
+Reviewed legacy balance mutations and the managed Cash reconciliation shortcut are implemented as a separate contribution. API contracts, precision, date handling, concurrency limits and refresh coordination are documented in [historical balances](historical-balances.md). The integrated debug candidate passed the reported Daily Balances and managed Cash reconciliation checks.

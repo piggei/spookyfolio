@@ -1,6 +1,6 @@
-# Account management (unreleased)
+# Account management
 
-Account management is part of the integrated unreleased 0.3.0 candidate, based on the published Spookyfolio 0.2.0 source. The application version remains `0.2.0+36`. Previous Android acceptance of account CRUD on standard Ghostfolio and NG was reported by the project owner. Fresh acceptance of the integrated candidate remains pending.
+Account management is included in Spookyfolio 0.3.0. The project owner previously accepted account CRUD on standard Ghostfolio and Ghostfolio-NG. The final integrated debug candidate also passed the account performance, financial refresh and currency-context device checks.
 
 ## User flow
 
@@ -55,4 +55,4 @@ Reads use GET `/api/v1/accounts/:id`, `/api/v1/info` and `/api/v1/platforms`. Wr
 
 ## Validation
 
-Regression coverage is in `account_management_test.dart`, `account_management_ui_test.dart` and `account_management_shell_test.dart`, alongside existing account/detail/refresh and activity regressions. The final P01 completion passed 448 distinct targeted automated tests, including 34 new regressions. Earlier standard Ghostfolio Android checks of account performance and refresh were reported successful. Full-suite qualification and device acceptance of the integrated candidate remain pending. See the [Changelog](../CHANGELOG.md).
+Regression coverage is in `account_management_test.dart`, `account_management_ui_test.dart` and `account_management_shell_test.dart`, alongside existing account/detail/refresh and activity regressions. The final P01 completion passed 448 distinct targeted automated tests, including 34 new regressions. Earlier standard Ghostfolio Android checks of account performance and refresh were reported successful. The integrated development candidate passed all 1,296 automated Flutter tests, static analysis and formatting checks. The project owner completed all 39 functional Android checks on the ARM64 debug candidate using standard Ghostfolio and Ghostfolio-NG, with no reported anomalies. The consolidated source tree was verified against all 312 qualified files and Git modes. Signed universal APK qualification and upgrade acceptance remain separate release requirements. See the [Changelog](../CHANGELOG.md).
