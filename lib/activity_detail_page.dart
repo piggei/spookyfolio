@@ -329,7 +329,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   );
 
   Widget _details(PortfolioActivity activity) {
-    final currency = activity.currency;
+    // A null transaction currency inherits the asset unit in Ghostfolio.
+    final currency = activity.currency ?? activity.assetCurrency;
     final assetCurrency = activity.assetCurrency;
     final baseCurrency = widget.baseCurrency;
 

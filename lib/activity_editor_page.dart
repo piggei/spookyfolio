@@ -215,7 +215,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
     if (!mounted ||
         item == null ||
         !item.canFilter ||
-        !RegExp(r'^[A-Za-z]{3}$').hasMatch(item.currency)) {
+        !isActivityCurrencyCode(item.currency)) {
       return;
     }
     setState(() {
@@ -237,7 +237,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       final validSource =
           source != null && RegExp(r'^[A-Za-z0-9_]+$').hasMatch(source);
       final validCurrency =
-          currency != null && RegExp(r'^[A-Za-z]{3}$').hasMatch(currency);
+          currency != null && isActivityCurrencyCode(currency);
 
       final key = '${validSource ? source : ''}:$symbol';
 
@@ -246,7 +246,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         () => AssetLookupItem(
           symbol: symbol,
           dataSource: validSource ? source : null,
-          currency: validCurrency ? currency.toUpperCase() : '',
+          currency: validCurrency ? currency : '',
           name: holding.name,
         ),
       );
@@ -306,7 +306,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       final request = ActivityWriteRequest(
         type: _type,
         date: _date.text.trim(),
-        currency: _effectiveCurrency.trim().toUpperCase(),
+        currency: _effectiveCurrency.trim(),
         symbol: _manual ? _name.text.trim() : asset!.symbol,
         dataSource: _manual ? 'MANUAL' : asset!.dataSource!,
         quantity: _quantity.text.trim(),

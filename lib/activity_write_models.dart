@@ -1,3 +1,10 @@
+/// Currency codes are case-sensitive financial units. GBp and ZAc are
+/// supported Ghostfolio subunits, not spellings of GBP and ZAR. ILA and USX
+/// already satisfy the uppercase shape. Never normalize or rescale here.
+bool isActivityCurrencyCode(String value) =>
+    RegExp(r'^[A-Z]{3}$').hasMatch(value) ||
+    const {'GBp', 'ZAc'}.contains(value);
+
 /// Types supported by the shared CREATE/EDIT form, independent of permissions
 /// and backend-specific tax/Cash capabilities. Other types remain readable.
 const activityEditorSupportedTypes = <String>[
@@ -169,7 +176,6 @@ class ActivityWriteRequest {
   final bool? updateAccountBalance;
 
   static final _decimal = RegExp(r'^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$');
-  static final _currency = RegExp(r'^[A-Z]{3}$');
   static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
   static const _types = {
     'BUY',
@@ -240,8 +246,8 @@ class ActivityWriteRequest {
     if (!_types.contains(type)) {
       throw const FormatException('Invalid activity type');
     }
-    if (!_currency.hasMatch(currency) ||
-        (customCurrency != null && !_currency.hasMatch(customCurrency!))) {
+    if (!isActivityCurrencyCode(currency) ||
+        (customCurrency != null && !isActivityCurrencyCode(customCurrency!))) {
       throw const FormatException('Invalid currency');
     }
     if (symbol.trim().isEmpty ||

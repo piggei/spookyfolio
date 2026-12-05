@@ -101,8 +101,12 @@ Future<void> mount(
         initialActivity: original,
         accounts: [
           if (includeOriginalAccount)
-            PortfolioAccount(id: accountId, name: 'Brokerage', currency: 'EUR'),
-          PortfolioAccount(
+            const PortfolioAccount(
+              id: accountId,
+              name: 'Brokerage',
+              currency: 'EUR',
+            ),
+          const PortfolioAccount(
             id: otherAccountId,
             name: 'Other account',
             currency: 'USD',
@@ -275,5 +279,75 @@ void main() {
       expect(api.writes.single['comment'], 'Original note');
       expect(api.writes.single['tax'], ng ? 0.75 : null);
     });
+  }
+  for (final ng in [false, true]) {
+    for (final (currency, assetCurrency, expected)
+        in <(String?, String, String)>[
+          ('GBp', 'GBp', 'GBp'),
+          ('GBp', 'GBP', 'GBp'),
+          ('GBP', 'GBp', 'GBP'),
+          (null, 'GBp', 'GBp'),
+          ('ZAc', 'ZAR', 'ZAc'),
+          ('ILA', 'ILS', 'ILA'),
+          ('USX', 'USD', 'USX'),
+        ]) {
+      for (final change in ['notes', 'quantity', 'price']) {
+        testWidgets('subunit EDIT $currency/$assetCurrency $change NG=$ng', (
+          tester,
+        ) async {
+          final api = Contract(
+            currency: currency,
+            assetCurrency: assetCurrency,
+            ng: ng,
+          );
+          await mount(tester, api);
+          expect(find.text('Currency: $expected'), findsOneWidget);
+          await tester.enterText(field('Notes (optional)'), 'Changed note');
+          final quantity = change == 'quantity' ? 3.5 : 3;
+          final price = change == 'price' ? 100.125 : 99;
+          if (change == 'quantity') {
+            await tester.enterText(field('Quantity'), '3.5');
+          }
+          if (change == 'price') {
+            await tester.enterText(field('Unit price'), '100.125');
+          }
+          await review(tester);
+          expect(
+            find.byKey(const ValueKey('activity-review-primary-amount')),
+            findsOneWidget,
+          );
+          final gross = change == 'quantity'
+              ? '346.5'
+              : change == 'price'
+              ? '300.375'
+              : '297';
+          expect(
+            tester
+                .widget<Text>(
+                  find.byKey(const ValueKey('activity-review-primary-amount')),
+                )
+                .data,
+            '$gross $expected',
+          );
+          expect(find.text('$price $expected'), findsOneWidget);
+          expect(find.text('1.25 $expected'), findsOneWidget);
+          if (ng) expect(find.text('0.75 $expected'), findsOneWidget);
+          expect(api.writes, isEmpty);
+          await save(tester);
+          final payload = api.writes.single;
+          expect(payload['currency'], expected);
+          expect(payload['quantity'], quantity);
+          expect(payload['unitPrice'], price);
+          expect(payload['quantity'] * payload['unitPrice'], quantity * price);
+          expect(payload['fee'], 1.25);
+          expect(payload.containsKey('tax'), ng);
+          if (ng) expect(payload['tax'], 0.75);
+          expect(payload['comment'], 'Changed note');
+          expect(payload.containsKey('customCurrency'), isFalse);
+          expect(payload.containsKey('updateAccountBalance'), isFalse);
+          expect(find.text('Activity updated successfully.'), findsOneWidget);
+        });
+      }
+    }
   }
 }
