@@ -316,6 +316,36 @@ double? _optionalNumber(Map<String, dynamic> data, String key) {
   return value.toDouble();
 }
 
+class AccountCashPreferences {
+  const AccountCashPreferences({
+    required this.defaultUpdateCash,
+    required this.includeCashInPortfolio,
+    required this.openingDate,
+  });
+  final bool? defaultUpdateCash, includeCashInPortfolio;
+  final String? openingDate;
+  factory AccountCashPreferences.fromJson(Map<String, dynamic> json) {
+    for (final key in ['defaultUpdateCash', 'includeCashInPortfolio']) {
+      if (json[key] != null && json[key] is! bool) {
+        throw const FormatException('Invalid account Cash preference');
+      }
+    }
+    final date = json['openingDate'];
+    if (date != null &&
+        (date is! String ||
+            !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+            DateTime.tryParse(date)?.toIso8601String().substring(0, 10) !=
+                date)) {
+      throw const FormatException('Invalid Cash opening date');
+    }
+    return AccountCashPreferences(
+      defaultUpdateCash: json['defaultUpdateCash'] as bool?,
+      includeCashInPortfolio: json['includeCashInPortfolio'] as bool?,
+      openingDate: date as String?,
+    );
+  }
+}
+
 class PortfolioAccount {
   const PortfolioAccount({
     required this.id,
@@ -328,8 +358,10 @@ class PortfolioAccount {
     this.activitiesCount,
     this.dividends,
     this.interest,
+    this.cashManagement,
   });
 
+  final AccountCashPreferences? cashManagement;
   final String id;
   final String name;
   final String currency;
@@ -355,6 +387,11 @@ class PortfolioAccount {
     }
     final platform = json['platform'];
     return PortfolioAccount(
+      cashManagement: json['cashManagement'] == null
+          ? null
+          : AccountCashPreferences.fromJson(
+              Map<String, dynamic>.from(json['cashManagement'] as Map),
+            ),
       id: id,
       name: name,
       currency: currency,
