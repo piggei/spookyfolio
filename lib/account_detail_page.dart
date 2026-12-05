@@ -1,5 +1,6 @@
 import 'activity_data_changes.dart';
 import 'display_format.dart';
+import 'holdings_page.dart' show holdingReturnColor;
 import 'balance_write_models.dart';
 import 'balance_editor_page.dart';
 import 'balance_review_page.dart';
@@ -66,6 +67,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
   late Future<PortfolioAccount> _account;
   Future<PortfolioAccountBalances>? _balances;
   Future<AccountFinancialSummary>? _financialSummary;
+  Future<PortfolioHistory?>? _performance;
 
   int _section = 0;
   bool _writeReady = false, _writeBusy = false;
@@ -256,7 +258,21 @@ class _AccountDetailPageState extends State<AccountDetailPage>
     }
   }
 
+  Future<PortfolioHistory?> _readPerformance() async {
+    try {
+      return await _api.getAccountOverviewPerformance(
+        serverUrl: widget.serverUrl,
+        jwt: widget.jwt,
+        accountId: widget.account.id,
+      );
+    } catch (_) {
+      // Optional indicators must remain unavailable, never inferred as zero.
+      return null;
+    }
+  }
+
   void _loadAccount() {
+    _performance = _readPerformance();
     _writeReady = false;
     _financialSummary = null;
     _account = _api.getAccountById(
@@ -559,14 +575,16 @@ class _AccountDetailPageState extends State<AccountDetailPage>
       request = next;
       setState(() {
         _account = next;
+        _performance = _readPerformance();
         _writeReady = false;
         _watchAccount(next);
         _pendingOverview = next;
         _gestureOverview = gesture ? next : null;
       });
     }
+    final performance = _performance;
     try {
-      await request;
+      await Future.wait<Object?>([request, ?performance]);
     } catch (_) {
       // The FutureBuilder displays errors; never publish partial enrichment.
     } finally {
@@ -710,6 +728,44 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                   'Holdings value',
                   _money(context, account.value, widget.baseCurrency),
                 ),
+              FutureBuilder<PortfolioHistory?>(
+                future: _performance,
+                builder: (context, performanceSnapshot) {
+                  // FutureBuilder retains old data when its future changes.
+                  // A new account/session/refresh must never show that old return.
+                  final performance =
+                      snapshot.connectionState == ConnectionState.done &&
+                          performanceSnapshot.connectionState ==
+                              ConnectionState.done
+                      ? performanceSnapshot.data
+                      : null;
+                  final change = widget.baseCurrency.trim().isEmpty
+                      ? null
+                      : performance?.changeWithCurrencyEffect;
+                  final percent =
+                      performance?.returnPercentageWithCurrencyEffect;
+                  return Column(
+                    children: [
+                      _metric(
+                        'Change incl. FX',
+                        _money(context, change, widget.baseCurrency),
+                        color: holdingReturnColor(
+                          Theme.of(context).colorScheme,
+                          change,
+                        ),
+                      ),
+                      _metric(
+                        'Return incl. FX',
+                        _percent(context, percent),
+                        color: holdingReturnColor(
+                          Theme.of(context).colorScheme,
+                          percent,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
               if ((_catalogAccount?.allocation ?? account.allocation) != null)
                 _metric(
                   'Portfolio allocation',

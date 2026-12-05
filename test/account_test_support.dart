@@ -22,6 +22,19 @@ GhostfolioProfile writeProfile({
 );
 
 class AccountReader extends PortfolioClient {
+  PortfolioHistory accountPerformance = const PortfolioHistory([]);
+  int accountPerformanceReads = 0;
+
+  @override
+  Future<PortfolioHistory> getAccountOverviewPerformance({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) async {
+    accountPerformanceReads++;
+    return accountPerformance;
+  }
+
   Map<String, dynamic> data = {
     'id': accountId,
     'name': 'Brokerage',

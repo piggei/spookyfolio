@@ -25,6 +25,13 @@ const account = PortfolioAccount(
 );
 
 class FakeAccountClient extends PortfolioClient {
+  @override
+  Future<PortfolioHistory> getAccountOverviewPerformance({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) async => const PortfolioHistory([]);
+
   bool paginatedActivities = false;
   int catalogCalls = 0;
   int detailCalls = 0;

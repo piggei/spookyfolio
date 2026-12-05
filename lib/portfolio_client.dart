@@ -573,6 +573,25 @@ class PortfolioClient {
     await _get(serverUrl, jwt, '/api/v1/accounts/${_accountId(accountId)}'),
   );
 
+  /// Same contract as the web account dialog: all-time, including excluded accounts.
+  /// Separate from the shell's selectable-period history; reuse its response model.
+  Future<PortfolioHistory> getAccountOverviewPerformance({
+    required String serverUrl,
+    required String jwt,
+    required String accountId,
+  }) async => PortfolioHistory.fromJson(
+    await _get(
+      serverUrl,
+      jwt,
+      '/api/v2/portfolio/performance',
+      range: 'max',
+      queryParameters: {
+        'accounts': _accountId(accountId),
+        'withExcludedAccounts': 'true',
+      },
+    ),
+  );
+
   Future<PortfolioAccountBalances> getAccountBalances({
     required String serverUrl,
     required String jwt,
