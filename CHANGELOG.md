@@ -1,6 +1,44 @@
 # Changelog
 
-## 0.3.0+37 — release candidate
+## 0.4.0+38 — release candidate
+
+### Ghostfolio-NG Portfolio Goals
+
+- Add a read-only Goals destination after Allocations, exclusively
+  for Ghostfolio-NG.
+- Display the active target profile, tolerance, portfolio value,
+  actual and target allocations, allocation drift and signed deviations.
+- Compare the entire portfolio or an individual eligible account
+  independently of the global Dashboard filter.
+- Reconcile account cash and holdings without double-counting
+  synthetic cash.
+- Report missing, inconsistent and unsupported financial data explicitly.
+- Preserve lazy loading, verified financial contexts and session isolation.
+- Refresh visited Goals after confirmed Activity and Account mutations.
+- Observe target configuration changes through verified profile reads.
+
+### Navigation
+
+- Keep subsection navigation accessible after shared snapshot refresh
+  failures by restricting overlays to section content.
+- Preserve standard Ghostfolio navigation without adding NG destinations.
+
+### Validation
+
+- All 1,464 automated Flutter tests passed, including 168 new tests.
+- Static analysis, formatting and diff checks passed.
+- All 323 development candidate source files were verified before
+  release preparation.
+- The project owner accepted the Android ARM64 debug candidate on
+  standard Ghostfolio and Ghostfolio-NG, including financial
+  correspondence with the NG web application.
+- Signed universal APK qualification and upgrade acceptance remain
+  separate release requirements.
+- No dependency, signing configuration or publication workflow changes.
+- See the [0.4.0 release notes](docs/releases/0.4.0.md) and
+  [Portfolio Goals](docs/portfolio-goals.md).
+
+## 0.3.0+37 — published
 
 ### Account management and historical balances
 

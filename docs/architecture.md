@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.3.0, including integrated account management, historical balances, NG Cash and verified financial contexts.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.4.0, including integrated account management, historical balances, NG Cash, verified financial contexts and read-only NG Portfolio Goals.
 
 ## Main responsibilities
 
@@ -21,11 +21,11 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Allocations, Invested vs Earned |
+| Dashboard | Overview, Invested vs Earned, Allocations, Goals (NG only) |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders its three subsections with the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
+The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders three subsections for standard Ghostfolio and four for Ghostfolio-NG, using the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
 
 ### Definitions and state
 
@@ -56,6 +56,7 @@ Pull-to-refresh and mutation callbacks update the relevant data source; there is
 |---|---|
 | Overview, Invested vs Earned or Holdings | Reload the shared profile, portfolio details and performance history |
 | Allocations | Reload enriched portfolio details; preserve the current account and share compatible details with the shell |
+| Goals (NG only) | Reload the verified target profile, eligible account catalog and independently filtered portfolio details; no performance history request |
 | Accounts | Reload the account catalog through its retained page's pull-to-refresh |
 | Activity | Refresh the retained feed using its current filters |
 | Preferences or About | Local preferences/static app information; no remote refresh is needed |
@@ -149,7 +150,7 @@ Transport timeouts, interrupted connections, unverifiable success responses, une
 
 Financial reads associate server-owned values with the observed profile identity, base currency and performance calculation method. The shared FinancialRead helper observes the profile before and after the data request, discards incompatible results and permits a bounded retry.
 
-MobileShell coordinates incompatible financial contexts across the shared portfolio snapshot, account catalog and Allocations. Already verified compatible responses are reused. Ordinary refreshes remain local; unvisited sections are not eagerly loaded. Context invalidation is separate from activity mutation invalidation.
+MobileShell coordinates incompatible financial contexts across the shared portfolio snapshot, account catalog, Allocations and visited NG Goals. Already verified compatible responses are reused. Ordinary refreshes remain local; unvisited sections are not eagerly loaded. Context invalidation is separate from activity mutation invalidation.
 
 Account Overview, Daily Balances, Holding Detail and Activity Detail preserve the distinction between portfolio-base values and original account or transaction units. Initial Holding Detail loading verifies the inherited context before combining financial information. Editor opening uses current context where applicable without silently changing existing transaction currencies.
 
@@ -201,3 +202,38 @@ Reviewed legacy balance mutations and the managed Cash reconciliation shortcut a
 ## Review and operation-card layout
 
 Activity and Cash operation cards keep date and type in a single Row; long type labels ellipsize without moving to a second line. Activity Feed and Account Activity share ActivityCard with HoldingTransactions. Holding Cash is a position summary, not an operation list. Reviews place summary and messages before adjacent Back/confirmation controls with an 8 px gap, within the same scrollable content. Geometry regressions measure actual positions at Android-sized viewports, rather than assuming footer placement or checking widget existence alone.
+
+
+## NG Portfolio Goals
+
+The Goals destination is registered only for Ghostfolio-NG.
+The shell owns its lazy request lifecycle, independent account
+selection and request revisions.
+
+- `portfolio_targets_models.dart` parses the configured target profile.
+- `portfolio_targets_calculator.dart` calculates and reconciles
+  allocation comparisons from server-provided valuations.
+- `portfolio_targets_service.dart` coordinates verified profile,
+  eligible account catalog and portfolio detail reads.
+- `portfolio_targets_page.dart` renders read-only comparisons,
+  account selection, local retry and pull-to-refresh.
+
+Goals uses the active global target even when comparing a
+single account. It is independent of the global Dashboard
+account filter and performance range.
+
+Confirmed financial mutations invalidate previously visited
+Goals. Session, edition and request revisions prevent obsolete
+results from being published. Obsolete reads are checked
+between asynchronous stages.
+
+Shared snapshot loading and error overlays are restricted to
+section content, preserving access to subsection navigation
+after the initial snapshot has been loaded.
+
+Portfolio performance remains server-calculated. The local
+Goals calculation is an allocation comparison, not a new
+ROI, ROAI, PnL or FX calculation engine.
+
+See [Portfolio Goals](portfolio-goals.md) for permissions,
+financial semantics and known limitations.

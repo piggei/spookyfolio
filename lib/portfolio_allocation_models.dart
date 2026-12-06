@@ -6,6 +6,8 @@ class AllocationEntity {
     this.name,
     this.currency,
     this.balance,
+    this.cashValueInBaseCurrency,
+    this.hasCashValueProjection = false,
     this.quantity,
     this.valueInBaseCurrency,
     this.valueInPercentage,
@@ -14,6 +16,8 @@ class AllocationEntity {
   final String? name;
   final String? currency;
   final double? balance;
+  final double? cashValueInBaseCurrency;
+  final bool hasCashValueProjection;
   final double? quantity;
   final double? valueInBaseCurrency;
   final double? valueInPercentage;
@@ -24,6 +28,11 @@ class AllocationEntity {
         name: allocationString(json, 'name'),
         currency: allocationString(json, 'currency'),
         balance: allocationNumber(json, 'balance'),
+        cashValueInBaseCurrency: allocationNumber(
+          json,
+          'cashValueInBaseCurrency',
+        ),
+        hasCashValueProjection: json.containsKey('cashValueInBaseCurrency'),
         quantity: allocationNumber(json, 'quantity'),
         valueInBaseCurrency: allocationNumber(json, 'valueInBaseCurrency'),
         valueInPercentage: allocationNumber(json, 'valueInPercentage'),
@@ -156,6 +165,7 @@ class PortfolioAllocationSummary {
     this.filteredValueInPercentage,
     this.totalAssetsInBaseCurrency,
     this.totalCashInBaseCurrency,
+    this.accountCashInBaseCurrency,
     this.totalValueInBaseCurrency,
     this.liabilitiesInBaseCurrency,
     this.excludedAccountsAndActivities,
@@ -169,6 +179,7 @@ class PortfolioAllocationSummary {
   final double? filteredValueInPercentage;
   final double? totalAssetsInBaseCurrency;
   final double? totalCashInBaseCurrency;
+  final double? accountCashInBaseCurrency;
   final double? totalValueInBaseCurrency;
   final double? liabilitiesInBaseCurrency;
   final double? excludedAccountsAndActivities;
@@ -194,6 +205,10 @@ class PortfolioAllocationSummary {
         totalAssetsInBaseCurrency: allocationNumber(
           json,
           'totalAssetsInBaseCurrency',
+        ),
+        accountCashInBaseCurrency: allocationNumber(
+          json,
+          'accountCashInBaseCurrency',
         ),
         totalCashInBaseCurrency: allocationNumber(
           json,

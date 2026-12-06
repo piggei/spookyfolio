@@ -9,6 +9,7 @@ import 'asset_lookup_models.dart';
 import 'activity_models.dart';
 import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
+import 'portfolio_targets_models.dart';
 
 class PortfolioApiException implements Exception {
   const PortfolioApiException(this.message, {this.statusCode});
@@ -27,6 +28,7 @@ class GhostfolioProfile {
     this.permissions = const [],
     this.scopes = const [],
     this.isRestrictedView = true,
+    this.portfolioTargets = const PortfolioTargetsSettings.notConfigured(),
   });
   final String id;
   final String? baseCurrency;
@@ -35,6 +37,13 @@ class GhostfolioProfile {
   final List<String> permissions;
   final List<String> scopes;
   final bool isRestrictedView;
+  final PortfolioTargetsSettings portfolioTargets;
+
+  bool get canReadTargetValues =>
+      !isRestrictedView && scopes.contains('portfolio:read:values');
+
+  bool get canReadTargetAccounts =>
+      canReadTargetValues && scopes.contains('account:read');
 
   bool canWriteActivity(String operation) {
     const required = {
@@ -78,6 +87,9 @@ class GhostfolioProfile {
 
     return GhostfolioProfile(
       id: json['id'] as String,
+      portfolioTargets: PortfolioTargetsSettings.fromJson(
+        settings['portfolioTargets'],
+      ),
       permissions: validatedStrings(json['permissions']),
       scopes: validatedStrings(json['scopes']),
       isRestrictedView: settings['isRestrictedView'] == true,
@@ -102,6 +114,7 @@ class PortfolioHolding {
     this.dataSource,
     this.allocation,
     this.value,
+    this.quantity,
     this.netPerformance,
     this.netPerformancePercent,
     this.valueInPercentage,
@@ -114,6 +127,7 @@ class PortfolioHolding {
   final String? dataSource;
   final double? allocation;
   final double? value;
+  final double? quantity;
   final double? netPerformance;
   final double? netPerformancePercent;
   final double? valueInPercentage;
@@ -139,6 +153,7 @@ class PortfolioHolding {
           : null,
       allocation: _optionalNumber(json, 'allocationInPercentage'),
       value: _optionalNumber(json, 'valueInBaseCurrency'),
+      quantity: _optionalNumber(json, 'quantity'),
       netPerformance: _optionalNumber(json, 'netPerformance'),
       netPerformancePercent: _optionalNumber(json, 'netPerformancePercent'),
       valueInPercentage: _optionalNumber(json, 'valueInPercentage'),
@@ -373,9 +388,11 @@ class PortfolioAccount {
     this.dividends,
     this.interest,
     this.cashManagement,
+    this.excludedFromAnalysis = false,
   });
 
   final AccountCashPreferences? cashManagement;
+  final bool excludedFromAnalysis;
   final String id;
   final String name;
   final String currency;
@@ -400,7 +417,16 @@ class PortfolioAccount {
       throw const FormatException('Invalid account');
     }
     final platform = json['platform'];
+    final tags = json['tags'];
+
+    final excludedFromAnalysis =
+        tags is List &&
+        tags.any(
+          (tag) =>
+              tag is Map && tag['id'] == 'f2e868af-8333-459f-b161-cbc6544c24bd',
+        );
     return PortfolioAccount(
+      excludedFromAnalysis: excludedFromAnalysis,
       cashManagement: json['cashManagement'] == null
           ? null
           : AccountCashPreferences.fromJson(
