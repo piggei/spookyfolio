@@ -6,7 +6,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** version `0.3.0+37` release candidate. The integrated development candidate passed all 1,296 automated Flutter tests, static analysis and formatting checks. The project owner completed all 39 functional Android checks on the ARM64 debug candidate using standard Ghostfolio and Ghostfolio-NG, with no reported anomalies. The consolidated source tree was verified against all 312 qualified files and Git modes. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** version `0.4.0+38` release candidate. The integrated Goals development candidate passed all 1,464 automated Flutter tests, including 168 new tests, static analysis and formatting checks. The project owner accepted the ARM64 debug candidate on standard Ghostfolio and Ghostfolio-NG, including financial comparisons with the NG web application. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Implemented features
 
@@ -20,6 +20,7 @@ Activity creation is supported, including explicit save confirmation and backend
 - Optional account cash balance updates for eligible activities, with date and account restrictions aligned with standard Ghostfolio.
 - Account performance indicators using server-reported monetary change and percentage return, including FX.
 - NG Cash journals, manual operations, preferences, reconciliations and atomic server-side transfers.
+- Read-only Ghostfolio-NG portfolio Goals, including actual versus target allocations, tolerance, allocation drift and independent account selection. See [Portfolio Goals](docs/portfolio-goals.md).
 - Coordinated refresh after confirmed activity mutations and verified financial context changes.
 - Regional financial formatting with preserved original currency units and write precision.
 - Ghostfolio-NG-specific tax support and explicit negative Cash balance confirmation when required by the backend.
@@ -28,7 +29,7 @@ Activity creation is supported, including explicit save confirmation and backend
 
 Financial values and the displayed performance calculation method come from Ghostfolio. Financial reads verify the applicable profile context without performing client-side FX conversion; this does not guarantee an atomic backend snapshot.
 
-Financial values remain server-owned; unavailable values are not replaced with invented zeros. Holding details are portfolio-wide and are disabled while an account filter is active.
+Financial values remain server-owned; unavailable values are not replaced with invented zeros. NG Goals calculates allocation comparisons locally from server-provided valuations and the configured target profile. Holding details are portfolio-wide and are disabled while an account filter is active.
 
 Advanced ROI / ROAI / PnL analysis and additional Ghostfolio-NG-specific functionality remain future work. See the [Roadmap](docs/roadmap.md) for priorities.
 
@@ -38,13 +39,13 @@ The AppBar retains the application version title. Its **three-dot dropdown menu*
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Allocations, Invested vs Earned |
+| Dashboard | Overview, Invested vs Earned, Allocations, Goals (NG only) |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
 A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard, Portfolio and Settings each retain their own subsections. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
 
-Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
+Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, and NG Goals adds a fifteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
 ## Development prerequisites
 
@@ -76,6 +77,8 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 ## Documentation
 
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
+- [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
 - [Release notes for 0.3.0](docs/releases/0.3.0.md): new features, improvements and known limitations.
 - [Architecture](docs/architecture.md): API, session, filtering and data ownership.
 - [Roadmap](docs/roadmap.md): implemented navigation, agreed priorities and future work.
