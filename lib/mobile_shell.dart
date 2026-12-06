@@ -18,6 +18,8 @@ import 'holdings_page.dart';
 import 'return_chart.dart';
 import 'invested_earned_chart.dart';
 import 'allocations_page.dart';
+import 'portfolio_targets_page.dart';
+import 'portfolio_targets_service.dart';
 
 /// Hierarchical shell. Navigation shares a snapshot and retains visited pages.
 class MobileShell extends StatefulWidget {
@@ -65,7 +67,12 @@ class _MobileShellState extends State<MobileShell>
   int _financialRevision = 0;
   int _accountsRevision = 0;
   bool _accountsRequested = false;
-  _ShellNavigation _navigation = _ShellNavigation();
+  late _ShellNavigation _navigation;
+  Future<FinancialRead<PortfolioTargetsData>>? _goalsData;
+  Future<FinancialRead<PortfolioTargetsData>>? _gestureGoals;
+  bool _goalsRequested = false;
+  String? _goalsAccountId;
+  int _goalsRevision = 0;
   final _menuController = MenuController();
   bool _menuOpen = false;
   bool _allocationsRequested = false;
@@ -83,6 +90,7 @@ class _MobileShellState extends State<MobileShell>
   @override
   void initState() {
     super.initState();
+    _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
     _refresh();
   }
 
@@ -91,8 +99,14 @@ class _MobileShellState extends State<MobileShell>
     super.didUpdateWidget(oldWidget);
     if (widget.jwt != oldWidget.jwt ||
         widget.serverUrl != oldWidget.serverUrl ||
+        widget.isGhostfolioNg != oldWidget.isGhostfolioNg ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
-      _navigation = _ShellNavigation();
+      _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+      _goalsRequested = false;
+      _goalsData = null;
+      _gestureGoals = null;
+      _goalsAccountId = null;
+      _goalsRevision++;
       _allocationsRequested = false;
       _allocationsData = null;
       _range = 'max';
@@ -124,6 +138,7 @@ class _MobileShellState extends State<MobileShell>
     if (widget.sessionLease?.isValid != true) return;
     _accountsFuture = null;
     _refresh();
+    _invalidateGoals();
   }
 
   // Only verified, current requests can advance the shared financial context.
@@ -134,8 +149,18 @@ class _MobileShellState extends State<MobileShell>
   }) {
     final previous = _financialProfile;
     _financialProfile = profile;
-    if (previous == null || sameFinancialContext(previous, profile)) return;
-    _financialRevision++;
+    if (previous == null) return;
+
+    final financialChanged = !sameFinancialContext(previous, profile);
+    final targetsChanged = !sameTargetsContext(previous, profile);
+
+    if (financialChanged) _financialRevision++;
+
+    if (source != 'goals' && (financialChanged || targetsChanged)) {
+      _invalidateGoals();
+    }
+
+    if (!financialChanged) return;
     if (source != 'snapshot' && source != 'allocations') _refresh();
     if (source != 'accounts' && _accountsRequested) {
       _reloadAccountsCatalog();
@@ -322,6 +347,14 @@ class _MobileShellState extends State<MobileShell>
         return;
       }
 
+      if (widget.isGhostfolioNg &&
+          _financialProfile != null &&
+          !sameTargetsContext(_financialProfile!, read.profile)) {
+        setState(() {
+          _acceptFinancialContext(read.profile, source: 'allocations');
+        });
+      }
+
       if (current != null &&
           current.accountId == accountId &&
           current.sessionRevision == session &&
@@ -349,12 +382,119 @@ class _MobileShellState extends State<MobileShell>
   void _selectSubsection(_Section section, int index) {
     setState(() {
       _navigation.selectSubsection(section, index);
-      if (section.destinations[index] == _Destination.allocations &&
-          !_allocationsRequested) {
+      final destination = _navigation.destinationsFor(section)[index];
+
+      if (destination == _Destination.allocations && !_allocationsRequested) {
         _allocationsRequested = true;
         _requestAllocations();
       }
+
+      if (destination == _Destination.goals && !_goalsRequested) {
+        _goalsRequested = true;
+        _requestGoals();
+      }
     });
+  }
+
+  Future<FinancialRead<PortfolioTargetsData>> _requestGoals() {
+    final session = _sessionRevision;
+    final revision = ++_goalsRevision;
+    final financial = _financialRevision;
+    final accountId = _goalsAccountId;
+    final service = PortfolioTargetsService(widget.client ?? PortfolioClient());
+
+    void ensureCurrent() {
+      if (!_currentSession(session) ||
+          revision != _goalsRevision ||
+          financial != _financialRevision ||
+          !widget.isGhostfolioNg) {
+        throw const PortfolioApiException('Goals read superseded');
+      }
+    }
+
+    final request = service
+        .load(
+          serverUrl: widget.serverUrl,
+          jwt: widget.jwt,
+          accountId: accountId,
+          ensureCurrent: ensureCurrent,
+        )
+        .then((read) {
+          ensureCurrent();
+          return read;
+        });
+
+    _goalsData = request;
+
+    request.then<void>((read) {
+      if (!_currentSession(session) ||
+          revision != _goalsRevision ||
+          !identical(request, _goalsData)) {
+        return;
+      }
+
+      setState(() {
+        _goalsAccountId = read.data.accountId;
+        _acceptFinancialContext(read.profile, source: 'goals');
+      });
+    }, onError: (Object error, StackTrace trace) {});
+
+    return request;
+  }
+
+  void _invalidateGoals() {
+    if (!widget.isGhostfolioNg || !_goalsRequested) return;
+    _gestureGoals = null;
+    _requestGoals();
+  }
+
+  void _refreshGoals() {
+    if (!mounted || !widget.isGhostfolioNg) return;
+    setState(() {
+      _requestGoals();
+    });
+  }
+
+  void _changeGoalsAccount(String? accountId) {
+    if (!mounted || !widget.isGhostfolioNg || accountId == _goalsAccountId) {
+      return;
+    }
+
+    setState(() {
+      _goalsAccountId = accountId;
+      _gestureGoals = null;
+      _requestGoals();
+    });
+  }
+
+  Future<void> _refreshGoalsFromGesture() async {
+    if (!mounted || !widget.isGhostfolioNg) return;
+
+    if (_gestureGoals != null && identical(_gestureGoals, _goalsData)) {
+      try {
+        await _gestureGoals;
+      } catch (_) {
+        // The Goals page displays the request error.
+      }
+      return;
+    }
+
+    late Future<FinancialRead<PortfolioTargetsData>> request;
+
+    setState(() {
+      request = _requestGoals();
+      _gestureGoals = request;
+    });
+
+    try {
+      await request;
+    } catch (_) {
+      // The Goals page displays the request error.
+    } finally {
+      if (mounted && identical(_gestureGoals, request)) {
+        setState(() => _gestureGoals = null);
+      }
+    }
   }
 
   void _refreshAllocations() => setState(() {
@@ -417,7 +557,8 @@ class _MobileShellState extends State<MobileShell>
           automaticallyImplyLeading: false,
           title: const AppVersionTitle(),
           actions: [
-            if (_navigation.section != _Section.settings)
+            if (_navigation.section != _Section.settings &&
+                _navigation.destination != _Destination.goals)
               IconButton(
                 tooltip: 'Select account',
                 icon: const Icon(Icons.filter_list),
@@ -473,6 +614,36 @@ class _MobileShellState extends State<MobileShell>
 
               final data = displayData!;
 
+              final showContentOverlay =
+                  _navigation.destination != _Destination.goals &&
+                  ((loading && !identical(_gestureSnapshot, _data)) ||
+                      snapshot.hasError);
+
+              final contentOverlay = showContentOverlay
+                  ? ColoredBox(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Center(
+                        child: snapshot.hasError
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.cloud_off_outlined),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Could not update portfolio data.',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  FilledButton(
+                                    onPressed: () => setState(_refresh),
+                                    child: const Text('Retry'),
+                                  ),
+                                ],
+                              )
+                            : const CircularProgressIndicator(),
+                      ),
+                    )
+                  : null;
+
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -487,8 +658,14 @@ class _MobileShellState extends State<MobileShell>
                             _SectionPages(
                               key: ValueKey(section),
                               section: section,
+                              destinations: _navigation.destinationsFor(
+                                section,
+                              ),
                               selectedIndex: _navigation.indexFor(section),
                               active: _navigation.section == section,
+                              contentOverlay: _navigation.section == section
+                                  ? contentOverlay
+                                  : null,
                               onChanged: (index) =>
                                   _selectSubsection(section, index),
                               pageBuilder: (destination) => switch (destination) {
@@ -510,6 +687,18 @@ class _MobileShellState extends State<MobileShell>
                                       _allocationsData,
                                     ),
                                   ),
+                                _Destination.goals => PortfolioTargetsPage(
+                                  future: _goalsData!,
+                                  contextRevision:
+                                      '$_sessionRevision:${_goalsAccountId ?? 'all'}',
+                                  onRetry: _refreshGoals,
+                                  onAccountChanged: _changeGoalsAccount,
+                                  onRefresh: _refreshGoalsFromGesture,
+                                  refreshingFromGesture: identical(
+                                    _gestureGoals,
+                                    _goalsData,
+                                  ),
+                                ),
                                 _Destination.holdings => _holdings(data),
                                 _Destination.accounts => AccountsPage(
                                   serverUrl: widget.serverUrl,
@@ -553,32 +742,6 @@ class _MobileShellState extends State<MobileShell>
                       ),
                     ),
                   ),
-                  if ((loading && !identical(_gestureSnapshot, _data)) ||
-                      snapshot.hasError)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Theme.of(context).colorScheme.surface,
-                        child: Center(
-                          child: snapshot.hasError
-                              ? Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.cloud_off_outlined),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'Could not update portfolio data.',
-                                    ),
-                                    const SizedBox(height: 12),
-                                    FilledButton(
-                                      onPressed: () => setState(_refresh),
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
-                                )
-                              : const CircularProgressIndicator(),
-                        ),
-                      ),
-                    ),
                 ],
               );
             },
@@ -754,6 +917,7 @@ class _MobileShellState extends State<MobileShell>
         }
       }
       _refresh();
+      _invalidateGoals();
     });
   }
 
@@ -1067,6 +1231,7 @@ String _percentage(BuildContext context, double? ratio) =>
 enum _Destination {
   overview('Overview', Icons.dashboard_outlined),
   allocations('Allocations', Icons.pie_chart_outline),
+  goals('Goals', Icons.flag_outlined),
   investedEarned('Invested vs Earned', Icons.show_chart),
   holdings('Holdings', Icons.account_balance_wallet_outlined),
   accounts('Accounts', Icons.account_balance_outlined),
@@ -1104,12 +1269,26 @@ enum _Section {
 /// The sole navigation state: section history and remembered subsection per section.
 /// Account selection and performance range deliberately live outside this model.
 class _ShellNavigation {
+  _ShellNavigation({required this.isGhostfolioNg});
+
+  final bool isGhostfolioNg;
+
+  List<_Destination> destinationsFor(_Section section) =>
+      isGhostfolioNg && section == _Section.dashboard
+      ? const [
+          _Destination.overview,
+          _Destination.investedEarned,
+          _Destination.allocations,
+          _Destination.goals,
+        ]
+      : section.destinations;
+
   _Section section = _Section.dashboard;
   final _indices = <_Section, int>{};
   final _history = <_Section>[];
 
   int indexFor(_Section section) => _indices[section] ?? 0;
-  _Destination get destination => section.destinations[indexFor(section)];
+  _Destination get destination => destinationsFor(section)[indexFor(section)];
   bool get canGoBack => _history.isNotEmpty;
 
   void selectSection(_Section next) {
@@ -1133,17 +1312,21 @@ class _SectionPages extends StatefulWidget {
   const _SectionPages({
     super.key,
     required this.section,
+    required this.destinations,
     required this.selectedIndex,
     required this.active,
     required this.onChanged,
     required this.pageBuilder,
+    this.contentOverlay,
   });
 
   final _Section section;
+  final List<_Destination> destinations;
   final int selectedIndex;
   final bool active;
   final ValueChanged<int> onChanged;
   final Widget Function(_Destination) pageBuilder;
+  final Widget? contentOverlay;
 
   @override
   State<_SectionPages> createState() => _SectionPagesState();
@@ -1157,7 +1340,7 @@ class _SectionPagesState extends State<_SectionPages>
   void initState() {
     super.initState();
     _tabs = TabController(
-      length: widget.section.destinations.length,
+      length: widget.destinations.length,
       initialIndex: widget.selectedIndex,
       vsync: this,
     );
@@ -1183,22 +1366,35 @@ class _SectionPagesState extends State<_SectionPages>
 
   @override
   Widget build(BuildContext context) {
-    final destinations = widget.section.destinations;
+    final destinations = widget.destinations;
     Widget page(int index) => _RetainedPage(
       active: widget.active && widget.selectedIndex == index,
       builder: () => widget.pageBuilder(destinations[index]),
     );
-    if (destinations.length == 1) return page(0);
+    Widget withOverlay(Widget child) => Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (widget.contentOverlay != null)
+          Positioned.fill(child: widget.contentOverlay!),
+      ],
+    );
+
+    if (destinations.length == 1) {
+      return withOverlay(page(0));
+    }
     return Column(
       children: [
         Expanded(
-          child: TabBarView(
-            key: ValueKey('${widget.section.name}-swipe-pages'),
-            controller: _tabs,
-            children: [
-              for (var index = 0; index < destinations.length; index++)
-                page(index),
-            ],
+          child: withOverlay(
+            TabBarView(
+              key: ValueKey('${widget.section.name}-swipe-pages'),
+              controller: _tabs,
+              children: [
+                for (var index = 0; index < destinations.length; index++)
+                  page(index),
+              ],
+            ),
           ),
         ),
         NavigationBar(

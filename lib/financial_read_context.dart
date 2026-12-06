@@ -23,6 +23,7 @@ class FinancialRead<T> {
 Future<FinancialRead<T>> readFinancialContext<T>({
   required Future<GhostfolioProfile> Function() readProfile,
   required Future<T> Function(GhostfolioProfile profile) readData,
+  bool Function(GhostfolioProfile, GhostfolioProfile)? sameAdditionalContext,
 }) async {
   for (var attempt = 0; attempt < 2; attempt++) {
     final before = await readProfile();
@@ -38,7 +39,8 @@ Future<FinancialRead<T>> readFinancialContext<T>({
       throw const PortfolioApiException('Financial read identity changed');
     }
 
-    if (sameFinancialContext(before, after)) {
+    if (sameFinancialContext(before, after) &&
+        (sameAdditionalContext?.call(before, after) ?? true)) {
       return FinancialRead(profile: after, data: data);
     }
   }
