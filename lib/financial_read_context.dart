@@ -29,14 +29,20 @@ Future<FinancialRead<T>> readFinancialContext<T>({
     final before = await readProfile();
 
     if (before.baseCurrency == null || before.baseCurrency!.trim().isEmpty) {
-      throw const PortfolioApiException('Portfolio base currency unavailable');
+      throw const PortfolioApiException(
+        'Portfolio base currency unavailable',
+        kind: PortfolioFailureKind.baseCurrencyUnavailable,
+      );
     }
 
     final data = await readData(before);
     final after = await readProfile();
 
     if (before.id != after.id) {
-      throw const PortfolioApiException('Financial read identity changed');
+      throw const PortfolioApiException(
+        'Financial read identity changed',
+        kind: PortfolioFailureKind.identityChanged,
+      );
     }
 
     if (sameFinancialContext(before, after) &&
@@ -47,5 +53,6 @@ Future<FinancialRead<T>> readFinancialContext<T>({
 
   throw const PortfolioApiException(
     'Financial context changed during loading. Refresh and try again.',
+    kind: PortfolioFailureKind.contextChanged,
   );
 }

@@ -1,3 +1,4 @@
+import 'localized_portfolio_failure.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'locale_preferences.dart';
@@ -179,7 +180,10 @@ class _MobileShellState extends State<MobileShell>
     if (!_currentSession(session) ||
         financial != _financialRevision ||
         snapshot != null && snapshot != _snapshotRevision) {
-      throw const PortfolioApiException('Financial read superseded');
+      throw const PortfolioApiException(
+        'Financial read superseded',
+        kind: PortfolioFailureKind.readSuperseded,
+      );
     }
   }
 
@@ -225,7 +229,7 @@ class _MobileShellState extends State<MobileShell>
               );
 
         PortfolioHistory? history;
-        String? historyIssue;
+        PortfolioDisplayFailure? historyIssue;
 
         try {
           history = accountId == null
@@ -241,9 +245,7 @@ class _MobileShellState extends State<MobileShell>
                   range: range,
                 );
         } catch (error) {
-          historyIssue = error is PortfolioApiException
-              ? error.message
-              : 'Historical data unavailable';
+          historyIssue = PortfolioDisplayFailure.from(error);
         }
 
         return (details: details, history: history, historyIssue: historyIssue);
@@ -562,7 +564,7 @@ class _MobileShellState extends State<MobileShell>
             if (_navigation.section != _Section.settings &&
                 _navigation.destination != _Destination.goals)
               IconButton(
-                tooltip: 'Select account',
+                tooltip: AppLocalizations.of(context)!.accountSelect,
                 icon: const Icon(Icons.filter_list),
                 onPressed: _openAccountSelector,
               ),
@@ -589,10 +591,8 @@ class _MobileShellState extends State<MobileShell>
               }
 
               if (snapshot.hasError && displayData == null) {
-                final error = snapshot.error;
-                final message = error is PortfolioApiException
-                    ? error.message
-                    : 'Could not load portfolio data.';
+                final message = PortfolioDisplayFailure.from(snapshot.error)
+                    .message(AppLocalizations.of(context)!);
 
                 return Center(
                   child: Padding(
@@ -606,7 +606,9 @@ class _MobileShellState extends State<MobileShell>
                         const SizedBox(height: 14),
                         FilledButton(
                           onPressed: () => setState(_refresh),
-                          child: const Text('Retry'),
+                          child: Text(
+                            AppLocalizations.of(context)!.commonRetry,
+                          ),
                         ),
                       ],
                     ),
@@ -631,13 +633,16 @@ class _MobileShellState extends State<MobileShell>
                                 children: [
                                   const Icon(Icons.cloud_off_outlined),
                                   const SizedBox(height: 12),
-                                  const Text(
-                                    'Could not update portfolio data.',
+                                  Text(
+                                    AppLocalizations.of(context)!
+                                        .portfolioUpdateFailed,
                                   ),
                                   const SizedBox(height: 12),
                                   FilledButton(
                                     onPressed: () => setState(_refresh),
-                                    child: const Text('Retry'),
+                                    child: Text(
+                                      AppLocalizations.of(context)!.commonRetry,
+                                    ),
                                   ),
                                 ],
                               )
@@ -778,7 +783,7 @@ class _MobileShellState extends State<MobileShell>
     ],
     builder: (context, controller, child) => IconButton(
       key: const ValueKey('main-navigation'),
-      tooltip: 'Navigation menu',
+      tooltip: AppLocalizations.of(context)!.navigationMenu,
       icon: const Icon(Icons.more_vert),
       onPressed: () =>
           controller.isOpen ? controller.close() : controller.open(),
@@ -835,14 +840,17 @@ class _MobileShellState extends State<MobileShell>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'Accounts are unavailable. Check account permissions or network.',
+                          Text(
+                            AppLocalizations.of(sheetContext)!
+                                .portfolioAccountsUnavailable,
                           ),
                           TextButton(
                             onPressed: () => updateSheet(() {
                               _reloadAccountsCatalog();
                             }),
-                            child: const Text('Retry'),
+                            child: Text(
+                              AppLocalizations.of(sheetContext)!.commonRetry,
+                            ),
                           ),
                         ],
                       ),
@@ -858,9 +866,15 @@ class _MobileShellState extends State<MobileShell>
                   shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   children: [
-                    const ListTile(title: Text('Select account')),
                     ListTile(
-                      title: const Text('All accounts'),
+                      title: Text(
+                        AppLocalizations.of(sheetContext)!.accountSelect,
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(
+                        AppLocalizations.of(sheetContext)!.accountAll,
+                      ),
                       leading: Icon(
                         _accountId == null
                             ? Icons.radio_button_checked
@@ -949,12 +963,11 @@ class _MobileShellState extends State<MobileShell>
         history?.returnPercentageWithCurrencyEffect ??
         data.details.netPerformancePercentage;
     final method = data.profile.performanceCalculationType;
-    final points =
+    final returnPointCount =
         history?.points
             .where((point) => point.returnWithCurrencyEffect != null)
-            .toList() ??
-        <PortfolioPoint>[];
-    points.sort((a, b) => a.date.compareTo(b.date));
+            .length ??
+        0;
     final list = ListView(
       key: const ValueKey('overview-page'),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -962,12 +975,12 @@ class _MobileShellState extends State<MobileShell>
       children: [
         if (_accountName != null) ...[
           Text(
-            'Account: $_accountName',
+            AppLocalizations.of(context)!.portfolioAccountLabel(_accountName!),
             style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 10),
         ],
-        const Text('Portfolio value'),
+        Text(AppLocalizations.of(context)!.portfolioValue),
         const SizedBox(height: 4),
         Text(
           _money(context, value, currency),
@@ -975,25 +988,37 @@ class _MobileShellState extends State<MobileShell>
         ),
         const SizedBox(height: 5),
         Text(
-          '${_percentage(context, performance)}  ·  ${method ?? 'Return'} incl. currency effect',
+          '${_percentage(context, performance)}  ·  ${method == null ? AppLocalizations.of(context)!.portfolioReturnFx : AppLocalizations.of(context)!.portfolioMethodFx(method)}',
           style: TextStyle(color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 18),
         _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
-          Text(data.historyIssue!)
-        else if (points.length < 2)
-          const SizedBox(
+          Text(
+            data.historyIssue!.message(
+              AppLocalizations.of(context)!,
+              history: true,
+            ),
+          )
+        else if (returnPointCount < 2)
+          SizedBox(
             height: 180,
             child: Center(
-              child: Text('No historical return data for this period'),
+              child: Text(AppLocalizations.of(context)!.chartNoReturnHistory),
             ),
           )
         else
-          InteractiveReturnChart(points: points),
+          InteractiveReturnChart(
+            points: history!.points,
+            contextRevision:
+                '$_sessionRevision:${_accountId ?? 'all'}:$_range:$_snapshotRevision',
+          ),
         const SizedBox(height: 22),
-        Text('At a glance', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          AppLocalizations.of(context)!.portfolioAtGlance,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -1003,24 +1028,24 @@ class _MobileShellState extends State<MobileShell>
               runSpacing: 8,
               children: [
                 _tile(
-                  'Change incl. FX',
+                  AppLocalizations.of(context)!.portfolioChangeFx,
                   _money(context, delta, currency),
                   width,
                 ),
                 _tile(
-                  'Return incl. FX',
+                  AppLocalizations.of(context)!.portfolioReturnFx,
                   _percentage(context, performance),
                   width,
                 ),
                 if (data.details.investedValue != null)
                   _tile(
-                    'Invested',
+                    AppLocalizations.of(context)!.portfolioInvested,
                     _money(context, data.details.investedValue, currency),
                     width,
                   ),
                 if (data.details.cash != null)
                   _tile(
-                    'Cash',
+                    AppLocalizations.of(context)!.portfolioCash,
                     _money(context, data.details.cash, currency),
                     width,
                   ),
@@ -1038,6 +1063,20 @@ class _MobileShellState extends State<MobileShell>
     );
   }
 
+  String _localizedRange(String range) {
+    final l10n = AppLocalizations.of(context)!;
+    return switch (range) {
+      '1d' => l10n.rangeDay,
+      'wtd' => l10n.rangeWeekToDate,
+      'mtd' => l10n.rangeMonthToDate,
+      'ytd' => l10n.rangeYearToDate,
+      '1y' => l10n.rangeOneYear,
+      '5y' => l10n.rangeFiveYears,
+      'max' => l10n.rangeMaximum,
+      _ => range.toUpperCase(),
+    };
+  }
+
   Widget _rangeSelector() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Row(
@@ -1046,7 +1085,7 @@ class _MobileShellState extends State<MobileShell>
           Padding(
             padding: const EdgeInsets.only(right: 5),
             child: ChoiceChip(
-              label: Text(range.toUpperCase()),
+              label: Text(_localizedRange(range)),
               selected: _range == range,
               onSelected: (_) => _changeRange(range),
             ),
@@ -1064,17 +1103,25 @@ class _MobileShellState extends State<MobileShell>
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
       children: [
         Text(
-          'Invested vs Earned',
+          AppLocalizations.of(context)!.navigationInvestedEarned,
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        if (_accountName != null) Text('Account: $_accountName'),
+        if (_accountName != null)
+          Text(
+            AppLocalizations.of(context)!.portfolioAccountLabel(_accountName!),
+          ),
         const SizedBox(height: 12),
         _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
-          Text(data.historyIssue!)
+          Text(
+            data.historyIssue!.message(
+              AppLocalizations.of(context)!,
+              history: true,
+            ),
+          )
         else if (data.history == null)
-          const Text('Historical monetary data unavailable')
+          Text(AppLocalizations.of(context)!.chartNoMonetaryHistory)
         else
           InteractiveInvestedEarnedChart(
             history: data.history!,
@@ -1238,7 +1285,7 @@ class _Snapshot {
   final GhostfolioProfile profile;
   final PortfolioSnapshot details;
   final PortfolioHistory? history;
-  final String? historyIssue;
+  final PortfolioDisplayFailure? historyIssue;
   final String? accountId;
   final int sessionRevision;
   final String range;
@@ -1251,17 +1298,17 @@ String _percentage(BuildContext context, double? ratio) =>
     DisplayFormat.of(context).percent(ratio);
 
 enum _Destination {
-  overview('Overview', Icons.dashboard_outlined),
-  allocations('Allocations', Icons.pie_chart_outline),
-  goals('Goals', Icons.flag_outlined),
-  investedEarned('Invested vs Earned', Icons.show_chart),
-  holdings('Holdings', Icons.account_balance_wallet_outlined),
-  accounts('Accounts', Icons.account_balance_outlined),
-  activity('Activity', Icons.swap_horiz),
-  preferences('Preferences', Icons.settings_outlined),
-  about('About', Icons.info_outline);
+  overview(Icons.dashboard_outlined),
+  allocations(Icons.pie_chart_outline),
+  goals(Icons.flag_outlined),
+  investedEarned(Icons.show_chart),
+  holdings(Icons.account_balance_wallet_outlined),
+  accounts(Icons.account_balance_outlined),
+  activity(Icons.swap_horiz),
+  preferences(Icons.settings_outlined),
+  about(Icons.info_outline);
 
-  const _Destination(this.label, this.icon);
+  const _Destination(this.icon);
 
   String localizedLabel(BuildContext context) => switch (this) {
     _Destination.overview => AppLocalizations.of(context)!.navigationOverview,
@@ -1280,34 +1327,32 @@ enum _Destination {
     )!.navigationPreferences,
     _Destination.about => AppLocalizations.of(context)!.navigationAbout,
   };
-  final String label;
   final IconData icon;
 }
 
 enum _Section {
-  dashboard('Dashboard', Icons.dashboard_outlined, [
+  dashboard(Icons.dashboard_outlined, [
     _Destination.overview,
     _Destination.investedEarned,
     _Destination.allocations,
   ]),
-  portfolio('Portfolio', Icons.account_balance_wallet_outlined, [
+  portfolio(Icons.account_balance_wallet_outlined, [
     _Destination.holdings,
     _Destination.activity,
     _Destination.accounts,
   ]),
-  settings('Settings', Icons.settings_outlined, [
+  settings(Icons.settings_outlined, [
     _Destination.preferences,
     _Destination.about,
   ]);
 
-  const _Section(this.label, this.icon, this.destinations);
+  const _Section(this.icon, this.destinations);
 
   String localizedLabel(BuildContext context) => switch (this) {
     _Section.dashboard => AppLocalizations.of(context)!.navigationDashboard,
     _Section.portfolio => AppLocalizations.of(context)!.navigationPortfolio,
     _Section.settings => AppLocalizations.of(context)!.settingsTitle,
   };
-  final String label;
   final IconData icon;
   final List<_Destination> destinations;
 }

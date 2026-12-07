@@ -76,5 +76,124 @@
         "type": "int"
       }
     }
+  },
+  "aboutRepository": "Repository",
+  "aboutLicense": "License",
+  "aboutVersionUnavailable": "Version unavailable",
+  "aboutOpenRepositoryFailed": "Could not open the repository",
+  "aboutDescription": "Alternative native mobile client for Ghostfolio.",
+  "navigationMenu": "Navigation menu",
+  "accountSelect": "Select account",
+  "accountAll": "All accounts",
+  "portfolioAtGlance": "At a glance",
+  "portfolioReturnFx": "Return incl. FX",
+  "authMissingToken": "Enter your Ghostfolio security token.",
+  "registrationIntroduction": "This creates a new anonymous Ghostfolio Cloud account. No email address is required. Your security token will be your account credential; losing it may prevent access to your portfolio.",
+  "chartNoMonetaryHistory": "No historical monetary data for this period",
+  "chartNoReturnHistory": "No historical return data for this period",
+  "chartSelectDate": "Tap or drag the chart to select a date",
+  "commonNotAvailable": "Not available",
+  "chartIncompleteHistory": "The server reports incomplete historical data.",
+  "portfolioUpdateFailed": "Could not update portfolio data.",
+  "chartMonetaryAccess": "Historical monetary values unavailable. Access or subscription may restrict this data.",
+  "chartMonetaryGaps": "Some monetary values are unavailable. Gaps are not connected.",
+  "chartMonetarySemantics": "Invested Capital and Portfolio Value by date. Tap or drag to select a date.",
+  "portfolioAccountsUnavailable": "Accounts are unavailable. Check account permissions or network.",
+  "portfolioIncomplete": "Ghostfolio reported incomplete portfolio data.",
+  "portfolioNoHoldings": "No holdings yet. Add transactions in Ghostfolio to populate your portfolio.",
+  "portfolioMoreHoldings": "{count, plural, one{1 more holding} other{{count} more holdings}}",
+  "@portfolioMoreHoldings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "portfolioHistoryUnavailable": "Historical data unavailable",
+  "portfolioLoadFailed": "Could not load portfolio data. Check the server and connection.",
+  "aboutBuild": "Build {number}",
+  "@aboutBuild": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "chartSelectedInvested": "Invested Capital: {value}",
+  "@chartSelectedInvested": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chartSelectedValue": "Portfolio Value: {value}",
+  "@chartSelectedValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chartCurrencyMissing": "currency unavailable",
+  "portfolioAccountLabel": "Account: {name}",
+  "@portfolioAccountLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "portfolioMethodFx": "{method} incl. currency effect",
+  "@portfolioMethodFx": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "errorInvalidAddress": "Enter a valid HTTPS address or private IPv4 HTTP address without a path",
+  "errorInvalidToken": "Invalid security token",
+  "errorHttp": "Request failed (HTTP {status}).",
+  "@errorHttp": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "errorContentType": "Unexpected response content type.",
+  "errorResponseSize": "The server response is too large.",
+  "errorInvalidResponse": "Invalid server response.",
+  "errorInvalidJson": "The server returned invalid JSON.",
+  "errorTimeout": "The request timed out.",
+  "errorTls": "TLS certificate or handshake error.",
+  "errorNetwork": "Network error. Check your connection.",
+  "errorUnexpected": "Unexpected error.",
+  "registrationUnavailable": "Account registration is not available on this server.",
+  "registrationUncertain": "Account creation may have succeeded; do not retry yet.",
+  "registrationStorageFailed": "Secure storage failed. Save the token manually before leaving this screen.",
+  "registrationSignInFailed": "Could not complete sign-in. Keep a copy of your security token.",
+  "authSignInFailed": "Sign-in failed. Check your token and connection.",
+  "connectionFailed": "Connection failed. Check the server address, network and HTTPS certificate.",
+  "chartReturnSemantics": "Portfolio return by date. Tap or drag to select a date.",
+  "portfolioAccessDenied": "Session expired or access denied",
+  "rangeDay": "1D",
+  "rangeWeekToDate": "WTD",
+  "rangeMonthToDate": "MTD",
+  "rangeYearToDate": "YTD",
+  "rangeOneYear": "1Y",
+  "rangeFiveYears": "5Y",
+  "rangeMaximum": "MAX",
+  "portfolioIdentityChanged": "Portfolio identity changed during loading. Refresh and try again.",
+  "portfolioContextChanged": "Financial context changed during loading. Refresh and try again.",
+  "portfolioReadSuperseded": "The financial data request was superseded. Refresh and try again.",
+  "registrationUnexpected": "Unexpected registration error ({type}).",
+  "@registrationUnexpected": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
   }
 }

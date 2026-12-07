@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'request_failure.dart';
 import 'server_client.dart';
 
 class RegistrationResult {
@@ -13,7 +14,9 @@ class RegistrationResult {
 }
 
 class RegistrationException implements Exception {
-  const RegistrationException(this.message);
+  const RegistrationException(this.message, {this.kind, this.statusCode});
+  final RequestFailureKind? kind;
+  final int? statusCode;
   final String message;
   @override
   String toString() => message;
@@ -47,11 +50,14 @@ class RegistrationClient {
     if (response.statusCode == HttpStatus.forbidden) {
       throw const RegistrationException(
         'Account registration is not available on this server.',
+        kind: RequestFailureKind.registrationUnavailable,
       );
     }
     if (response.statusCode != HttpStatus.created) {
       throw RegistrationException(
         'Account registration failed (HTTP ${response.statusCode}).',
+        kind: RequestFailureKind.http,
+        statusCode: response.statusCode,
       );
     }
     final contentType = response.headers['content-type']
@@ -60,17 +66,26 @@ class RegistrationClient {
         .trim()
         .toLowerCase();
     if (contentType != 'application/json') {
-      throw const FormatException('Invalid registration content type');
+      throw const RequestFormatException(
+        RequestFailureKind.contentType,
+        'Invalid registration content type',
+      );
     }
     const maxResponseBytes = 65536;
     if (response.contentLength != null &&
         response.contentLength! > maxResponseBytes) {
-      throw const FormatException('Registration response too large');
+      throw const RequestFormatException(
+        RequestFailureKind.responseSize,
+        'Registration response too large',
+      );
     }
     final bytes = <int>[];
     await for (final chunk in response.stream) {
       if (bytes.length + chunk.length > maxResponseBytes) {
-        throw const FormatException('Registration response too large');
+        throw const RequestFormatException(
+          RequestFailureKind.responseSize,
+          'Registration response too large',
+        );
       }
       bytes.addAll(chunk);
     }
@@ -80,7 +95,10 @@ class RegistrationClient {
         (data['accessToken'] as String).isEmpty ||
         data['authToken'] is! String ||
         (data['authToken'] as String).isEmpty) {
-      throw const FormatException('Invalid registration response');
+      throw const RequestFormatException(
+        RequestFailureKind.invalidResponse,
+        'Invalid registration response',
+      );
     }
     return RegistrationResult(
       securityToken: data['accessToken'] as String,

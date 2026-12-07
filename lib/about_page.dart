@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'l10n/generated/app_localizations.dart';
+
 class SpookyfolioAboutPage extends StatelessWidget {
   const SpookyfolioAboutPage({super.key, this.embedded = false});
 
@@ -21,7 +23,11 @@ class SpookyfolioAboutPage extends StatelessWidget {
     }
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the repository')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.aboutOpenRepositoryFailed,
+          ),
+        ),
       );
     }
   }
@@ -61,28 +67,28 @@ class SpookyfolioAboutPage extends StatelessWidget {
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snapshot) => Text(
                   snapshot.hasData
-                      ? 'v${snapshot.data!.version} - Build ${snapshot.data!.buildNumber}'
-                      : 'Version unavailable',
+                      ? 'v${snapshot.data!.version} - ${AppLocalizations.of(context)!.aboutBuild(snapshot.data!.buildNumber)}'
+                      : AppLocalizations.of(context)!.aboutVersionUnavailable,
                   textAlign: TextAlign.center,
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Alternative native mobile client for Ghostfolio.',
+              Text(
+                AppLocalizations.of(context)!.aboutDescription,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
               ListTile(
                 leading: const Icon(Icons.code),
-                title: const Text('Repository'),
+                title: Text(AppLocalizations.of(context)!.aboutRepository),
                 subtitle: const Text(repository),
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () => _openRepository(context),
               ),
-              const ListTile(
-                leading: Icon(Icons.gavel_outlined),
-                title: Text('License'),
-                subtitle: Text('GNU AGPL-3.0'),
+              ListTile(
+                leading: const Icon(Icons.gavel_outlined),
+                title: Text(AppLocalizations.of(context)!.aboutLicense),
+                subtitle: const Text('GNU AGPL-3.0'),
               ),
             ],
           ),
@@ -91,7 +97,9 @@ class SpookyfolioAboutPage extends StatelessWidget {
     );
     if (embedded) return content;
     return Scaffold(
-      appBar: AppBar(title: const Text('About')),
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context)!.navigationAbout),
+      ),
       body: content,
     );
   }

@@ -9,9 +9,14 @@ import 'portfolio_client.dart';
 
 /// Renders the API's relative return series; never derives a new return metric.
 class InteractiveReturnChart extends StatefulWidget {
-  const InteractiveReturnChart({super.key, required this.points});
+  const InteractiveReturnChart({
+    super.key,
+    required this.points,
+    this.contextRevision,
+  });
 
   final List<PortfolioPoint> points;
+  final Object? contextRevision;
 
   @override
   State<InteractiveReturnChart> createState() => _InteractiveReturnChartState();
@@ -28,7 +33,10 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
   @override
   void didUpdateWidget(covariant InteractiveReturnChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.points, oldWidget.points)) _selected = null;
+    if (!identical(widget.points, oldWidget.points) ||
+        widget.contextRevision != oldWidget.contextRevision) {
+      _selected = null;
+    }
   }
 
   void _selectAt(double x, double width, List<PortfolioPoint> points) {
@@ -74,34 +82,37 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LayoutBuilder(
-          builder: (context, constraints) => SizedBox(
-            height: 214,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (details) => _selectAt(
-                details.localPosition.dx,
-                constraints.maxWidth,
-                points,
-              ),
-              onHorizontalDragStart: (details) => _selectAt(
-                details.localPosition.dx,
-                constraints.maxWidth,
-                points,
-              ),
-              onHorizontalDragUpdate: (details) => _selectAt(
-                details.localPosition.dx,
-                constraints.maxWidth,
-                points,
-              ),
-              child: CustomPaint(
-                painter: _ChartPainter(
-                  format: DisplayFormat.of(context),
-                  points: points,
-                  selectedIndex: _selected,
-                  lineColor: scheme.primary,
-                  labelColor: scheme.onSurfaceVariant,
-                  gridColor: scheme.outlineVariant,
-                  sameDay: sameDay,
+          builder: (context, constraints) => Semantics(
+            label: AppLocalizations.of(context)!.chartReturnSemantics,
+            child: SizedBox(
+              height: 214,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) => _selectAt(
+                  details.localPosition.dx,
+                  constraints.maxWidth,
+                  points,
+                ),
+                onHorizontalDragStart: (details) => _selectAt(
+                  details.localPosition.dx,
+                  constraints.maxWidth,
+                  points,
+                ),
+                onHorizontalDragUpdate: (details) => _selectAt(
+                  details.localPosition.dx,
+                  constraints.maxWidth,
+                  points,
+                ),
+                child: CustomPaint(
+                  painter: _ChartPainter(
+                    format: DisplayFormat.of(context),
+                    points: points,
+                    selectedIndex: _selected,
+                    lineColor: scheme.primary,
+                    labelColor: scheme.onSurfaceVariant,
+                    gridColor: scheme.outlineVariant,
+                    sameDay: sameDay,
+                  ),
                 ),
               ),
             ),

@@ -82,7 +82,10 @@ class Api extends PortfolioClient {
     requests.add(r);
     if (historyFailure) {
       return Future.error(
-        const PortfolioApiException('Historical access restricted'),
+        const PortfolioApiException(
+          'Historical access restricted',
+          statusCode: 403,
+        ),
       );
     }
     if (!delay) r.result.complete(money(account == null ? 10 : 100));
@@ -368,7 +371,7 @@ void main() {
       api.historyFailure = true;
       await refresh(tester);
       await tester.pumpAndSettle();
-      expect(find.text('Historical access restricted'), findsOneWidget);
+      expect(find.text('Session expired or access denied'), findsOneWidget);
       expect(find.byType(InteractiveInvestedEarnedChart), findsNothing);
       api.historyFailure = false;
       await refresh(tester);

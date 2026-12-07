@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'request_failure.dart';
 import 'server_info.dart';
 
 typedef HttpClientFactory = http.Client Function();
@@ -45,7 +46,8 @@ class ServerClient {
         uri.hasQuery ||
         uri.hasFragment ||
         (uri.path.isNotEmpty && uri.path != '/')) {
-      throw const FormatException(
+      throw const RequestFormatException(
+        RequestFailureKind.invalidAddress,
         'Enter a valid HTTPS address or private IPv4 HTTP address without a path',
       );
     }
@@ -72,7 +74,8 @@ class ServerClient {
     final response = await client.send(request);
 
     if (response.statusCode != HttpStatus.ok) {
-      throw HttpException(
+      throw ServerHttpException(
+        response.statusCode,
         'Server returned HTTP ${response.statusCode}',
         uri: uri,
       );
@@ -85,20 +88,29 @@ class ServerClient {
         .toLowerCase();
 
     if (contentType != 'application/json') {
-      throw const FormatException('Expected a JSON response from Ghostfolio');
+      throw const RequestFormatException(
+        RequestFailureKind.contentType,
+        'Expected a JSON response from Ghostfolio',
+      );
     }
 
     final contentLength = response.contentLength;
 
     if (contentLength != null && contentLength > _maxResponseBytes) {
-      throw const FormatException('Server information response is too large');
+      throw const RequestFormatException(
+        RequestFailureKind.responseSize,
+        'Server information response is too large',
+      );
     }
 
     final bytes = <int>[];
 
     await for (final chunk in response.stream) {
       if (bytes.length + chunk.length > _maxResponseBytes) {
-        throw const FormatException('Server information response is too large');
+        throw const RequestFormatException(
+          RequestFailureKind.responseSize,
+          'Server information response is too large',
+        );
       }
 
       bytes.addAll(chunk);
@@ -108,4 +120,10 @@ class ServerClient {
 
     return ServerInfo.fromJson(data);
   }
+}
+
+class ServerHttpException extends HttpException {
+  const ServerHttpException(this.statusCode, String message, {super.uri})
+    : super(message);
+  final int statusCode;
 }

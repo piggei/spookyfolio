@@ -4,6 +4,8 @@ import 'l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
+import 'localized_request_failure.dart';
+import 'request_failure.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -35,32 +37,39 @@ class _LoginPageState extends State<LoginPage> {
   final _token = TextEditingController();
   bool _busy = false;
   bool _show = false;
-  String? _error;
+  LocalizedRequestFailure? _error;
+  bool _missingToken = false;
 
   Future<void> _signIn() async {
     if (_busy) return;
     final securityToken = _token.text.trim();
     if (securityToken.isEmpty) {
-      setState(() => _error = 'Enter your Ghostfolio security token.');
+      setState(() {
+        _error = null;
+        _missingToken = true;
+      });
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
+      _missingToken = false;
     });
+    var authenticated = false;
     try {
       final jwt = await (widget.authenticate ?? AuthClient().authenticate)(
         serverUrl: widget.serverUrl,
         accessToken: securityToken,
       );
       if (!mounted) return;
+      authenticated = true;
       await widget.onAuthenticated(securityToken, jwt);
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _error = error is AuthException
-            ? error.message
-            : 'Sign-in failed. Check your token and connection.',
+        () => _error = authenticated
+            ? const LocalizedRequestFailure(RequestFailureKind.unexpected)
+            : LocalizedRequestFailure.from(error),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -159,10 +168,15 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 18),
                     const Center(child: CircularProgressIndicator()),
                   ],
-                  if (_error != null) ...[
+                  if (_error != null || _missingToken) ...[
                     const SizedBox(height: 18),
                     Text(
-                      _error!,
+                      _missingToken
+                          ? AppLocalizations.of(context)!.authMissingToken
+                          : _error!.message(
+                              AppLocalizations.of(context)!,
+                              signIn: true,
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,

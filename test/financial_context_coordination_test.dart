@@ -528,7 +528,7 @@ void main() {
         'USD',
       );
       await destination(tester, 'overview');
-      expect(find.text('History unavailable'), findsOneWidget);
+      expect(find.text('Historical data unavailable'), findsOneWidget);
       expect(find.text('1,000.00 USD'), findsNothing);
       expect(find.text('1,000.00 EUR'), findsNothing);
       expect(api.histories, 2);

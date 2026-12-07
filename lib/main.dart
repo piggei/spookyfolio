@@ -1,3 +1,4 @@
+import 'localized_request_failure.dart';
 import 'app_localization_delegates.dart';
 import 'activity_data_changes.dart';
 import 'app_locale_controller.dart';
@@ -105,7 +106,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
   bool _cloud = true;
   bool _loading = false;
   ServerInfo? _server;
-  String? _error;
+  LocalizedRequestFailure? _error;
 
   String get _selectedAddress =>
       _cloud ? 'https://ghostfol.io' : _address.text.trim();
@@ -126,7 +127,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error is FormatException ? error.message : 'Connection failed. Check the server address, network and HTTPS certificate.';
+        _error = LocalizedRequestFailure.from(error);
       });
     } finally {
       if (mounted) {
@@ -253,7 +254,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 if (_error != null) ...[
                   const SizedBox(height: 24),
                   Text(
-                    _error!,
+                    _error!.message(AppLocalizations.of(context)!),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,

@@ -87,11 +87,14 @@ class _InteractiveInvestedEarnedChartState
     final selected = _points.isEmpty
         ? null
         : _points[_selected ?? _points.length - 1];
-    String money(double? value) => value == null
-        ? 'Not available'
-        : DisplayFormat.of(
-            context,
-          ).money(value, validCurrency ? currency : '(currency unavailable)');
+    String money(double? value) {
+      if (value == null) {
+        return AppLocalizations.of(context)!.commonNotAvailable;
+      }
+      final format = DisplayFormat.of(context);
+      if (validCurrency) return format.money(value, currency);
+      return '${format.money(value, null)} (${AppLocalizations.of(context)!.chartCurrencyMissing})';
+    }
 
     Widget legend(String label, Color color, IconData icon) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -124,28 +127,24 @@ class _InteractiveInvestedEarnedChartState
         const SizedBox(height: 8),
         Text(
           validCurrency
-              ? 'Base currency: $currency'
+              ? '${AppLocalizations.of(context)!.settingsBaseCurrency}: $currency'
               : AppLocalizations.of(context)!.chartBaseCurrencyUnavailable,
         ),
         if (_evolution.hasErrors)
-          const Text('The server reports incomplete historical data.'),
+          Text(AppLocalizations.of(context)!.chartIncompleteHistory),
         if (_points.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Text('No historical monetary data for this period'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Text(AppLocalizations.of(context)!.chartNoMonetaryHistory),
           )
         else ...[
           if (!hasMoney)
-            const Text(
-              'Historical monetary values unavailable. Access or subscription may restrict this data.',
-            )
+            Text(AppLocalizations.of(context)!.chartMonetaryAccess)
           else if (!_evolution.hasCompleteMonetarySeries)
-            const Text(
-              'Some monetary values are unavailable. Gaps are not connected.',
-            ),
+            Text(AppLocalizations.of(context)!.chartMonetaryGaps),
           LayoutBuilder(
             builder: (context, constraints) => Semantics(
-              label: 'Invested Capital and Portfolio Value by date. Tap or drag to select a date.',
+              label: AppLocalizations.of(context)!.chartMonetarySemantics,
               child: GestureDetector(
                 key: const ValueKey('invested-earned-plot'),
                 behavior: HitTestBehavior.opaque,
@@ -180,17 +179,19 @@ class _InteractiveInvestedEarnedChartState
             ],
           ),
           const SizedBox(height: 12),
-          const Text('Tap or drag the chart to select a date'),
+          Text(AppLocalizations.of(context)!.chartSelectDate),
           Text(
             '${DisplayFormat.of(context).date(selected!.date)} ${DisplayFormat.of(context).time(selected.date)}',
             key: const ValueKey('evolution-selected-date'),
           ),
           Text(
-            'Invested Capital: ${money(selected.investedCapital)}',
+            AppLocalizations.of(context)!
+                .chartSelectedInvested(money(selected.investedCapital)),
             key: const ValueKey('evolution-selected-invested'),
           ),
           Text(
-            'Portfolio Value: ${money(selected.portfolioValue)}',
+            AppLocalizations.of(context)!
+                .chartSelectedValue(money(selected.portfolioValue)),
             key: const ValueKey('evolution-selected-value'),
           ),
         ],

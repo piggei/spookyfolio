@@ -1401,7 +1401,12 @@ void main() {
     final api = _FakePortfolioClient()..failProfile = true;
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    expect(find.text('Profile failed'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not load portfolio data. Check the server and connection.',
+      ),
+      findsOneWidget,
+    );
     await _section(tester, 'Settings');
     api.failProfile = false;
     await tester.tap(find.text('Retry'));
