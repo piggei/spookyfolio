@@ -1,3 +1,5 @@
+import 'localized_portfolio_failure.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'activity_data_changes.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +43,7 @@ class _HoldingTransactionsState extends State<HoldingTransactions>
   int _contextRevision = 0;
   bool _loading = false;
   bool _loaded = false;
-  String? _error;
+  PortfolioDisplayFailure? _error;
   bool _refreshing = false;
   bool _retryRefresh = false;
   Future<void>? _refreshFuture;
@@ -149,9 +151,7 @@ class _HoldingTransactionsState extends State<HoldingTransactions>
       if (!mounted || generation != _generation) return;
       setState(() {
         _retryRefresh = refresh;
-        _error = error is PortfolioApiException
-            ? error.message
-            : 'Unable to load holding transactions.';
+        _error = PortfolioDisplayFailure.from(error);
       });
     } finally {
       if (mounted && generation == _generation) {
@@ -172,30 +172,35 @@ class _HoldingTransactionsState extends State<HoldingTransactions>
       shrinkWrap: true,
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        Text('Transactions', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          AppLocalizations.of(context)!.financialTransactions,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         if (_loaded)
           Text(
-            '$_count transactions',
+            AppLocalizations.of(context)!.holdingTransactionCount(_count),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         if (_loaded && _items.isEmpty && _error == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('No transactions for this asset.'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(AppLocalizations.of(context)!.holdingTransactionsEmpty),
           ),
         for (final item in _items)
           ActivityCard(activity: item, onTap: () => _openActivity(item)),
         if (_error != null) ...[
           Text(
-            _error!,
+            _error!.statusCode == null && _error!.kind == null
+                ? AppLocalizations.of(context)!.holdingTransactionsFailed
+                : _error!.message(AppLocalizations.of(context)!),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           TextButton(
             onPressed: _loading
                 ? null
                 : () => _retryRefresh ? _refresh() : _load(),
-            child: const Text('Retry transactions'),
+            child: Text(AppLocalizations.of(context)!.holdingRetryTransactions),
           ),
         ],
         if (_loading && !_refreshing)
@@ -206,7 +211,10 @@ class _HoldingTransactionsState extends State<HoldingTransactions>
         if (_loaded && !_loading && _error == null && _offset < _count)
           OutlinedButton(
             onPressed: _load,
-            child: Text('Load more (${_items.length} of $_count)'),
+            child: Text(
+              AppLocalizations.of(context)!
+                  .holdingLoadMore(_items.length, _count),
+            ),
           ),
       ],
     ),

@@ -1,3 +1,4 @@
+import 'account_balance_failure.dart';
 import 'activity_write_models.dart';
 import 'cash_models.dart';
 import 'portfolio_client.dart';
@@ -17,7 +18,10 @@ String validateBalanceDate(String value) {
   try {
     return cashDate(value);
   } on FormatException {
-    throw const FormatException('Enter a valid balance date (YYYY-MM-DD)');
+    throw const AccountBalanceFormatException(
+      'Enter a valid balance date (YYYY-MM-DD)',
+      AccountBalanceIssue.balanceDateInvalid,
+    );
   }
 }
 
@@ -50,23 +54,36 @@ class BalanceWriteRequest {
   Map<String, dynamic> toJson({DateTime? now}) {
     validateBalanceDate(date);
     if (int.parse(date.substring(0, 4)) < 100) {
-      throw const FormatException(
+      throw const AccountBalanceFormatException(
         'This server cannot preserve balance dates before year 0100',
+        AccountBalanceIssue.balanceDateTooEarly,
       );
     }
     if (date.compareTo(balanceToday(now)) > 0) {
-      throw const FormatException('Balance dates cannot be in the future');
+      throw const AccountBalanceFormatException(
+        'Balance dates cannot be in the future',
+        AccountBalanceIssue.balanceDateFuture,
+      );
     }
     if (!isActivityCurrencyCode(currency)) {
-      throw const FormatException('Invalid account currency');
+      throw const AccountBalanceFormatException(
+        'Invalid account currency',
+        AccountBalanceIssue.balanceCurrencyInvalid,
+      );
     }
     final input = balance.trim();
     if (!RegExp(r'^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(input)) {
-      throw const FormatException('Enter a decimal balance');
+      throw const AccountBalanceFormatException(
+        'Enter a decimal balance',
+        AccountBalanceIssue.balanceDecimal,
+      );
     }
     final value = num.tryParse(input);
     if (value == null || !value.isFinite || !value.toDouble().isFinite) {
-      throw const FormatException('Invalid balance');
+      throw const AccountBalanceFormatException(
+        'Invalid balance',
+        AccountBalanceIssue.balanceInvalid,
+      );
     }
     String canonical(String text) {
       var s = text.contains('.')
@@ -79,8 +96,9 @@ class BalanceWriteRequest {
     }
 
     if (canonical(formatActivityNumber(value.toDouble())) != canonical(input)) {
-      throw const FormatException(
+      throw const AccountBalanceFormatException(
         'Balance cannot be represented safely by this server',
+        AccountBalanceIssue.balanceUnsafe,
       );
     }
     // Notes are deliberately omitted: upsert preserves the existing comment.
@@ -111,7 +129,13 @@ class BalanceContext {
 }
 
 class BalanceFailure implements Exception {
-  const BalanceFailure(this.message, {this.status, this.uncertain = false});
+  const BalanceFailure(
+    this.message, {
+    this.status,
+    this.uncertain = false,
+    this.issue,
+  });
+  final AccountBalanceIssue? issue;
   final String message;
   final int? status;
   final bool uncertain;

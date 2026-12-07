@@ -1,3 +1,4 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 
 import 'dart:async';
@@ -188,7 +189,10 @@ void main() {
       await tester.pumpWidget(detailApp(api, locale: entry.$1));
       await tester.pumpAndSettle();
 
-      expect(find.text('Total cost'), findsOneWidget);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ActivityDetailPage)),
+      )!;
+      expect(find.text(l10n.activityTotalCost), findsOneWidget);
       expect(find.text(entry.$2), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

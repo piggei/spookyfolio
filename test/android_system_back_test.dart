@@ -1,3 +1,4 @@
+import 'package:spookyfolio/cash_review_models.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/portfolio_client.dart';
 
@@ -108,7 +109,10 @@ void main() {
         'fee': '0',
         'date': '2026-12-03',
       }),
-      rows: const {'Currency': 'EUR', 'Amount': '100'},
+      rows: const {
+        CashReviewField.currency: 'EUR',
+        CashReviewField.amount: '100',
+      },
       serverUrl: management.server,
       jwt: 'jwt',
       lease: ActivitySessionLease(),

@@ -159,6 +159,17 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'account-editor-review');
       expect(find.text('Unchanged'), findsOneWidget);
+      final platformRow = find
+          .ancestor(of: find.text('Platform'), matching: find.byType(Row))
+          .first;
+      expect(
+        find.descendant(of: platformRow, matching: find.text('None')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: platformRow, matching: find.text('Test Broker')),
+        findsNothing,
+      );
       expect(writer.writes, 0);
       await tapKey(tester, 'account-write-confirm');
       expect(writer.updates, 1);
@@ -260,7 +271,7 @@ void main() {
       await tapKey(tester, 'account-write-confirm');
       expect(writer.deletes, 0);
       expect(
-        find.text('This account contains 1 activities and cannot be deleted.'),
+        find.text('This account contains 1 activity and cannot be deleted.'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('account-write-confirm')), findsNothing);
@@ -346,7 +357,7 @@ void main() {
       reader.profile = writeProfile(operations: []);
       await tapKey(tester, 'account-write-confirm');
       expect(writer.writes, 0);
-      expect(find.text('Account write access denied'), findsOneWidget);
+      expect(find.text('Session expired or access denied'), findsOneWidget);
     },
   );
   testWidgets('invalidated session hides editor form and cannot save', (

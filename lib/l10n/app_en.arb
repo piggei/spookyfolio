@@ -195,5 +195,1147 @@
         "type": "String"
       }
     }
-  }
+  },
+  "holdingAccountViewUnavailable": "Asset detail is portfolio-wide and unavailable in account view.",
+  "holdingEmpty": "No holdings yet. Add transactions in Ghostfolio.",
+  "holdingAllocationValue": "Allocation: {value}",
+  "holdingAllocationInvalid": "Allocation data are not available or inconsistent.",
+  "holdingAllocationIncomplete": "Allocation is incomplete: the chart only shows percentages provided by Ghostfolio.",
+  "holdingPriceHistoryUnavailable": "Historical price data are not available.",
+  "holdingMarketPrice": "Market price",
+  "holdingAverageCost": "Average cost",
+  "holdingInspectPrices": "Touch the chart to inspect prices",
+  "holdingSelectedPrices": "Market: {market}  ·  Cost: {cost}",
+  "holdingPriceSemantics": "Market price and average cost by date. Tap or drag to select a date.",
+  "@holdingAllocationValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@holdingSelectedPrices": {
+    "placeholders": {
+      "market": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "holdingRefreshFailed": "Could not refresh holding. Try again.",
+  "holdingDetailsUnavailable": "Additional details are not available for this holding.",
+  "holdingDetailsFailed": "Could not load position details.",
+  "holdingMissing": "This position is no longer in the portfolio.",
+  "holdingCurrentValue": "Current value",
+  "accountCashBalance": "Cash balance",
+  "holdingPositionDetails": "Position details",
+  "holdingCashNoPrices": "Cash holdings do not have a market price or an average purchase price.",
+  "holdingPositionUnavailable": "Detailed data are not available for this position.",
+  "holdingAnalysis": "Analysis",
+  "holdingAsset": "Asset",
+  "holdingPriceTitle": "Market price and average cost",
+  "holdingPrices": "Prices",
+  "holdingAveragePurchasePrice": "Average purchase price",
+  "holdingMinimumPrice": "Minimum price",
+  "holdingMaximumPrice": "Maximum price",
+  "holdingInvestmentReturns": "Investment and returns",
+  "financialQuantity": "Quantity",
+  "holdingInvestedFx": "Invested incl. FX",
+  "holdingNetPerformanceFx": "Net performance incl. FX",
+  "financialFees": "Fees",
+  "financialDividends": "Dividends",
+  "holdingDividendYieldFx": "Dividend yield incl. FX",
+  "holdingAssetInformation": "Asset information",
+  "commonName": "Name",
+  "holdingSymbol": "Symbol",
+  "holdingAssetCurrency": "Asset currency",
+  "holdingAssetClass": "Asset class",
+  "holdingAssetSubclass": "Asset subclass",
+  "holdingDataSource": "Data source",
+  "holdingActivitySummary": "Activity summary",
+  "holdingFirstActivity": "First activity",
+  "financialTransactions": "Transactions",
+  "holdingOpenActivity": "Open Activity to load transactions.",
+  "holdingTransactionsUnavailable": "Transactions are unavailable for this asset.",
+  "financialValue": "Value",
+  "holdingTransactionsEmpty": "No transactions for this asset.",
+  "holdingTransactionsFailed": "Unable to load holding transactions.",
+  "holdingRetryTransactions": "Retry transactions",
+  "holdingTransactionCount": "{count, plural, one{1 transaction} other{{count} transactions}}",
+  "holdingLoadMore": "Load more ({loaded} of {total})",
+  "accountOpenEditorFailed": "Could not open the account editor.",
+  "accountRefresh": "Refresh accounts",
+  "accountLoadFailed": "Could not load accounts.",
+  "accountCount": "Accounts ({count})",
+  "accountAdd": "Add account",
+  "accountCurrencyNotice": "Amounts are reported in their indicated currencies.",
+  "accountEmpty": "No accounts found.",
+  "accountHoldingsValue": "Holdings value",
+  "accountPortfolioAllocation": "Portfolio allocation",
+  "financialInterest": "Interest",
+  "@holdingTransactionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@holdingLoadMore": {
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@accountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commonCurrency": "Currency",
+  "commonPlatform": "Platform",
+  "commonNotes": "Notes",
+  "commonNone": "None",
+  "commonRequired": "Required",
+  "commonYes": "Yes",
+  "commonNo": "No",
+  "commonDone": "Done",
+  "commonDate": "Date",
+  "commonSessionExpired": "Session expired.",
+  "commonSessionExpiredReturn": "Session expired. Return to the connection screen.",
+  "commonBackToEditor": "Back to editor",
+  "accountEdit": "Edit account",
+  "accountNew": "New account",
+  "accountDelete": "Delete account",
+  "accountSave": "Save account",
+  "accountReview": "Review account",
+  "accountReviewChanges": "Review account changes",
+  "accountExistingPlatform": "Existing platform",
+  "accountOptionsFailed": "Could not load currencies and platforms.",
+  "accountPlatformPreserved": "The existing platform is not in the current catalog. It is preserved unless you change it.",
+  "accountUpdateBalance": "Update current cash balance",
+  "accountManagedCurrencyNotice": "Managed Cash currency is fixed. Use Cash reconciliation to change its balance.",
+  "accountBalanceToday": "Cash balance for today",
+  "accountInitialBalance": "Initial cash balance (optional)",
+  "accountEnteredBalanceNotice": "An entered balance is recorded for today in the account currency.",
+  "accountCashLoading": "Loading Cash preferences…",
+  "accountEnableCash": "Enable Cash Management",
+  "accountAutomaticCash": "Always update cash balance",
+  "accountIncludeCash": "Include cash in portfolio",
+  "accountCashSeparateNotice": "Cash configuration is separate from saving account details. Existing balance history is preserved.",
+  "accountUnchanged": "Unchanged",
+  "accountNotSet": "Not set",
+  "accountBalanceTodayNotice": "The cash balance will be recorded for today.",
+  "accountCurrencyChangeNotice": "Changing currency does not convert existing balances or activities.",
+  "accountCashDeleteNotice": "The Cash journal and reconciliations will also be removed if the server permits deletion. Linked transfers may prevent it.",
+  "accountBackToAccount": "Back to account",
+  "accountReturnToAccounts": "Return to accounts",
+  "accountResumeCash": "Resume Cash configuration",
+  "accountSaving": "Saving. Please wait.",
+  "accountDeleted": "Account deleted successfully.",
+  "accountSaved": "Account saved successfully.",
+  "accountDeleteNotice": "This account and its balance history will be permanently deleted.",
+  "accountValidated": "Account validated. Ready to save.",
+  "accountDetails": "Account details",
+  "accountDetailsFailed": "Could not load account details.",
+  "accountDetailsMismatch": "Account details do not match the selected account.",
+  "accountFeesPaid": "Fees paid",
+  "accountTradingFees": "Trading fees",
+  "accountInterestReceived": "Interest received",
+  "accountGrossDividends": "Gross dividends",
+  "accountDividendTaxes": "Of which taxes",
+  "accountNetDividends": "Net dividends",
+  "accountDetailsCurrencyNotice": "Cash balance is shown in the account currency. Holdings value and dividends are shown in the portfolio base currency.",
+  "balanceCreate": "Create balance",
+  "balanceEdit": "Edit balance",
+  "balanceDelete": "Delete balance",
+  "balanceSave": "Save balance",
+  "balanceReview": "Review balance",
+  "balanceLabel": "Balance",
+  "balanceDateAbsolute": "A daily balance is an absolute value.",
+  "balanceDateFixed": "The date is fixed while editing.",
+  "balancePrevious": "Previously recorded balance",
+  "balanceNotRecorded": "No recorded balance",
+  "balanceNew": "New balance",
+  "balanceNotesPreserved": "Notes (preserved)",
+  "balanceDeleteNotice": "This deletes the recorded balance for this date and changes balance history. Activities are not deleted.",
+  "balanceReplaceNotice": "This replaces the balance already recorded for this date. It does not add a cash movement.",
+  "balanceSaveNotice": "Saving sets the balance for this date. It replaces any balance recorded for the same date; it does not add a cash movement.",
+  "balanceDeleted": "Balance deleted.",
+  "balanceSaved": "Balance saved.",
+  "balanceUncertain": "The result is uncertain. Return and refresh before continuing.",
+  "balanceReviewBeforeSave": "Review before saving.",
+  "balanceBack": "Back to balances",
+  "balanceReturnRefresh": "Return and refresh",
+  "balanceHistoryFailed": "Could not load account balance history.",
+  "balanceReconcile": "Reconcile balance",
+  "balanceAdd": "Add balance",
+  "balanceProjectedNotice": "Daily projections generated by Cash Movements. Change a balance through a reviewed reconciliation.",
+  "balanceRecordedNotice": "Recorded daily account balances, not individual cash movements. Missing dates are not filled in by the client.",
+  "balanceEmpty": "No recorded balances.",
+  "balanceBaseValue": "Base currency value",
+  "balanceNavigation": "Balances",
+  "accountCashPreferencesUnsupported": "This NG version does not expose all Cash preferences. Account metadata can be saved without changing Cash.",
+  "accountCashPreferencesUnavailable": "Cash preferences unavailable. Account metadata can be saved without changing Cash.",
+  "accountActivitiesUnverified": "Could not verify linked activities. This account cannot be deleted.",
+  "accountActivitiesBlockDeletion": "{count, plural, one{This account contains 1 activity and cannot be deleted.} other{This account contains {count} activities and cannot be deleted.}}",
+  "@accountActivitiesBlockDeletion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountCashPartial": "Account saved ({id}). Cash configuration is incomplete. {detail}",
+  "@accountCashPartial": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "accountCashResumeNotice": "Return to accounts or resume only the Cash configuration.",
+  "accountCashIncomplete": "Cash configuration is still incomplete. Reload the account before trying again.",
+  "accountCashUnsupported": "This server does not support NG Cash. The account was saved as legacy.",
+  "accountCashPreferenceUnsupported": "This server does not expose the requested portfolio Cash preference. Account saved; configuration requires a compatible NG version.",
+  "accountWriteVerifyFailed": "Could not verify the current account. Refresh accounts before trying again.",
+  "accountWriteUncertain": "The result is uncertain. Refresh accounts before trying again.",
+  "accountCurrentLoadFailed": "Could not load the current account. Refresh and try again.",
+  "balanceVerifyFailed": "Could not verify the account and its balance history. Refresh and try again.",
+  "balanceWriteVerifyFailed": "Balance data could not be verified. Return and reload before continuing.",
+  "balanceCurrencyValue": "Currency: {currency}",
+  "@balanceCurrencyValue": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "balancePreservedNotesValue": "Notes will be preserved: {notes}",
+  "@balancePreservedNotesValue": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      }
+    }
+  },
+  "balanceCount": "Daily Balances ({count})",
+  "@balanceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountNameRequired": "Account name is required",
+  "accountCurrencyRequired": "Select an account currency",
+  "accountNotesTooLong": "Notes must contain at most 2000 characters",
+  "accountPlatformInvalid": "Invalid account platform",
+  "accountBalanceDecimal": "Enter a decimal cash balance",
+  "accountBalanceInvalid": "Invalid cash balance",
+  "accountBalanceUnsafe": "Cash balance cannot be represented safely",
+  "accountChanged": "The account changed on the server. Reopen the editor before saving.",
+  "accountDeleteChanged": "The account changed on the server. Reopen the deletion preview.",
+  "accountActivitiesRefresh": "Could not verify linked activities. Refresh the account before deleting.",
+  "accountDeleteRefused": "Deletion was refused. Linked activities or changed permissions may prevent deleting this account.",
+  "balanceDateInvalid": "Enter a valid balance date (YYYY-MM-DD)",
+  "balanceDateTooEarly": "This server cannot preserve balance dates before year 0100",
+  "balanceDateFuture": "Balance dates cannot be in the future",
+  "balanceCurrencyInvalid": "Invalid account currency",
+  "balanceDecimal": "Enter a decimal balance",
+  "balanceInvalid": "Invalid balance",
+  "balanceUnsafe": "Balance cannot be represented safely by this server",
+  "balanceDateEditing": "The balance date is fixed while editing.",
+  "balanceContextChanged": "Account currency or Cash management changed. Reopen Daily Balances.",
+  "balanceChanged": "This balance changed. Reopen the editor.",
+  "balanceExistingUnavailable": "The existing balance is unavailable.",
+  "balanceAccessDenied": "Balance access denied.",
+  "balanceIdentityMismatch": "Account identity mismatch.",
+  "balanceHistoryUnverified": "Daily balances could not be verified. Reload before continuing.",
+  "balanceCashCurrencyChanged": "Cash currency changed. Reload the account.",
+  "balanceCashStateUnverified": "Cash management state could not be verified.",
+  "balanceUseReconciliation": "Use Cash reconciliation for a managed account.",
+  "balanceReviewedInvalid": "Invalid reviewed balance.",
+  "balanceOriginalUnavailable": "The original balance is unavailable.",
+  "balanceSelectExisting": "Select an existing daily balance.",
+  "balanceDateCurrencyChanged": "Balance date or currency changed. Reopen the editor.",
+  "balanceAccountChanged": "The account or daily balance changed. Reload and review again.",
+  "balanceAccountCurrencyChanged": "Account currency changed. Refresh Daily Balances before continuing.",
+  "balanceUseManagedReconciliation": "Use Cash reconciliation for managed daily balances.",
+  "balanceCashAccessDenied": "Cash reconciliation access denied.",
+  "balanceChangedRefresh": "This balance changed. Refresh and review again.",
+  "activityAdd": "Add activity",
+  "activityNew": "New activity",
+  "activityEdit": "Edit activity",
+  "activityDelete": "Delete activity",
+  "activityFilterByAsset": "Filter by asset",
+  "activityClearAssetFilter": "Clear asset filter",
+  "activityEmpty": "No transactions yet.",
+  "activityLoadFailed": "Unable to load activities.",
+  "activityVerifyContextFailed": "Could not verify the current financial context.",
+  "activityAccount": "Account",
+  "activityFee": "Fee",
+  "activityTax": "Tax",
+  "activityUnitPrice": "Unit price",
+  "activityGrossDividendPerUnit": "Gross dividend per unit",
+  "activityGrossValue": "Gross value",
+  "activityValue": "Activity value",
+  "activityComment": "Comment",
+  "activityDescription": "Description",
+  "activityAmount": "Amount",
+  "activityTransaction": "Transaction",
+  "activityType": "Type",
+  "activityTypeField": "Activity type",
+  "activityNoAccount": "No account",
+  "activityOriginalAccountUnavailable": "Original account (unavailable)",
+  "activityPortfolioCurrency": "Portfolio base currency",
+  "activityMetadata": "Metadata",
+  "activityCreated": "Created",
+  "activityUpdated": "Updated",
+  "activityDetails": "Transaction details",
+  "activityRefresh": "Refresh transaction",
+  "activityNotFound": "Transaction not found.",
+  "activityDetailsFailed": "Could not load transaction details.",
+  "activityDetailsMismatch": "Transaction details do not match the selected operation.",
+  "activityEditUnsupported": "Editing is not supported for this activity type.",
+  "activityEditorOpenFailed": "Could not open activity editor.",
+  "activityDeleteOpenFailed": "Could not delete activity.",
+  "activityReview": "Review activity",
+  "activityReviewChanges": "Review changes",
+  "activityRemoved": "Removed",
+  "activityUpdateCash": "Update Cash Balance",
+  "activitySave": "Save activity",
+  "activitySaveChanges": "Save changes",
+  "activityConfirmNegativeCash": "Confirm negative Cash balance",
+  "activityValidatedSave": "Activity validated. Ready to save.",
+  "activitySavingDisabled": "Activity validated. Saving is not enabled yet.",
+  "activitySaving": "Saving activity. Please wait.",
+  "activityCreatedSuccess": "Activity created successfully.",
+  "activityCreateFailed": "Activity could not be created.",
+  "activityCashConfirmationRequired": "Cash balance confirmation required.",
+  "activityOutcomeUnknown": "The result is uncertain. Check the activity list before trying again.",
+  "activityValidatedUpdate": "Activity validated. Ready to update.",
+  "activityUpdating": "Saving changes. Please wait.",
+  "activityUpdatedSuccess": "Activity updated successfully.",
+  "activityUpdateFailed": "Activity could not be updated.",
+  "activityChangeNegativeCash": "This change requires confirmation of a negative Cash balance.",
+  "activityAcceptNegativeCash": "Confirm only if you accept the resulting negative Cash balance.",
+  "activityDeleteWarning": "This activity will be permanently deleted.",
+  "activityDeleting": "Deleting activity. Please wait.",
+  "activityDeletedSuccess": "Activity deleted successfully.",
+  "activityDeleteFailed": "Activity could not be deleted.",
+  "activityDeleteNegativeCash": "This deletion requires confirmation of a negative Cash balance.",
+  "activityBackToActivity": "Back to activity",
+  "activityDeletePermanently": "Delete activity permanently",
+  "activitySelectInstrument": "Select instrument",
+  "activityDateInput": "Date (YYYY-MM-DD)",
+  "activityCashLinkUnavailable": "Link status unavailable. Unchanged unless explicitly selected.",
+  "activityApplyCash": "Apply this activity to the account cash balance.",
+  "activityOptionalTax": "Tax (optional)",
+  "activityOptionalNotes": "Notes (optional)",
+  "activityAccountsUnavailable": "Accounts unavailable",
+  "activityKeepCashLink": "Keep existing Cash link",
+  "activityDefaultCashUnverified": "Account default (not verified)",
+  "activityInvalidCashLink": "This Cash link is not valid for the selected account or date. Activate Cash on the destination, or explicitly disable the link.",
+  "activityWriteSessionUnavailable": "Activity write session is unavailable.",
+  "activitySelectFinancialInstrument": "Select a financial instrument",
+  "activityInvalidDraft": "Check the activity details before continuing.",
+  "activityInvalidType": "Invalid activity type",
+  "activityInvalidCurrency": "Invalid currency",
+  "activityInvalidAsset": "Invalid asset identifier",
+  "activityInvalidDate": "Invalid activity date",
+  "activityInvalidAccountDisassociation": "Invalid account disassociation",
+  "activityManualSourceRequired": "Manual activity requires MANUAL data source",
+  "activityInvalidId": "Invalid activity ID",
+  "activityRemovalRequiresExisting": "Removal requires an existing activity",
+  "activityTaxUnsupported": "This backend does not support activity tax",
+  "activityCashConfirmationUnsupported": "This backend does not support cash confirmation",
+  "activityLookupTitle": "Filter Activity by asset",
+  "activityLookupSearch": "Search by name or symbol",
+  "activityClearSearch": "Clear search",
+  "activityLookupMultiple": "Multiple matching instruments. Select one.",
+  "activityBackToPortfolio": "Back to portfolio",
+  "activityLookupPrompt": "Search for an asset.",
+  "activityLookupEmpty": "No matching assets.",
+  "activityAssetMetadataUnavailable": "Asset metadata unavailable",
+  "activityLookupFailed": "Unable to search assets.",
+  "activityLookupMetadataMissing": "Instrument metadata unavailable. Search manually.",
+  "activityLookupResolveFailed": "Unable to resolve instrument metadata.",
+  "activityTotalCost": "Total cost",
+  "activityNetProceeds": "Net proceeds",
+  "activityNetDividend": "Net dividend",
+  "activityNetInterest": "Net interest",
+  "activityTypeBuy": "BUY",
+  "activityTypeSell": "SELL",
+  "activityTypeDividend": "DIVIDEND",
+  "activityTypeFee": "FEE",
+  "activityTypeInterest": "INTEREST",
+  "activityTypeLiability": "LIABILITY",
+  "activityTypeItem": "ITEM",
+  "activityWriteIdentityMismatch": "The server returned an unexpected activity identity. Check the activity list before trying again.",
+  "activityWriteConflict": "The activity or account state has changed. Refresh the activity list before trying again.",
+  "activityWriteRejected": "The server rejected this activity. Check the details and your permissions.",
+  "activityCount": "Activity ({count})",
+  "@activityCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityQuantityValue": "Quantity: {value}",
+  "@activityQuantityValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityUnitPriceValue": "Unit price: {value}",
+  "@activityUnitPriceValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityGrossValueLabel": "Activity value: {value}",
+  "@activityGrossValueLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityFeeValue": "Fee: {value}",
+  "@activityFeeValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTaxValue": "Tax: {value}",
+  "@activityTaxValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityFinancialAmount": "{label}: {value}",
+  "@activityFinancialAmount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityNoteValue": "Note: {value}",
+  "@activityNoteValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityCurrencyValue": "Currency: {value}",
+  "@activityCurrencyValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "activityCashRevision": "Cash revision: {revision}",
+  "@activityCashRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "String"
+      }
+    }
+  },
+  "activityNegativeBalanceDate": "Negative balance date: {date}",
+  "@activityNegativeBalanceDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "activityCashAccountRevision": "Account: {account} · Revision: {revision}",
+  "@activityCashAccountRevision": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "revision": {
+        "type": "String"
+      }
+    }
+  },
+  "activityCashDefault": "Account default ({selection})",
+  "@activityCashDefault": {
+    "placeholders": {
+      "selection": {
+        "type": "String"
+      }
+    }
+  },
+  "activityInvalidAmount": "Invalid {field}",
+  "@activityInvalidAmount": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "activityExcessivePrecision": "Excessive decimal precision in {field}",
+  "@activityExcessivePrecision": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "cashMovement": "Cash movement",
+  "cashTransfer": "Transfer",
+  "cashTransferOut": "Transfer out",
+  "cashTransferIn": "Transfer in",
+  "cashReconciliation": "Reconciliation",
+  "cashIncome": "Income",
+  "cashExpense": "Expense",
+  "cashWithdrawal": "Withdrawal",
+  "cashDeposit": "Deposit",
+  "cashValuable": "Valuable",
+  "cashExternalCapital": "External capital",
+  "cashUnclassified": "Unclassified",
+  "cashPreferences": "Cash preferences",
+  "cashSavePreferences": "Save Cash preferences",
+  "cashEnableManagement": "Enable Cash Management",
+  "cashSaveEvent": "Save Cash event",
+  "cashSaveChanges": "Save Cash changes",
+  "cashDeleteEvent": "Delete Cash event",
+  "cashTransferBalance": "Transfer balance",
+  "cashAddOperation": "Add Cash operation",
+  "cashEditEvent": "Edit Cash event",
+  "cashOperation": "Cash operation",
+  "cashReviewOperation": "Review Cash operation",
+  "cashReviewTitle": "Review Cash",
+  "cashOperationLabel": "Operation",
+  "cashAccountLabel": "Account",
+  "cashMovements": "Cash Movements ({count})",
+  "cashOpeningDate": "Opening: {date} · ",
+  "cashAbsoluteBalanceValue": "Absolute balance: {value}",
+  "cashValue": "Value: {value}",
+  "cashFeeValue": "Fee: {value}",
+  "cashCounterpartyAmount": "Counterparty amount: {value}",
+  "cashManagedPreview": "Cash Management is not active. The preview preserves legacy balance history; viewing it makes no changes.",
+  "cashIncludesCharges": "Includes activity charges",
+  "cashLinkedTransferNotice": "Linked transfers cannot be edited or deleted as manual events.",
+  "cashActivationNotice": "Explicit activation preserves existing dated balances; viewing the preview does not migrate data.",
+  "cashAutomatic": "Always update cash balance",
+  "cashIncludeInPortfolio": "Include cash in portfolio",
+  "cashDestinationAccount": "Destination account",
+  "cashDateInput": "Date (YYYY-MM-DD)",
+  "cashBalanceLabel": "Balance",
+  "cashAmountLabel": "Amount",
+  "cashFeeLabel": "Fee",
+  "cashClassificationLabel": "Economic classification",
+  "cashReviewClassificationLabel": "Classification",
+  "cashSequenceLabel": "Sequence",
+  "cashTypeLabel": "Type",
+  "cashAbsoluteBalanceLabel": "Absolute balance",
+  "cashHistoryLabel": "History",
+  "cashSourceAmount": "Source amount",
+  "cashTargetAmount": "Target amount",
+  "cashDestinationLabel": "Destination",
+  "cashDestinationCurrency": "Destination currency",
+  "cashConvertedAmount": "Converted amount",
+  "cashNotConfigurable": "Not configurable on this server",
+  "cashPreservedHistory": "Existing balance history is preserved as reconciliations. Missing activity movements are not reconstructed.",
+  "cashServerConversion": "Determined by the server",
+  "cashServerDate": "Today (server date)",
+  "cashNoTransferFees": "0 (contract does not support transfer fees)",
+  "cashFinancialContextFailed": "Could not verify the current financial context.",
+  "cashUnsupported": "This server does not support NG Cash.",
+  "cashReadDenied": "Cash read access denied.",
+  "cashWriteDenied": "Cash write access denied.",
+  "cashVerifyReload": "Cash data could not be verified. Reload and review again.",
+  "cashResponseLimit": "Cash response exceeds the limit. Reload before continuing.",
+  "cashInvalidResponse": "Incompatible Cash response. Reload before continuing.",
+  "cashTimeout": "Cash request timed out. Reload to verify its result.",
+  "cashNetwork": "Cash connection failed. Reload to verify its result.",
+  "cashHistoryChanged": "Cash history changed. Reload and review again.",
+  "cashCurrencyChanged": "Account currency changed. Reopen the editor.",
+  "cashLinkedEvent": "Edit the linked activity or transfer instead.",
+  "cashHttp": "Cash request failed (HTTP {status}).",
+  "cashNegativeBalance": "Negative Cash balance",
+  "cashResultUncertain": "The result is uncertain. Return and refresh before continuing.",
+  "cashCompleted": "Cash operation completed.",
+  "cashReviewPrompt": "Review before saving.",
+  "cashConfirmNegative": "Confirm negative Cash balance",
+  "cashNegativeNotice": "Confirm only if you accept the negative Cash balance at the reviewed revisions.",
+  "cashReturnRefresh": "Return and refresh",
+  "cashBack": "Back to Cash",
+  "cashDeleteNotice": "This manual event will be permanently deleted. Balances will be rebuilt by the server.",
+  "cashValidationDecimal": "Enter a valid decimal amount using a dot as the decimal separator.",
+  "cashValidationPrecision": "The amount exceeds the precision supported by the server.",
+  "cashValidationIdentity": "The Cash identifier is invalid. Reload before continuing.",
+  "cashValidationDate": "Enter a valid date in YYYY-MM-DD format.",
+  "cashValidationEvent": "This Cash event is invalid or unsupported.",
+  "cashValidationSequence": "The Cash event sequence is invalid. Reload before continuing.",
+  "cashValidationClassification": "This economic classification is invalid or unsupported.",
+  "cashValidationSnapshot": "Cash data are invalid. Reload before continuing.",
+  "cashValidationDuplicate": "Cash history contains duplicate events. Reload before continuing.",
+  "cashValidationReconciliationFields": "Reconciliations have no fee or classification.",
+  "cashDestinationRequired": "Choose a different destination account",
+  "cashTransferAmountInvalid": "Enter an exactly representable positive transfer amount",
+  "cashDestinationUnavailable": "Destination account unavailable",
+  "cashDestinationChanged": "Destination account changed. Reopen the editor.",
+  "cashFutureDate": "Cash dates cannot be in the future",
+  "cashPositiveAmount": "Enter a positive amount, or a zero-principal fee",
+  "cashNegativeFee": "Fees cannot be negative",
+  "cashNotesLength": "Notes must contain at most 2000 characters",
+  "cashClearClassification": "Clear the classification before reconciliation",
+  "cashDestinationsLoadFailed": "Could not load destination accounts. Return and retry.",
+  "@cashMovements": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@cashOpeningDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@cashAbsoluteBalanceValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@cashValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@cashFeeValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@cashCounterpartyAmount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@cashHttp": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "goalsLoadFailed": "Could not load portfolio goals.",
+  "goalsConnectionHint": "Check your connection and try again.",
+  "goalsTarget": "Portfolio target",
+  "goalsComparison": "Portfolio comparison",
+  "goalsTotalDrift": "Total allocation drift",
+  "goalsMaximumDeviation": "Maximum deviation",
+  "goalsOutsideCount": "Asset classes outside tolerance",
+  "goalsActualTarget": "Actual vs target allocation",
+  "goalsUnclassifiedAssets": "Unclassified assets",
+  "goalsActual": "Actual",
+  "goalsTargetAllocation": "Target",
+  "goalsOutsideTolerance": "Outside tolerance",
+  "goalsWithinTolerance": "Within tolerance",
+  "goalsRestricted": "Portfolio values are not available with the current permissions.",
+  "goalsNotConfigured": "No portfolio goal has been configured. Configure your goals in the Ghostfolio-NG web application.",
+  "goalsInvalid": "The portfolio goal configuration is invalid.",
+  "goalsUnsupported": "This portfolio goal configuration is not supported.",
+  "goalsIncompleteValuations": "Ghostfolio reports incomplete portfolio valuations.",
+  "goalsEmpty": "The selected portfolio has no value to compare.",
+  "goalsValuesUnavailable": "Some required portfolio values are unavailable.",
+  "goalsInconsistent": "Portfolio values could not be reconciled.",
+  "goalsUnsupportedExposures": "Negative exposures, short positions or liabilities are not supported by portfolio goals.",
+  "goalsComparisonUnavailable": "Portfolio comparison is unavailable.",
+  "goalsAllowedDeviation": "Allowed deviation: ±{value}",
+  "@goalsAllowedDeviation": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "goalsUnclassifiedValue": "{value} could not be assigned to a target asset class.",
+  "@goalsUnclassifiedValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "goalsPercentagePoints": "{value} pp",
+  "@goalsPercentagePoints": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationsLoadFailed": "Could not load allocations.",
+  "allocationsPercentOnly": "Percentage-only data · monetary values unavailable",
+  "allocationsNoHoldings": "No holdings available for allocation analysis.",
+  "allocationsNetWorthProportion": "Proportion of Net Worth",
+  "allocationsProportionMissing": "The server has not supplied this proportion.",
+  "allocationsByPlatform": "By Platform",
+  "allocationsByCurrency": "By Currency",
+  "allocationsByAssetClass": "By Asset Class",
+  "allocationsByHolding": "By Holding",
+  "allocationsBySector": "By Sector",
+  "allocationsByContinent": "By Continent",
+  "allocationsByMarket": "By Market",
+  "allocationsRegionsMap": "Regions / World Map",
+  "allocationsRegionalClassification": "Regional classification",
+  "allocationsRegionalValuesMissing": "Some regional values are unavailable.",
+  "allocationsRegionsUnavailable": "Regional classification is unavailable.",
+  "allocationsByCountry": "By Country",
+  "allocationsByAccount": "By Account",
+  "allocationsByEtfProvider": "By ETF Provider",
+  "allocationsByEtfHolding": "By ETF Holding",
+  "allocationsExperimental": "Experimental · Approximate",
+  "allocationsNoEtfHoldings": "No ETF underlying holdings available.",
+  "allocationsFewerHoldings": "Show fewer holdings",
+  "allocationsEtfLimit": "Up to 50 underlying holdings are shown; ETF composition may be partial.",
+  "allocationsRegionalTotal": "Regional total: {value}",
+  "@allocationsRegionalTotal": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationsFundsValue": "Funds with available composition: {value}",
+  "@allocationsFundsValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationsMissingComposition": "Missing composition ({count})",
+  "@allocationsMissingComposition": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allocationsPortfolioShare": "{value} of portfolio",
+  "@allocationsPortfolioShare": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationsFundsShare": "{value} of funds with available composition",
+  "@allocationsFundsShare": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationsAllHoldings": "{count, plural, one{Show the underlying holding} other{Show all {count} underlying holdings}}",
+  "@allocationsAllHoldings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allocationUnavailable": "Unavailable",
+  "allocationCurrencyMissing": "(currency unavailable)",
+  "allocationBreakdownUnavailable": "This breakdown is unavailable from the server.",
+  "allocationIncompleteWeights": "Incomplete or overlapping classification weights. A complete total is unavailable.",
+  "allocationValuesMissing": "Some category values are unavailable. Missing values are not counted as zero.",
+  "allocationCombinedSymbol": "Combined exposure for this exact symbol across data sources.",
+  "allocationClose": "Close",
+  "allocationExcludesCash": "Excludes cash",
+  "allocationMarketBasis": "Server-reported market classification",
+  "allocationFundsBasis": "Funds with available composition",
+  "allocationNoData": "No allocation data.",
+  "allocationFewerCategories": "Show fewer categories",
+  "allocationChartUnavailable": "A complete proportional chart is unavailable; inspect the category values below.",
+  "allocationDonutSemantics": "Allocation donut chart. Category values are listed below.",
+  "allocationTotalExposure": "Total exposure: {value}",
+  "@allocationTotalExposure": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationBucketSum": "Displayed bucket sum: {value}. This is not a complete allocation.",
+  "@allocationBucketSum": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationIdentifier": "Identifier: {identifier}",
+  "@allocationIdentifier": {
+    "placeholders": {
+      "identifier": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationDataSources": "Data sources: {sources}",
+  "@allocationDataSources": {
+    "placeholders": {
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
+  "allocationSubclasses": "Subclasses ({count})",
+  "@allocationSubclasses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allocationAllCategories": "{count, plural, one{Show the category} other{Show all {count} categories}}",
+  "@allocationAllCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allocationMapLoadFailed": "The offline geographic asset could not be loaded.",
+  "allocationMapSemantics": "Offline world map of reported country exposure. Use the country selector to inspect values.",
+  "allocationLowerExposure": "Lower exposure",
+  "allocationHigherExposure": "Higher exposure",
+  "allocationNegativeExposure": "Negative exposure",
+  "allocationNoCountryExposure": "No reported country exposure.",
+  "allocationInspectCountry": "Inspect a country",
+  "allocationChooseCountry": "Choose a country",
+  "allocationUnknown": "Unknown / unclassified",
+  "taxonomyAlternative": "Alternative investments",
+  "taxonomyCommodity": "Commodities",
+  "taxonomyEquity": "Equity",
+  "taxonomyFixedIncome": "Fixed income",
+  "taxonomyLiquidity": "Liquidity",
+  "taxonomyRealEstate": "Real estate",
+  "taxonomyUnclassified": "Unclassified",
+  "taxonomyBond": "Bonds",
+  "taxonomyCash": "Cash",
+  "taxonomyCollectible": "Collectibles",
+  "taxonomyCryptocurrency": "Cryptocurrency",
+  "taxonomyEtf": "ETF",
+  "taxonomyMutualFund": "Mutual funds",
+  "taxonomyPreciousMetal": "Precious metals",
+  "taxonomyPrivateEquity": "Private equity",
+  "taxonomyStock": "Stocks",
+  "taxonomyDevelopedMarkets": "Developed markets",
+  "taxonomyEmergingMarkets": "Emerging markets",
+  "taxonomyOtherMarkets": "Other markets",
+  "taxonomyAsiaPacific": "Asia-Pacific",
+  "taxonomyNorthAmerica": "North America",
+  "taxonomySouthAmerica": "South America",
+  "taxonomyEurope": "Europe",
+  "taxonomyAsia": "Asia",
+  "taxonomyAfrica": "Africa",
+  "taxonomyOceania": "Oceania",
+  "taxonomyAntarctica": "Antarctica",
+  "taxonomyTechnology": "Technology",
+  "taxonomyMaterials": "Materials",
+  "taxonomyCommunication": "Communication services",
+  "taxonomyConsumerCyclical": "Consumer cyclical",
+  "taxonomyConsumerDefensive": "Consumer defensive",
+  "taxonomyEnergy": "Energy",
+  "taxonomyFinancials": "Financial services",
+  "taxonomyHealthcare": "Healthcare",
+  "taxonomyIndustrials": "Industrials",
+  "taxonomyUtilities": "Utilities",
+  "countryAD": "Andorra",
+  "countryAE": "United Arab Emirates",
+  "countryAF": "Afghanistan",
+  "countryAG": "Antigua & Barbuda",
+  "countryAI": "Anguilla",
+  "countryAL": "Albania",
+  "countryAM": "Armenia",
+  "countryAO": "Angola",
+  "countryAQ": "Antarctica",
+  "countryAR": "Argentina",
+  "countryAS": "American Samoa",
+  "countryAT": "Austria",
+  "countryAU": "Australia",
+  "countryAW": "Aruba",
+  "countryAX": "Åland Islands",
+  "countryAZ": "Azerbaijan",
+  "countryBA": "Bosnia & Herzegovina",
+  "countryBB": "Barbados",
+  "countryBD": "Bangladesh",
+  "countryBE": "Belgium",
+  "countryBF": "Burkina Faso",
+  "countryBG": "Bulgaria",
+  "countryBH": "Bahrain",
+  "countryBI": "Burundi",
+  "countryBJ": "Benin",
+  "countryBL": "St. Barthélemy",
+  "countryBM": "Bermuda",
+  "countryBN": "Brunei",
+  "countryBO": "Bolivia",
+  "countryBQ": "Caribbean Netherlands",
+  "countryBR": "Brazil",
+  "countryBS": "Bahamas",
+  "countryBT": "Bhutan",
+  "countryBV": "Bouvet Island",
+  "countryBW": "Botswana",
+  "countryBY": "Belarus",
+  "countryBZ": "Belize",
+  "countryCA": "Canada",
+  "countryCC": "Cocos (Keeling) Islands",
+  "countryCD": "Congo - Kinshasa",
+  "countryCF": "Central African Republic",
+  "countryCG": "Congo - Brazzaville",
+  "countryCH": "Switzerland",
+  "countryCI": "Côte d’Ivoire",
+  "countryCK": "Cook Islands",
+  "countryCL": "Chile",
+  "countryCM": "Cameroon",
+  "countryCN": "China",
+  "countryCO": "Colombia",
+  "countryCR": "Costa Rica",
+  "countryCU": "Cuba",
+  "countryCV": "Cape Verde",
+  "countryCW": "Curaçao",
+  "countryCX": "Christmas Island",
+  "countryCY": "Cyprus",
+  "countryCZ": "Czechia",
+  "countryDE": "Germany",
+  "countryDJ": "Djibouti",
+  "countryDK": "Denmark",
+  "countryDM": "Dominica",
+  "countryDO": "Dominican Republic",
+  "countryDZ": "Algeria",
+  "countryEC": "Ecuador",
+  "countryEE": "Estonia",
+  "countryEG": "Egypt",
+  "countryEH": "Western Sahara",
+  "countryER": "Eritrea",
+  "countryES": "Spain",
+  "countryET": "Ethiopia",
+  "countryFI": "Finland",
+  "countryFJ": "Fiji",
+  "countryFK": "Falkland Islands",
+  "countryFM": "Micronesia",
+  "countryFO": "Faroe Islands",
+  "countryFR": "France",
+  "countryGA": "Gabon",
+  "countryGB": "United Kingdom",
+  "countryGD": "Grenada",
+  "countryGE": "Georgia",
+  "countryGF": "French Guiana",
+  "countryGG": "Guernsey",
+  "countryGH": "Ghana",
+  "countryGI": "Gibraltar",
+  "countryGL": "Greenland",
+  "countryGM": "Gambia",
+  "countryGN": "Guinea",
+  "countryGP": "Guadeloupe",
+  "countryGQ": "Equatorial Guinea",
+  "countryGR": "Greece",
+  "countryGS": "South Georgia & South Sandwich Islands",
+  "countryGT": "Guatemala",
+  "countryGU": "Guam",
+  "countryGW": "Guinea-Bissau",
+  "countryGY": "Guyana",
+  "countryHK": "Hong Kong SAR China",
+  "countryHM": "Heard & McDonald Islands",
+  "countryHN": "Honduras",
+  "countryHR": "Croatia",
+  "countryHT": "Haiti",
+  "countryHU": "Hungary",
+  "countryID": "Indonesia",
+  "countryIE": "Ireland",
+  "countryIL": "Israel",
+  "countryIM": "Isle of Man",
+  "countryIN": "India",
+  "countryIO": "British Indian Ocean Territory",
+  "countryIQ": "Iraq",
+  "countryIR": "Iran",
+  "countryIS": "Iceland",
+  "countryIT": "Italy",
+  "countryJE": "Jersey",
+  "countryJM": "Jamaica",
+  "countryJO": "Jordan",
+  "countryJP": "Japan",
+  "countryKE": "Kenya",
+  "countryKG": "Kyrgyzstan",
+  "countryKH": "Cambodia",
+  "countryKI": "Kiribati",
+  "countryKM": "Comoros",
+  "countryKN": "St. Kitts & Nevis",
+  "countryKP": "North Korea",
+  "countryKR": "South Korea",
+  "countryKW": "Kuwait",
+  "countryKY": "Cayman Islands",
+  "countryKZ": "Kazakhstan",
+  "countryLA": "Laos",
+  "countryLB": "Lebanon",
+  "countryLC": "St. Lucia",
+  "countryLI": "Liechtenstein",
+  "countryLK": "Sri Lanka",
+  "countryLR": "Liberia",
+  "countryLS": "Lesotho",
+  "countryLT": "Lithuania",
+  "countryLU": "Luxembourg",
+  "countryLV": "Latvia",
+  "countryLY": "Libya",
+  "countryMA": "Morocco",
+  "countryMC": "Monaco",
+  "countryMD": "Moldova",
+  "countryME": "Montenegro",
+  "countryMF": "St. Martin",
+  "countryMG": "Madagascar",
+  "countryMH": "Marshall Islands",
+  "countryMK": "North Macedonia",
+  "countryML": "Mali",
+  "countryMM": "Myanmar (Burma)",
+  "countryMN": "Mongolia",
+  "countryMO": "Macao SAR China",
+  "countryMP": "Northern Mariana Islands",
+  "countryMQ": "Martinique",
+  "countryMR": "Mauritania",
+  "countryMS": "Montserrat",
+  "countryMT": "Malta",
+  "countryMU": "Mauritius",
+  "countryMV": "Maldives",
+  "countryMW": "Malawi",
+  "countryMX": "Mexico",
+  "countryMY": "Malaysia",
+  "countryMZ": "Mozambique",
+  "countryNA": "Namibia",
+  "countryNC": "New Caledonia",
+  "countryNE": "Niger",
+  "countryNF": "Norfolk Island",
+  "countryNG": "Nigeria",
+  "countryNI": "Nicaragua",
+  "countryNL": "Netherlands",
+  "countryNO": "Norway",
+  "countryNP": "Nepal",
+  "countryNR": "Nauru",
+  "countryNU": "Niue",
+  "countryNZ": "New Zealand",
+  "countryOM": "Oman",
+  "countryPA": "Panama",
+  "countryPE": "Peru",
+  "countryPF": "French Polynesia",
+  "countryPG": "Papua New Guinea",
+  "countryPH": "Philippines",
+  "countryPK": "Pakistan",
+  "countryPL": "Poland",
+  "countryPM": "St. Pierre & Miquelon",
+  "countryPN": "Pitcairn Islands",
+  "countryPR": "Puerto Rico",
+  "countryPS": "Palestinian Territories",
+  "countryPT": "Portugal",
+  "countryPW": "Palau",
+  "countryPY": "Paraguay",
+  "countryQA": "Qatar",
+  "countryRE": "Réunion",
+  "countryRO": "Romania",
+  "countryRS": "Serbia",
+  "countryRU": "Russia",
+  "countryRW": "Rwanda",
+  "countrySA": "Saudi Arabia",
+  "countrySB": "Solomon Islands",
+  "countrySC": "Seychelles",
+  "countrySD": "Sudan",
+  "countrySE": "Sweden",
+  "countrySG": "Singapore",
+  "countrySH": "St. Helena",
+  "countrySI": "Slovenia",
+  "countrySJ": "Svalbard & Jan Mayen",
+  "countrySK": "Slovakia",
+  "countrySL": "Sierra Leone",
+  "countrySM": "San Marino",
+  "countrySN": "Senegal",
+  "countrySO": "Somalia",
+  "countrySR": "Suriname",
+  "countrySS": "South Sudan",
+  "countryST": "São Tomé & Príncipe",
+  "countrySV": "El Salvador",
+  "countrySX": "Sint Maarten",
+  "countrySY": "Syria",
+  "countrySZ": "Eswatini",
+  "countryTC": "Turks & Caicos Islands",
+  "countryTD": "Chad",
+  "countryTF": "French Southern Territories",
+  "countryTG": "Togo",
+  "countryTH": "Thailand",
+  "countryTJ": "Tajikistan",
+  "countryTK": "Tokelau",
+  "countryTL": "Timor-Leste",
+  "countryTM": "Turkmenistan",
+  "countryTN": "Tunisia",
+  "countryTO": "Tonga",
+  "countryTR": "Türkiye",
+  "countryTT": "Trinidad & Tobago",
+  "countryTV": "Tuvalu",
+  "countryTW": "Taiwan",
+  "countryTZ": "Tanzania",
+  "countryUA": "Ukraine",
+  "countryUG": "Uganda",
+  "countryUM": "U.S. Outlying Islands",
+  "countryUS": "United States",
+  "countryUY": "Uruguay",
+  "countryUZ": "Uzbekistan",
+  "countryVA": "Vatican City",
+  "countryVC": "St. Vincent & Grenadines",
+  "countryVE": "Venezuela",
+  "countryVG": "British Virgin Islands",
+  "countryVI": "U.S. Virgin Islands",
+  "countryVN": "Vietnam",
+  "countryVU": "Vanuatu",
+  "countryWF": "Wallis & Futuna",
+  "countryWS": "Samoa",
+  "countryXK": "Kosovo",
+  "countryYE": "Yemen",
+  "countryYT": "Mayotte",
+  "countryZA": "South Africa",
+  "countryZM": "Zambia",
+  "countryZW": "Zimbabwe"
 }

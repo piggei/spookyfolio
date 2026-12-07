@@ -1,3 +1,37 @@
+enum ActivityValidationKind {
+  amount,
+  precision,
+  removalRequiresExisting,
+  type,
+  currency,
+  asset,
+  date,
+  accountDisassociation,
+  manualSource,
+  id,
+  cashLink,
+  sessionUnavailable,
+  instrumentRequired,
+  taxUnsupported,
+  cashConfirmationUnsupported,
+  draft,
+}
+
+class ActivityValidationException extends FormatException {
+  const ActivityValidationException(this.kind, String message, {this.field})
+    : super(message);
+  final ActivityValidationKind kind;
+  final String? field;
+}
+
+/// Presentation metadata only; never included in an activity REST payload.
+enum ActivityCashDescription {
+  keepExisting,
+  defaultUnverified,
+  defaultYes,
+  defaultNo,
+}
+
 /// Currency codes are case-sensitive financial units. GBp and ZAc are
 /// supported Ghostfolio subunits, not spellings of GBP and ZAR. ILA and USX
 /// already satisfy the uppercase shape. Never normalize or rescale here.
@@ -168,9 +202,11 @@ class ActivityWriteRequest {
     this.clearTax = false,
     this.updateAccountBalance,
     this.cashUpdateDescription,
+    this.cashDescription,
   });
 
   final String? cashUpdateDescription;
+  final ActivityCashDescription? cashDescription;
   final bool clearComment, clearTax;
   final String type, date, currency, symbol, dataSource;
   final String quantity, unitPrice, fee;
@@ -190,7 +226,11 @@ class ActivityWriteRequest {
 
   static num _amount(String input, String field, {bool updating = false}) {
     if (!_decimal.hasMatch(input)) {
-      throw FormatException('Invalid $field');
+      throw ActivityValidationException(
+        ActivityValidationKind.amount,
+        'Invalid $field',
+        field: field,
+      );
     }
     final digits = input.replaceFirst('.', '').replaceFirst(RegExp(r'^0+'), '');
     final result = num.tryParse(input);
@@ -198,7 +238,11 @@ class ActivityWriteRequest {
         !result.isFinite ||
         result < 0 ||
         (result == 0 && digits.isNotEmpty)) {
-      throw FormatException('Invalid $field');
+      throw ActivityValidationException(
+        ActivityValidationKind.amount,
+        'Invalid $field',
+        field: field,
+      );
     }
     // CREATE retains its existing precision bound. EDIT also accepts the
     // exact shortest round-trip representation of an existing backend double.
@@ -209,7 +253,11 @@ class ActivityWriteRequest {
         (!updating ||
             canonical(formatActivityNumber(result.toDouble())) !=
                 canonical(input))) {
-      throw FormatException('Excessive decimal precision in $field');
+      throw ActivityValidationException(
+        ActivityValidationKind.precision,
+        'Excessive decimal precision in $field',
+        field: field,
+      );
     }
     return result;
   }
@@ -243,37 +291,59 @@ class ActivityWriteRequest {
     bool clearAccount = false,
   }) {
     if ((clearComment || clearTax) && activityId == null) {
-      throw const FormatException('Removal requires an existing activity');
+      throw const ActivityValidationException(
+        ActivityValidationKind.removalRequiresExisting,
+        'Removal requires an existing activity',
+      );
     }
     if (!_types.contains(type)) {
-      throw const FormatException('Invalid activity type');
+      throw const ActivityValidationException(
+        ActivityValidationKind.type,
+        'Invalid activity type',
+      );
     }
     if (!isActivityCurrencyCode(currency) ||
         (customCurrency != null && !isActivityCurrencyCode(customCurrency!))) {
-      throw const FormatException('Invalid currency');
+      throw const ActivityValidationException(
+        ActivityValidationKind.currency,
+        'Invalid currency',
+      );
     }
     if (symbol.trim().isEmpty ||
         symbol.length > 255 ||
         symbol.contains(RegExp(r'[\r\n]')) ||
         !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(dataSource)) {
-      throw const FormatException('Invalid asset identifier');
+      throw const ActivityValidationException(
+        ActivityValidationKind.asset,
+        'Invalid asset identifier',
+      );
     }
     if (!_validCivilDate(date)) {
-      throw const FormatException('Invalid activity date');
+      throw const ActivityValidationException(
+        ActivityValidationKind.date,
+        'Invalid activity date',
+      );
     }
     if (clearAccount && (activityId == null || accountId != null)) {
-      throw const FormatException('Invalid account disassociation');
+      throw const ActivityValidationException(
+        ActivityValidationKind.accountDisassociation,
+        'Invalid account disassociation',
+      );
     }
     if ((type == 'FEE' || type == 'INTEREST' || type == 'LIABILITY') &&
         dataSource != 'MANUAL') {
-      throw const FormatException(
+      throw const ActivityValidationException(
+        ActivityValidationKind.manualSource,
         'Manual activity requires MANUAL data source',
       );
     }
     if (activityId != null &&
         !RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
             .hasMatch(activityId)) {
-      throw const FormatException('Invalid activity ID');
+      throw const ActivityValidationException(
+        ActivityValidationKind.id,
+        'Invalid activity ID',
+      );
     }
     final payload = <String, dynamic>{
       'id': ?activityId,

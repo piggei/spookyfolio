@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'portfolio_allocations.dart';
 import 'allocation_chart.dart';
+import 'localized_portfolio_labels.dart';
 
 class CountryOutline {
   CountryOutline(this.id, this.name, this.path);
@@ -94,9 +97,9 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
     future: _geometry,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('The offline geographic asset could not be loaded.'),
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(AppLocalizations.of(context)!.allocationMapLoadFailed),
         );
       }
       if (!snapshot.hasData) {
@@ -110,14 +113,20 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
       final selected = _bucket(_selected);
       String? selectedName;
       for (final country in geometry.countries) {
-        if (country.id == _selected) selectedName = country.name;
+        if (country.id == _selected) {
+          selectedName = localizeCountry(
+            AppLocalizations.of(context)!,
+            country.id,
+            fallback: country.name,
+          );
+        }
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             image: true,
-            label: 'Offline world map of reported country exposure. Use the country selector to inspect values.',
+            label: AppLocalizations.of(context)!.allocationMapSemantics,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: ColoredBox(
@@ -168,36 +177,41 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
                 size: 10,
                 color: scheme.primary.withValues(alpha: .25),
               ),
-              const Text('Lower exposure'),
+              Text(AppLocalizations.of(context)!.allocationLowerExposure),
               Icon(Icons.arrow_forward, size: 14),
               Icon(Icons.circle, size: 10, color: scheme.primary),
-              const Text('Higher exposure'),
+              Text(AppLocalizations.of(context)!.allocationHigherExposure),
               if (widget.data.buckets.any(
                 (bucket) => bucket.value != null && bucket.value! < 0,
               )) ...[
                 Icon(Icons.circle, size: 10, color: scheme.error),
-                const Text('Negative exposure'),
+                Text(AppLocalizations.of(context)!.allocationNegativeExposure),
               ],
             ],
           ),
           if (widget.data.buckets.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('No reported country exposure.'),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                AppLocalizations.of(context)!.allocationNoCountryExposure,
+              ),
             ),
           if (widget.data.buckets.isNotEmpty) ...[
             const SizedBox(height: 12),
             InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Inspect a country',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context)!
+                    .allocationInspectCountry,
+                border: const OutlineInputBorder(),
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   key: const ValueKey('allocation-country-selector'),
                   isExpanded: true,
                   itemHeight: null,
-                  hint: const Text('Choose a country'),
+                  hint: Text(
+                    AppLocalizations.of(context)!.allocationChooseCountry,
+                  ),
                   value: selected?.id,
                   selectedItemBuilder: (context) => [
                     for (final bucket in widget.data.buckets)
@@ -213,7 +227,7 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            '${bucket.id} · ${allocationLabel(bucket)}',
+                            '${bucket.id} · ${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: 'country')}',
                           ),
                         ),
                       ),
@@ -231,7 +245,7 @@ class _AllocationWorldMapState extends State<AllocationWorldMap> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${_selected!} · ${selected == null ? selectedName ?? _selected! : allocationLabel(selected)}',
+                    '${_selected!} · ${selected == null ? selectedName ?? _selected! : allocationLabel(selected, l10n: AppLocalizations.of(context)!, category: 'country')}',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   Text(

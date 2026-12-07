@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'account_balance_l10n.dart';
+import 'account_balance_failure.dart';
 import 'activity_data_changes.dart';
 import 'financial_read_context.dart';
 import 'display_format.dart';
@@ -80,6 +83,8 @@ class AccountDetailPage extends StatefulWidget {
 
 class _AccountDetailPageState extends State<AccountDetailPage>
     with ActivityDataObserver<AccountDetailPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late final PageController _pages;
   final _activityKey = GlobalKey<ActivityFeedState>();
   var _cashKey = GlobalKey<CashPageState>();
@@ -91,7 +96,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
   bool _writeReady = false, _writeBusy = false;
   GhostfolioProfile? _financialProfile;
   GhostfolioProfile? get _currentProfile => _financialProfile ?? widget.profile;
-  String? _writeError;
+  Object? _writeError;
   int _contextRevision = 0;
   PortfolioAccount? _balanceAccount;
   bool _balanceManaged = false;
@@ -240,11 +245,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                   service: service,
                   original: original,
                   isContextValid: current,
-                  platformName:
-                      original.platformName ??
-                      (original.platformId == null
-                          ? 'None'
-                          : 'Existing platform'),
+                  platformName: original.platformName,
                 )
               : AccountEditorPage(
                   serverUrl: server,
@@ -269,8 +270,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
     } catch (_) {
       if (current()) {
         setState(
-          () => _writeError =
-              'Could not load the current account. Refresh and try again.',
+          () => _writeError = AccountBalanceIssue.accountCurrentLoadFailed,
         );
       }
     } finally {
@@ -519,6 +519,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
           (_balanceAccount ?? widget.account).currency) {
         throw const BalanceFailure(
           'Account currency changed. Refresh Daily Balances before continuing.',
+          issue: AccountBalanceIssue.balanceAccountCurrencyChanged,
         );
       }
       bool? result;
@@ -526,6 +527,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
         if (original != null || delete) {
           throw const BalanceFailure(
             'Use Cash reconciliation for managed daily balances.',
+            issue: AccountBalanceIssue.balanceUseManagedReconciliation,
           );
         }
         if (!widget.isGhostfolioNg ||
@@ -535,7 +537,10 @@ class _AccountDetailPageState extends State<AccountDetailPage>
               fresh.profile.scopes,
               fresh.profile.isRestrictedView,
             )) {
-          throw const BalanceFailure('Cash reconciliation access denied.');
+          throw const BalanceFailure(
+            'Cash reconciliation access denied.',
+            issue: AccountBalanceIssue.balanceCashAccessDenied,
+          );
         }
         result = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
@@ -563,6 +568,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
             !sameBalance(fresh.onDate(balanceDay(original.date)), original)) {
           throw const BalanceFailure(
             'This balance changed. Refresh and review again.',
+            issue: AccountBalanceIssue.balanceChangedRefresh,
           );
         }
         result = await Navigator.of(context).push<bool>(
@@ -603,7 +609,9 @@ class _AccountDetailPageState extends State<AccountDetailPage>
     } catch (e) {
       if (current()) {
         setState(
-          () => _writeError = e is BalanceFailure ? e.message : 'Could not verify the account and its balance history. Refresh and try again.',
+          () => _writeError = e is BalanceFailure
+              ? e
+              : AccountBalanceIssue.balanceVerifyFailed,
         );
       }
     } finally {
@@ -724,7 +732,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
 
         if (snapshot.hasError) {
           return _errorPage(
-            'Could not load account details.',
+            _l10n.accountDetailsFailed,
             () => _refreshOverview(),
           );
         }
@@ -746,7 +754,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
 
         if (account.id != widget.account.id) {
           return _errorPage(
-            'Account details do not match the selected account.',
+            _l10n.accountDetailsMismatch,
             () => _refreshOverview(),
           );
         }
@@ -766,24 +774,24 @@ class _AccountDetailPageState extends State<AccountDetailPage>
               if (account.platformName != null) Text(account.platformName!),
               const SizedBox(height: 16),
               Text(
-                'Account details',
+                _l10n.accountDetails,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              _metric('Currency', account.currency),
+              _metric(_l10n.commonCurrency, account.currency),
               if (account.balance != null)
                 _metric(
-                  'Cash balance',
+                  _l10n.accountCashBalance,
                   _money(context, account.balance, account.currency),
                   color: accountBalanceColor(context, account.balance),
                 ),
               if (account.value != null)
                 _metric(
-                  'Holdings value',
+                  _l10n.accountHoldingsValue,
                   _money(context, account.value, baseCurrency),
                 ),
               _metric(
-                'Change incl. FX',
+                _l10n.portfolioChangeFx,
                 _money(context, change, baseCurrency),
                 color: holdingReturnColor(
                   Theme.of(context).colorScheme,
@@ -791,7 +799,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                 ),
               ),
               _metric(
-                'Return incl. FX',
+                _l10n.portfolioReturnFx,
                 _percent(context, percent),
                 color: holdingReturnColor(
                   Theme.of(context).colorScheme,
@@ -801,14 +809,17 @@ class _AccountDetailPageState extends State<AccountDetailPage>
               if ((read.data.catalogAccount.allocation ?? account.allocation) !=
                   null)
                 _metric(
-                  'Portfolio allocation',
+                  _l10n.accountPortfolioAllocation,
                   _percent(
                     context,
                     read.data.catalogAccount.allocation ?? account.allocation,
                   ),
                 ),
               if (account.activitiesCount != null)
-                _metric('Transactions', account.activitiesCount.toString()),
+                _metric(
+                  _l10n.financialTransactions,
+                  account.activitiesCount.toString(),
+                ),
 
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -816,42 +827,42 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                   if (summary?.tradingFees != null) ...[
                     const Divider(height: 24),
                     Text(
-                      'Fees paid',
+                      _l10n.accountFeesPaid,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     _metric(
-                      'Trading fees',
+                      _l10n.accountTradingFees,
                       _money(context, summary!.tradingFees, baseCurrency),
                     ),
                   ],
                   if (account.interest != null) ...[
                     const Divider(height: 24),
                     Text(
-                      'Interest',
+                      _l10n.financialInterest,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     _metric(
-                      'Interest received',
+                      _l10n.accountInterestReceived,
                       _money(context, account.interest, baseCurrency),
                     ),
                   ],
                   if (account.dividends != null) ...[
                     const Divider(height: 24),
                     Text(
-                      'Dividends',
+                      _l10n.financialDividends,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     _metric(
-                      'Gross dividends',
+                      _l10n.accountGrossDividends,
                       _money(context, account.dividends, baseCurrency),
                     ),
                     if (taxesReconciled) ...[
                       _metric(
-                        'Of which taxes',
+                        _l10n.accountDividendTaxes,
                         _money(context, summary.dividendTaxes, baseCurrency),
                       ),
                       _metric(
-                        'Net dividends',
+                        _l10n.accountNetDividends,
                         _money(
                           context,
                           account.dividends! - summary.dividendTaxes!,
@@ -863,11 +874,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Cash balance is shown in the account currency. '
-                'Holdings value and dividends are shown in the '
-                'portfolio base currency.',
-              ),
+              Text(_l10n.accountDetailsCurrencyNotice),
             ],
           ),
         );
@@ -892,7 +899,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
 
         if (snapshot.hasError) {
           return _errorPage(
-            'Could not load account balance history.',
+            _l10n.balanceHistoryFailed,
             () => _refreshBalances(),
           );
         }
@@ -917,7 +924,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                 children: [
                   Expanded(
                     child: Text(
-                      'Daily Balances (${balances.length})',
+                      _l10n.balanceCount(balances.length),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
@@ -925,8 +932,8 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                     IconButton(
                       key: const ValueKey('balance-create'),
                       tooltip: balanceManaged
-                          ? 'Reconcile balance'
-                          : 'Add balance',
+                          ? _l10n.balanceReconcile
+                          : _l10n.balanceAdd,
                       onPressed: _writeBusy ? null : () => _openBalance(),
                       icon: const Icon(Icons.add),
                     ),
@@ -935,14 +942,14 @@ class _AccountDetailPageState extends State<AccountDetailPage>
               const SizedBox(height: 8),
               Text(
                 balanceManaged
-                    ? 'Daily projections generated by Cash Movements. Change a balance through a reviewed reconciliation.'
-                    : 'Recorded daily account balances, not individual cash movements. Missing dates are not filled in by the client.',
+                    ? _l10n.balanceProjectedNotice
+                    : _l10n.balanceRecordedNotice,
               ),
               const SizedBox(height: 12),
               if (balances.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No recorded balances.'),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(_l10n.balanceEmpty),
                 ),
               for (final balance in balances)
                 Card(
@@ -958,7 +965,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                         ),
                         const SizedBox(height: 8),
                         _metric(
-                          'Balance',
+                          _l10n.balanceLabel,
                           _balanceMoney(
                             context,
                             balance.value,
@@ -968,7 +975,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                         ),
                         if (baseCurrency.isNotEmpty)
                           _metric(
-                            'Base currency value',
+                            _l10n.balanceBaseValue,
                             _balanceMoney(
                               context,
                               balance.valueInBaseCurrency,
@@ -989,7 +996,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                               if (_legacySave)
                                 IconButton(
                                   key: ValueKey('balance-edit-${balance.id}'),
-                                  tooltip: 'Edit balance',
+                                  tooltip: _l10n.balanceEdit,
                                   onPressed: _writeBusy
                                       ? null
                                       : () => _openBalance(original: balance),
@@ -998,7 +1005,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
                               if (_legacyDelete)
                                 IconButton(
                                   key: ValueKey('balance-delete-${balance.id}'),
-                                  tooltip: 'Delete balance',
+                                  tooltip: _l10n.balanceDelete,
                                   onPressed: _writeBusy
                                       ? null
                                       : () => _openBalance(
@@ -1037,7 +1044,7 @@ class _AccountDetailPageState extends State<AccountDetailPage>
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            FilledButton(onPressed: retry, child: const Text('Retry')),
+            FilledButton(onPressed: retry, child: Text(_l10n.commonRetry)),
           ],
         ),
       ),
@@ -1053,14 +1060,14 @@ class _AccountDetailPageState extends State<AccountDetailPage>
           if (_section == 0 && _can('update'))
             IconButton(
               key: const ValueKey('account-detail-edit'),
-              tooltip: 'Edit account',
+              tooltip: _l10n.accountEdit,
               icon: const Icon(Icons.edit_outlined),
               onPressed: _writeBusy ? null : () => _openWrite(delete: false),
             ),
           if (_section == 0 && _can('delete'))
             IconButton(
               key: const ValueKey('account-detail-delete'),
-              tooltip: 'Delete account',
+              tooltip: _l10n.accountDelete,
               icon: const Icon(Icons.delete_outline),
               onPressed: _writeBusy ? null : () => _openWrite(delete: true),
             ),
@@ -1073,7 +1080,13 @@ class _AccountDetailPageState extends State<AccountDetailPage>
             if (_writeError != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(_writeError!),
+                child: Text(
+                  localizedAccountBalanceFailure(
+                    _l10n,
+                    _writeError,
+                    balance: true,
+                  ),
+                ),
               ),
             Expanded(
               child: PageView(
@@ -1124,24 +1137,24 @@ class _AccountDetailPageState extends State<AccountDetailPage>
         selectedIndex: _section,
         onDestinationSelected: _selectSection,
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            label: 'Overview',
+          NavigationDestination(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: _l10n.navigationOverview,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.history),
-            label: 'Balances',
+          NavigationDestination(
+            icon: const Icon(Icons.history),
+            label: _l10n.balanceNavigation,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.swap_horiz),
-            label: 'Activity',
+          NavigationDestination(
+            icon: const Icon(Icons.swap_horiz),
+            label: _l10n.navigationActivity,
           ),
           if (widget.isGhostfolioNg &&
               widget.sessionLease != null &&
               widget.profile != null)
-            const NavigationDestination(
-              icon: Icon(Icons.account_balance_outlined),
-              label: 'Cash',
+            NavigationDestination(
+              icon: const Icon(Icons.account_balance_outlined),
+              label: _l10n.portfolioCash,
             ),
         ],
       ),

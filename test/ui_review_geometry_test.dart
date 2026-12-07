@@ -1,3 +1,4 @@
+import 'package:spookyfolio/cash_review_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/account_review_page.dart';
@@ -38,7 +39,7 @@ void main() {
         tester,
         CashReviewPage(
           command: command,
-          rows: const {'Amount': '-100 EUR'},
+          rows: const {CashReviewField.amount: '-100 EUR'},
           serverUrl: accounts.server,
           jwt: 'jwt',
           lease: ActivitySessionLease(),
@@ -273,7 +274,10 @@ void main() {
             tester,
             CashReviewPage(
               command: command,
-              rows: {'Operation': operation, 'Amount': '100 EUR'},
+              rows: {
+                CashReviewField.operation: operation,
+                CashReviewField.amount: '100 EUR',
+              },
               serverUrl: accounts.server,
               jwt: 'jwt',
               lease: ActivitySessionLease(),

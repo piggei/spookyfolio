@@ -1,3 +1,4 @@
+import 'account_balance_failure.dart';
 import 'activity_write_models.dart';
 
 final _accountIdPattern = RegExp(
@@ -66,7 +67,10 @@ class EditableAccount {
     }
     final platformId = nullableText('platformId');
     if (platformId != null && platformId.trim().isEmpty) {
-      throw const FormatException('Invalid account platform');
+      throw const AccountBalanceFormatException(
+        'Invalid account platform',
+        AccountBalanceIssue.accountPlatformInvalid,
+      );
     }
     final platform = json['platform'];
     return EditableAccount(
@@ -122,7 +126,10 @@ class AccountEditorOptions {
           item['name'] is! String ||
           (item['name'] as String).isEmpty ||
           !seen.add(item['id'] as String)) {
-        throw const FormatException('Invalid account platform');
+        throw const AccountBalanceFormatException(
+          'Invalid account platform',
+          AccountBalanceIssue.accountPlatformInvalid,
+        );
       }
       parsed.add(AccountPlatform(item['id'] as String, item['name'] as String));
     }
@@ -150,26 +157,44 @@ class AccountWriteRequest {
 
   Map<String, dynamic> toJson({String? id}) {
     if (name.trim().isEmpty) {
-      throw const FormatException('Account name is required');
+      throw const AccountBalanceFormatException(
+        'Account name is required',
+        AccountBalanceIssue.accountNameRequired,
+      );
     }
     if (!_isAccountCurrencyCode(currency)) {
-      throw const FormatException('Select an account currency');
+      throw const AccountBalanceFormatException(
+        'Select an account currency',
+        AccountBalanceIssue.accountCurrencyRequired,
+      );
     }
     if (comment != null && comment!.length > 2000) {
-      throw const FormatException('Notes must contain at most 2000 characters');
+      throw const AccountBalanceFormatException(
+        'Notes must contain at most 2000 characters',
+        AccountBalanceIssue.accountNotesTooLong,
+      );
     }
     if (platformId != null && platformId!.trim().isEmpty) {
-      throw const FormatException('Invalid account platform');
+      throw const AccountBalanceFormatException(
+        'Invalid account platform',
+        AccountBalanceIssue.accountPlatformInvalid,
+      );
     }
     num? parsed;
     if (balance != null) {
       final input = balance!.trim();
       if (!RegExp(r'^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(input)) {
-        throw const FormatException('Enter a decimal cash balance');
+        throw const AccountBalanceFormatException(
+          'Enter a decimal cash balance',
+          AccountBalanceIssue.accountBalanceDecimal,
+        );
       }
       parsed = num.tryParse(input);
       if (parsed == null || !parsed.isFinite) {
-        throw const FormatException('Invalid cash balance');
+        throw const AccountBalanceFormatException(
+          'Invalid cash balance',
+          AccountBalanceIssue.accountBalanceInvalid,
+        );
       }
       String canonical(String text) => text.contains('.')
           ? text
@@ -183,8 +208,9 @@ class AccountWriteRequest {
           (digits.length > 15 &&
               canonical(formatActivityNumber(parsed.toDouble())) !=
                   canonical(input))) {
-        throw const FormatException(
+        throw const AccountBalanceFormatException(
           'Cash balance cannot be represented safely',
+          AccountBalanceIssue.accountBalanceUnsafe,
         );
       }
     }

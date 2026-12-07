@@ -1,3 +1,5 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+import 'package:spookyfolio/localized_activity.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,12 +64,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(ActivityCard)),
+        )!;
         final name = find.byKey(const ValueKey('activity-card-instrument'));
         expect(tester.getSize(name).height, greaterThan(30));
         final total = find.byKey(const ValueKey('activity-card-economic'));
         expect(
           tester.getRect(total).bottom,
-          lessThan(tester.getRect(find.text('Note: Long-term holding')).top),
+          lessThan(
+            tester
+                .getRect(find.text(l10n.activityNoteValue('Long-term holding')))
+                .top,
+          ),
         );
         expect(tester.takeException(), isNull);
         await captureAudit(tester, 'localized-card-${locale.toString()}');
@@ -124,12 +133,15 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(ActivityCard)),
+          )!;
           final header = find.byKey(const ValueKey('activity-card-header'));
           final name = find.byKey(const ValueKey('activity-card-instrument'));
-          final quantity = find.text('Quantity: 1');
-          final gross = find.textContaining('Activity value:');
+          final quantity = find.text(l10n.activityQuantityValue('1'));
+          final gross = find.byKey(const ValueKey('activity-card-gross'));
           final total = find.byKey(const ValueKey('activity-card-economic'));
-          final account = find.text('Account: Account');
+          final account = find.text(l10n.portfolioAccountLabel('Account'));
           for (final pair in [
             (header, name),
             (name, quantity),
@@ -150,7 +162,7 @@ void main() {
           expect(texts.first.style?.fontWeight, FontWeight.bold);
           expect(texts.last.style?.fontWeight, FontWeight.bold);
           expect(
-            tester.getTopLeft(find.text(type)).dy,
+            tester.getTopLeft(find.text(localizeActivityType(l10n, type))).dy,
             tester.getTopLeft(find.text(texts.first.data!)).dy,
           );
           expect(
@@ -159,11 +171,11 @@ void main() {
           );
           expect(tester.widget<Text>(name).style?.fontWeight, FontWeight.bold);
           expect(
-            find.textContaining('Fee:'),
+            find.textContaining(l10n.activityFeeValue('')),
             charges.$1 == 0 ? findsNothing : findsOneWidget,
           );
           expect(
-            find.textContaining('Tax:'),
+            find.textContaining(l10n.activityTaxValue('')),
             charges.$2 == 0 ? findsNothing : findsOneWidget,
           );
           final row = find.byKey(const ValueKey('activity-card-charges'));
@@ -184,7 +196,7 @@ void main() {
             );
           }
           expect(
-            find.text('Note: Note'),
+            find.text(l10n.activityNoteValue('Note')),
             charges.$1 == 0 ? findsNothing : findsOneWidget,
           );
           expect(find.textContaining('technical-id'), findsNothing);
@@ -225,10 +237,22 @@ void main() {
       expect(find.text('Activity value: 1,234.50 EUR'), findsOneWidget);
       locale.value = const Locale('it', 'IT');
       await tester.pumpAndSettle();
+      final italian = AppLocalizations.of(
+        tester.element(find.byType(ActivityCard)),
+      )!;
       expect(find.text('02/12/2026'), findsOneWidget);
-      expect(find.text('Activity value: 1.234,50 EUR'), findsOneWidget);
-      expect(find.text('Quantity: 0,000000123'), findsOneWidget);
-      expect(find.text('Unit price: 0,000000001 EUR'), findsOneWidget);
+      expect(
+        find.text(italian.activityGrossValueLabel('1.234,50 EUR')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(italian.activityQuantityValue('0,000000123')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(italian.activityUnitPriceValue('0,000000001 EUR')),
+        findsOneWidget,
+      );
       expect(activity.value, 1234.5);
       expect(activity.quantity, 0.000000123);
     },

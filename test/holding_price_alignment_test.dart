@@ -1,3 +1,4 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 
 import 'support/holding_context_fixture.dart';
@@ -118,12 +119,15 @@ void main() {
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.byType(AlignedPriceRows));
           await tester.pumpAndSettle();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HoldingDetailPage)),
+          )!;
           double? decimal, currency;
           for (final name in [
-            'Market price',
-            'Average purchase price',
-            'Minimum price',
-            'Maximum price',
+            l10n.holdingMarketPrice,
+            l10n.holdingAveragePurchasePrice,
+            l10n.holdingMinimumPrice,
+            l10n.holdingMaximumPrice,
           ]) {
             final separator = find.byKey(ValueKey('price-$name-separator'));
             final code = find.byKey(ValueKey('price-$name-currency'));
@@ -146,8 +150,8 @@ void main() {
           expect(
             find.bySemanticsLabel(
               locale.languageCode == 'it'
-                  ? 'Average purchase price: 1.234.567,8901 EUR'
-                  : 'Average purchase price: 1,234,567.8901 EUR',
+                  ? '${l10n.holdingAveragePurchasePrice}: 1.234.567,8901 EUR'
+                  : '${l10n.holdingAveragePurchasePrice}: 1,234,567.8901 EUR',
             ),
             findsOneWidget,
           );

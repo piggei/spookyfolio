@@ -1427,7 +1427,11 @@ void main() {
         await _section(tester, 'Portfolio');
         await _destination(tester, accounts ? 'Accounts' : 'Activity');
         expect(
-          find.text(accounts ? 'Could not load accounts.' : 'Activity failed'),
+          find.text(
+            accounts
+                ? 'Could not load accounts.'
+                : 'Unable to load activities.',
+          ),
           findsOneWidget,
         );
         api.failAccounts = false;

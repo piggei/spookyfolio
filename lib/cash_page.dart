@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'cash_l10n.dart';
+import 'cash_review_models.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
 
@@ -44,6 +47,7 @@ class CashPage extends StatefulWidget {
 
 class CashPageState extends State<CashPage>
     with ActivityDataObserver<CashPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
   late Future<(CashSnapshot, PortfolioAccount)> _data;
   Future<void>? _pendingRefresh;
   bool _gestureRefresh = false;
@@ -92,12 +96,12 @@ class CashPageState extends State<CashPage>
       });
 
   Widget _eventTitle(CashEvent event) => event.orderId == null
-      ? _eventHeader(event, cashEventLabel(event))
+      ? _eventHeader(event, cashEventLabel(event, l10n: _l10n))
       : FutureBuilder<PortfolioActivity?>(
           future: _activityLabel(event.orderId!),
           builder: (context, result) => _eventHeader(
             event,
-            cashEventLabel(event, activityType: result.data?.type),
+            cashEventLabel(event, activityType: result.data?.type, l10n: _l10n),
           ),
         );
 
@@ -225,8 +229,12 @@ class CashPageState extends State<CashPage>
     } catch (_) {
       if (mounted && _valid) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not verify the current financial context.'),
+          SnackBar(
+            content: Builder(
+              builder: (context) => Text(
+                AppLocalizations.of(context)!.cashFinancialContextFailed,
+              ),
+            ),
           ),
         );
       }
@@ -272,6 +280,7 @@ class CashPageState extends State<CashPage>
       path: '/api/v1/account/$_id/cash/events/${event.id}',
       payload: {'expectedRevision': s.revision},
       label: 'Delete Cash event',
+      kind: CashCommandKind.deleteEvent,
       accounts: {_id: s.revision},
       currencies: {_id: s.currency},
       eventId: event.id,
@@ -282,20 +291,18 @@ class CashPageState extends State<CashPage>
           key: reviewKey,
           command: cmd,
           rows: {
-            'Date': event.date,
-            'Sequence': '${event.sequence}',
-            'Type': event.type == 'CHECKPOINT'
-                ? cashEventLabel(event)
-                : event.type,
-            'Currency': s.currency,
+            CashReviewField.date: event.date,
+            CashReviewField.sequence: '${event.sequence}',
+            CashReviewField.type: event.type,
+            CashReviewField.currency: s.currency,
             if (event.type == 'CHECKPOINT')
-              'Absolute balance': event.amount
+              CashReviewField.absoluteBalance: event.amount
             else ...{
-              'Amount': event.amount,
-              'Fee': event.fee,
-              'Classification': event.classification ?? 'Unclassified',
+              CashReviewField.amount: event.amount,
+              CashReviewField.fee: event.fee,
+              CashReviewField.classification: event.classification,
             },
-            'Notes': event.comment ?? 'None',
+            CashReviewField.notes: event.comment,
           },
           serverUrl: _server,
           jwt: _jwt,
@@ -314,8 +321,8 @@ class CashPageState extends State<CashPage>
 
   @override
   Widget build(BuildContext context) {
-    if (!_valid) return const Center(child: Text('Session expired.'));
-    if (!_read) return const Center(child: Text('Cash read access denied.'));
+    if (!_valid) return Center(child: Text(_l10n.commonSessionExpired));
+    if (!_read) return Center(child: Text(_l10n.cashReadDenied));
     return FutureBuilder<(CashSnapshot, PortfolioAccount)>(
       future: _data,
       builder: (context, state) {
@@ -328,14 +335,8 @@ class CashPageState extends State<CashPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  state.error is CashUnsupported
-                      ? 'This server does not support NG Cash.'
-                      : state.error is CashFailure
-                      ? (state.error as CashFailure).message
-                      : 'Cash data could not be verified.',
-                ),
-                TextButton(onPressed: refresh, child: const Text('Retry')),
+                Text(localizedCashFailure(_l10n, state.error)),
+                TextButton(onPressed: refresh, child: Text(_l10n.commonRetry)),
               ],
             ),
           );
@@ -354,28 +355,28 @@ class CashPageState extends State<CashPage>
                 children: [
                   Expanded(
                     child: Text(
-                      'Cash Movements (${s.events.length})',
+                      _l10n.cashMovements(s.events.length),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
                   if (_write && managed)
                     IconButton(
                       key: const ValueKey('cash-add'),
-                      tooltip: 'Add Cash operation',
+                      tooltip: _l10n.cashAddOperation,
                       onPressed: () => _openEditor(s, a),
                       icon: const Icon(Icons.add),
                     ),
                   if (managed && _write)
                     IconButton(
                       key: const ValueKey('cash-preferences'),
-                      tooltip: 'Cash preferences',
+                      tooltip: _l10n.cashPreferences,
                       onPressed: () => _openEditor(s, a, mode: 'PREFERENCES'),
                       icon: const Icon(Icons.settings_outlined),
                     ),
                 ],
               ),
               Text(
-                'Cash balance',
+                _l10n.accountCashBalance,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               Text(
@@ -389,8 +390,9 @@ class CashPageState extends State<CashPage>
                   TextSpan(
                     children: [
                       TextSpan(
-                        text:
-                            'Opening: ${DisplayFormat.of(context).date(s.opening['date'])} · ',
+                        text: _l10n.cashOpeningDate(
+                          DisplayFormat.of(context).date(s.opening['date']),
+                        ),
                       ),
                       TextSpan(
                         text: DisplayFormat.of(context)
@@ -406,14 +408,12 @@ class CashPageState extends State<CashPage>
                   ),
                 ),
               if (!managed) ...[
-                const Text(
-                  'Cash Management is not active. The preview preserves legacy balance history; viewing it makes no changes.',
-                ),
+                Text(_l10n.cashManagedPreview),
                 if (_write)
                   OutlinedButton(
                     key: const ValueKey('cash-activate'),
                     onPressed: () => _openEditor(s, a, mode: 'PREFERENCES'),
-                    child: const Text('Enable Cash Management'),
+                    child: Text(_l10n.cashEnableManagement),
                   ),
               ],
               for (final e in s.events)
@@ -442,8 +442,14 @@ class CashPageState extends State<CashPage>
                           const SizedBox(height: 8),
                           Text(
                             e.type == 'CHECKPOINT'
-                                ? 'Absolute balance: ${DisplayFormat.of(context).money(e.amount, s.currency)}'
-                                : 'Value: ${DisplayFormat.of(context).money(e.amount, s.currency)}',
+                                ? _l10n.cashAbsoluteBalanceValue(
+                                    DisplayFormat.of(context)
+                                        .money(e.amount, s.currency),
+                                  )
+                                : _l10n.cashValue(
+                                    DisplayFormat.of(context)
+                                        .money(e.amount, s.currency),
+                                  ),
                             key: ValueKey('cash-amount-${e.id}'),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
@@ -454,16 +460,22 @@ class CashPageState extends State<CashPage>
                                 ),
                           ),
                           if (e.orderId != null)
-                            const Text('Includes activity charges'),
+                            Text(_l10n.cashIncludesCharges),
                           if (e.orderId == null &&
                               !RegExp(r'^-?0(?:\.0+)?$').hasMatch(e.fee))
                             Text(
-                              'Fee: ${DisplayFormat.of(context).money(e.fee, s.currency)}',
+                              _l10n.cashFeeValue(
+                                DisplayFormat.of(context)
+                                    .money(e.fee, s.currency),
+                              ),
                               key: ValueKey('cash-fee-${e.id}'),
                             ),
                           if (e.classification != null)
                             Text(
-                              e.classification!,
+                              localizedCashClassification(
+                                _l10n,
+                                e.classification,
+                              ),
                               key: ValueKey('cash-classification-${e.id}'),
                             ),
                           if (e.comment != null && e.comment!.trim().isNotEmpty)
@@ -479,24 +491,27 @@ class CashPageState extends State<CashPage>
                               when counterpartyAmount.trim().isNotEmpty &&
                                   counterpartyCurrency.trim().isNotEmpty)
                             Text(
-                              'Counterparty amount: ${DisplayFormat.of(context).money(counterpartyAmount, counterpartyCurrency)}',
+                              _l10n.cashCounterpartyAmount(
+                                DisplayFormat.of(context).money(
+                                  counterpartyAmount,
+                                  counterpartyCurrency,
+                                ),
+                              ),
                             ),
                           if (e.transferId != null ||
                               e.json['transferCounterparty'] is Map)
-                            const Text(
-                              'Linked transfers cannot be edited or deleted as manual events.',
-                            ),
+                            Text(_l10n.cashLinkedTransferNotice),
                           if (_write && managed && !e.linked)
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 IconButton(
-                                  tooltip: 'Edit Cash event',
+                                  tooltip: _l10n.cashEditEvent,
                                   onPressed: () => _openEditor(s, a, event: e),
                                   icon: const Icon(Icons.edit_outlined),
                                 ),
                                 IconButton(
-                                  tooltip: 'Delete Cash event',
+                                  tooltip: _l10n.cashDeleteEvent,
                                   onPressed: () => _delete(s, e),
                                   icon: const Icon(Icons.delete_outline),
                                 ),
@@ -542,12 +557,14 @@ class CashEditorPage extends StatefulWidget {
 }
 
 class _CashEditorPageState extends State<CashEditorPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
   final _date = TextEditingController(),
       _amount = TextEditingController(),
       _fee = TextEditingController(text: '0'),
       _notes = TextEditingController();
   String _operation = 'DEPOSIT';
-  String? _classification, _destination, _error;
+  String? _classification, _destination;
+  Object? _error;
   bool _automatic = true, _include = true, _openingReview = false;
   late final ActivitySessionLease _lease = widget.lease;
   late final CashSnapshot _snapshot = widget.snapshot;
@@ -606,10 +623,10 @@ class _CashEditorPageState extends State<CashEditorPage> {
     try {
       final s = _snapshot;
       late CashCommand command;
-      final rows = <String, String>{
-        'Operation': _operation,
-        'Account': widget.account.name,
-        'Currency': s.currency,
+      final rows = <CashReviewField, Object?>{
+        CashReviewField.operation: _operation,
+        CashReviewField.account: widget.account.name,
+        CashReviewField.currency: s.currency,
       };
       if (_operation == 'PREFERENCES') {
         command = CashCommand(
@@ -624,19 +641,25 @@ class _CashEditorPageState extends State<CashEditorPage> {
           label: widget.account.cashManagement == null
               ? 'Enable Cash Management'
               : 'Save Cash preferences',
+          kind: widget.account.cashManagement == null
+              ? CashCommandKind.activate
+              : CashCommandKind.preferences,
           accounts: {s.accountId: s.revision},
           currencies: {s.accountId: s.currency},
         );
         rows.addAll({
-          'Always update cash balance': _automatic ? 'Yes' : 'No',
-          'Include cash in portfolio': s.supportsPortfolioPreference
-              ? (_include ? 'Yes' : 'No')
-              : 'Not configurable on this server',
-          'History': 'Existing balance history is preserved as reconciliations. Missing activity movements are not reconstructed.',
+          CashReviewField.automatic: _automatic,
+          CashReviewField.includeInPortfolio: s.supportsPortfolioPreference
+              ? _include
+              : CashReviewNotice.notConfigurable,
+          CashReviewField.history: CashReviewNotice.preservedHistory,
         });
       } else if (_operation == 'TRANSFER') {
         if (_destination == null || _destination == s.accountId) {
-          throw const FormatException('Choose a different destination account');
+          throw const CashValidationException(
+            CashValidationKind.destinationRequired,
+            'Choose a different destination account',
+          );
         }
         final text = cashDecimal(_amount.text.trim());
         final number = num.tryParse(text);
@@ -650,14 +673,18 @@ class _CashEditorPageState extends State<CashEditorPage> {
             number <= 0 ||
             canonical(formatActivityNumber(number.toDouble())) !=
                 canonical(text)) {
-          throw const FormatException(
+          throw const CashValidationException(
+            CashValidationKind.transferAmount,
             'Enter an exactly representable positive transfer amount',
           );
         }
         final destinationId = _destination!;
         final catalogFuture = _accounts;
         if (catalogFuture == null) {
-          throw const FormatException('Destination account unavailable');
+          throw const CashValidationException(
+            CashValidationKind.destinationUnavailable,
+            'Destination account unavailable',
+          );
         }
         final catalog = await catalogFuture;
         if (!mounted || !_valid) return;
@@ -666,7 +693,10 @@ class _CashEditorPageState extends State<CashEditorPage> {
           (account) => account.id == destinationId,
         );
         if (matches.length != 1 || matches.single.name.trim().isEmpty) {
-          throw const FormatException('Destination account unavailable');
+          throw const CashValidationException(
+            CashValidationKind.destinationUnavailable,
+            'Destination account unavailable',
+          );
         }
         final destination = matches.single;
 
@@ -676,7 +706,8 @@ class _CashEditorPageState extends State<CashEditorPage> {
             _operation != 'TRANSFER' ||
             target.accountId != destinationId ||
             destination.currency != target.currency) {
-          throw const FormatException(
+          throw const CashValidationException(
+            CashValidationKind.destinationChanged,
             'Destination account changed. Reopen the editor.',
           );
         }
@@ -693,6 +724,7 @@ class _CashEditorPageState extends State<CashEditorPage> {
             },
           },
           label: 'Transfer balance',
+          kind: CashCommandKind.transfer,
           accounts: {
             s.accountId: s.revision,
             target.accountId: target.revision,
@@ -704,18 +736,21 @@ class _CashEditorPageState extends State<CashEditorPage> {
           allowEmpty: true,
         );
         rows.addAll({
-          'Source amount': '$text ${s.currency}',
-          'Destination': destination.name,
-          'Destination currency': target.currency,
-          'Converted amount': 'Determined by the server',
-          'Date': 'Today (server date)',
-          'Fee': '0 (contract does not support transfer fees)',
+          CashReviewField.sourceAmount: '$text ${s.currency}',
+          CashReviewField.destination: destination.name,
+          CashReviewField.destinationCurrency: target.currency,
+          CashReviewField.convertedAmount: CashReviewNotice.serverConversion,
+          CashReviewField.date: CashReviewNotice.serverDate,
+          CashReviewField.fee: CashReviewNotice.noTransferFees,
         });
       } else {
         final date = cashDate(_date.text.trim());
         if (date.compareTo(DateTime.now().toIso8601String().substring(0, 10)) >
             0) {
-          throw const FormatException('Cash dates cannot be in the future');
+          throw const CashValidationException(
+            CashValidationKind.futureDate,
+            'Cash dates cannot be in the future',
+          );
         }
         var amount = cashDecimal(_amount.text.trim());
         final fee = cashDecimal(_fee.text.trim());
@@ -723,7 +758,8 @@ class _CashEditorPageState extends State<CashEditorPage> {
           if (amount.startsWith('-') ||
               (RegExp(r'^0(?:\.0+)?$').hasMatch(amount) &&
                   RegExp(r'^0(?:\.0+)?$').hasMatch(fee))) {
-            throw const FormatException(
+            throw const CashValidationException(
+              CashValidationKind.positiveAmount,
               'Enter a positive amount, or a zero-principal fee',
             );
           }
@@ -733,7 +769,10 @@ class _CashEditorPageState extends State<CashEditorPage> {
           }
         }
         if (fee.startsWith('-')) {
-          throw const FormatException('Fees cannot be negative');
+          throw const CashValidationException(
+            CashValidationKind.negativeFee,
+            'Fees cannot be negative',
+          );
         }
         final event = <String, dynamic>{
           'type': _operation == 'CHECKPOINT' ? 'CHECKPOINT' : 'MOVEMENT',
@@ -748,22 +787,27 @@ class _CashEditorPageState extends State<CashEditorPage> {
           'comment': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         };
         if (_notes.text.length > 2000) {
-          throw const FormatException(
+          throw const CashValidationException(
+            CashValidationKind.notesLength,
             'Notes must contain at most 2000 characters',
           );
         }
         if (_operation == 'CHECKPOINT' && _classification != null) {
-          throw const FormatException(
+          throw const CashValidationException(
+            CashValidationKind.reconciliationClassification,
             'Clear the classification before reconciliation',
           );
         }
         command = cashEventCommand(s, event, eventId: widget.event?.id);
         rows.addAll({
-          'Date': date,
-          _operation == 'CHECKPOINT' ? 'Balance' : 'Amount': amount,
-          'Fee': event['fee'] as String,
-          'Classification': _classification ?? 'Unclassified',
-          'Notes': event['comment'] as String? ?? 'None',
+          CashReviewField.date: date,
+          _operation == 'CHECKPOINT'
+                  ? CashReviewField.balance
+                  : CashReviewField.amount:
+              amount,
+          CashReviewField.fee: event['fee'] as String,
+          CashReviewField.classification: _classification,
+          CashReviewField.notes: event['comment'] as String?,
         });
       }
       if (!mounted || !_valid) return;
@@ -783,18 +827,14 @@ class _CashEditorPageState extends State<CashEditorPage> {
       );
       if (mounted && _valid && result == true) Navigator.of(context).pop(true);
     } on FormatException catch (e) {
-      if (_valid) setState(() => _error = e.message);
+      if (_valid) setState(() => _error = e);
     } on CashUnsupported {
       if (_valid) {
-        setState(() => _error = 'The destination does not support NG Cash.');
+        setState(() => _error = const CashUnsupported());
       }
     } catch (e) {
       if (_valid) {
-        setState(
-          () => _error = e is CashFailure
-              ? e.message
-              : 'Could not verify Cash data.',
-        );
+        setState(() => _error = e);
       }
     } finally {
       if (mounted) setState(() => _openingReview = false);
@@ -803,10 +843,10 @@ class _CashEditorPageState extends State<CashEditorPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Cash operation')),
+    appBar: AppBar(title: Text(_l10n.cashOperation)),
     body: SafeArea(
       child: !_valid
-          ? const Center(child: Text('Session expired.'))
+          ? Center(child: Text(_l10n.commonSessionExpired))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -815,7 +855,9 @@ class _CashEditorPageState extends State<CashEditorPage> {
                     isExpanded: true,
                     key: const ValueKey('cash-operation'),
                     initialValue: _operation,
-                    decoration: const InputDecoration(labelText: 'Operation'),
+                    decoration: InputDecoration(
+                      labelText: _l10n.cashOperationLabel,
+                    ),
                     items: [
                       for (final v in [
                         'DEPOSIT',
@@ -823,7 +865,10 @@ class _CashEditorPageState extends State<CashEditorPage> {
                         'CHECKPOINT',
                         if (widget.event == null) 'TRANSFER',
                       ])
-                        DropdownMenuItem(value: v, child: Text(v)),
+                        DropdownMenuItem(
+                          value: v,
+                          child: Text(localizedCashOperation(_l10n, v)),
+                        ),
                     ],
                     onChanged: (v) => setState(() {
                       _operation = v!;
@@ -837,16 +882,14 @@ class _CashEditorPageState extends State<CashEditorPage> {
                   ),
                 if (_operation == 'PREFERENCES') ...[
                   if (widget.account.cashManagement == null)
-                    const Text(
-                      'Explicit activation preserves existing dated balances; viewing the preview does not migrate data.',
-                    ),
+                    Text(_l10n.cashActivationNotice),
                   SwitchListTile(
-                    title: const Text('Always update cash balance'),
+                    title: Text(_l10n.cashAutomatic),
                     value: _automatic,
                     onChanged: (v) => setState(() => _automatic = v),
                   ),
                   SwitchListTile(
-                    title: const Text('Include cash in portfolio'),
+                    title: Text(_l10n.cashIncludeInPortfolio),
                     value: _include,
                     onChanged: _snapshot.supportsPortfolioPreference
                         ? (v) => setState(() => _include = v)
@@ -858,16 +901,14 @@ class _CashEditorPageState extends State<CashEditorPage> {
                       future: _accounts,
                       builder: (c, s) {
                         if (s.hasError) {
-                          return const Text(
-                            'Could not load destination accounts. Return and retry.',
-                          );
+                          return Text(_l10n.cashDestinationsLoadFailed);
                         }
                         if (!s.hasData) return const LinearProgressIndicator();
                         return DropdownButtonFormField<String>(
                           isExpanded: true,
                           key: const ValueKey('cash-destination'),
-                          decoration: const InputDecoration(
-                            labelText: 'Destination account',
+                          decoration: InputDecoration(
+                            labelText: _l10n.cashDestinationAccount,
                           ),
                           items: [
                             for (final a in s.requireData.accounts.where(
@@ -886,8 +927,8 @@ class _CashEditorPageState extends State<CashEditorPage> {
                     TextField(
                       key: const ValueKey('cash-date'),
                       controller: _date,
-                      decoration: const InputDecoration(
-                        labelText: 'Date (YYYY-MM-DD)',
+                      decoration: InputDecoration(
+                        labelText: _l10n.cashDateInput,
                       ),
                     ),
                   TextField(
@@ -899,8 +940,8 @@ class _CashEditorPageState extends State<CashEditorPage> {
                     ),
                     decoration: InputDecoration(
                       labelText: _operation == 'CHECKPOINT'
-                          ? 'Balance'
-                          : 'Amount',
+                          ? _l10n.cashBalanceLabel
+                          : _l10n.cashAmountLabel,
                     ),
                   ),
                   if (_operation == 'DEPOSIT' || _operation == 'WITHDRAWAL')
@@ -910,15 +951,17 @@ class _CashEditorPageState extends State<CashEditorPage> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(labelText: 'Fee'),
+                      decoration: InputDecoration(
+                        labelText: _l10n.cashFeeLabel,
+                      ),
                     ),
                   if (_operation != 'TRANSFER') ...[
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       key: ValueKey('cash-classification-$_classification'),
                       initialValue: _classification ?? '',
-                      decoration: const InputDecoration(
-                        labelText: 'Economic classification',
+                      decoration: InputDecoration(
+                        labelText: _l10n.cashClassificationLabel,
                       ),
                       items: [
                         for (final v in [
@@ -929,7 +972,7 @@ class _CashEditorPageState extends State<CashEditorPage> {
                         ])
                           DropdownMenuItem(
                             value: v,
-                            child: Text(v.isEmpty ? 'Unclassified' : v),
+                            child: Text(localizedCashClassification(_l10n, v)),
                           ),
                       ],
                       onChanged: (v) =>
@@ -939,16 +982,16 @@ class _CashEditorPageState extends State<CashEditorPage> {
                       key: const ValueKey('cash-notes'),
                       controller: _notes,
                       maxLength: 2000,
-                      decoration: const InputDecoration(labelText: 'Notes'),
+                      decoration: InputDecoration(labelText: _l10n.commonNotes),
                     ),
                   ],
                 ],
-                if (_error != null) Text(_error!),
+                if (_error != null) Text(localizedCashFailure(_l10n, _error)),
                 const SizedBox(height: 24),
                 FilledButton(
                   key: const ValueKey('cash-editor-review'),
                   onPressed: _openingReview ? null : _review,
-                  child: const Text('Review Cash operation'),
+                  child: Text(_l10n.cashReviewOperation),
                 ),
               ],
             ),

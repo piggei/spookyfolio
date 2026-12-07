@@ -1,3 +1,6 @@
+import 'display_format.dart';
+import 'l10n/generated/app_localizations.dart';
+
 import 'dart:collection';
 
 import 'package:material_ui/material_ui.dart';
@@ -278,6 +281,7 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final lease = widget.sessionLease;
     final sessionExpired = lease != null && !lease.isValid;
     final coordinator = effectiveCoordinator;
@@ -311,16 +315,17 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
         payload: widget.payload,
         accountName: widget.accountName,
         cashUpdateDescription: widget.request.cashUpdateDescription,
+        cashDescription: widget.request.cashDescription,
         showBackToEditor: canReturnToEditor,
         statusContent: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (sessionExpired)
-              const Padding(
-                padding: EdgeInsets.all(16),
+              Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Session expired. Return to the connection screen.',
-                  key: ValueKey('activity-create-session-expired'),
+                  l10n.commonSessionExpiredReturn,
+                  key: const ValueKey('activity-create-session-expired'),
                 ),
               ),
             if (status != null)
@@ -342,18 +347,18 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
                           onPressed: () =>
                               Navigator.of(context)
                                   .pop(ActivityEditorResult.created),
-                          child: const Text('Done'),
+                          child: Text(l10n.commonDone),
                         )
                       : canSave
                       ? FilledButton(
                           key: const ValueKey('activity-create-save'),
                           onPressed: submitCreate,
-                          child: const Text('Save activity'),
+                          child: Text(l10n.activitySave),
                         )
                       : FilledButton(
                           key: const ValueKey('activity-create-confirm-cash'),
                           onPressed: confirmCash,
-                          child: const Text('Confirm negative Cash balance'),
+                          child: Text(l10n.activityConfirmNegativeCash),
                         ),
                 ),
               )
@@ -376,18 +381,16 @@ class _ActivityCreateStatusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final message = switch (status) {
       ActivityCreateStatus.idle =>
-        canSave
-            ? 'Activity validated. Ready to save.'
-            : 'Activity validated. Saving is not enabled yet.',
-      ActivityCreateStatus.submitting => 'Saving activity. Please wait.',
-      ActivityCreateStatus.completed => 'Activity created successfully.',
-      ActivityCreateStatus.failed => 'Activity could not be created.',
+        canSave ? l10n.activityValidatedSave : l10n.activitySavingDisabled,
+      ActivityCreateStatus.submitting => l10n.activitySaving,
+      ActivityCreateStatus.completed => l10n.activityCreatedSuccess,
+      ActivityCreateStatus.failed => l10n.activityCreateFailed,
       ActivityCreateStatus.cashConfirmationRequired =>
-        'Cash balance confirmation required.',
-      ActivityCreateStatus.outcomeUnknown =>
-        'The result is uncertain. Check the activity list before trying again.',
+        l10n.activityCashConfirmationRequired,
+      ActivityCreateStatus.outcomeUnknown => l10n.activityOutcomeUnknown,
     };
 
     return Material(
@@ -402,10 +405,17 @@ class _ActivityCreateStatusPanel extends StatelessWidget {
             if (status == ActivityCreateStatus.cashConfirmationRequired &&
                 challenge != null) ...[
               const SizedBox(height: 8),
-              Text('Account: ${challenge!['accountId']}'),
-              Text('Cash revision: ${challenge!['revision']}'),
               Text(
-                'Negative balance date: ${challenge!['negativeBalanceDate']}',
+                l10n.portfolioAccountLabel(challenge!['accountId'].toString()),
+              ),
+              Text(
+                l10n.activityCashRevision(challenge!['revision'].toString()),
+              ),
+              Text(
+                l10n.activityNegativeBalanceDate(
+                  DisplayFormat.of(context)
+                      .date(challenge!['negativeBalanceDate']),
+                ),
               ),
             ],
           ],

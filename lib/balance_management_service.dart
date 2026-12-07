@@ -1,3 +1,4 @@
+import 'account_balance_failure.dart';
 import 'balance_write_models.dart';
 import 'cash_client.dart';
 import 'cash_models.dart';
@@ -16,7 +17,12 @@ class BalanceManagementService {
   final CashClient transport;
   final CashService cashService;
   void valid(bool Function() check) {
-    if (!check()) throw const BalanceFailure('Session expired.');
+    if (!check()) {
+      throw const BalanceFailure(
+        'Session expired.',
+        issue: AccountBalanceIssue.commonSessionExpired,
+      );
+    }
   }
 
   Future<BalanceContext> load({
@@ -34,7 +40,11 @@ class BalanceManagementService {
     if (!balanceCanRead(profile) ||
         operation != null &&
             !balanceCanWrite(profile, delete: operation == 'delete')) {
-      throw const BalanceFailure('Balance access denied.', status: 403);
+      throw const BalanceFailure(
+        'Balance access denied.',
+        issue: AccountBalanceIssue.balanceAccessDenied,
+        status: 403,
+      );
     }
     final account = await reader.getAccountById(
       serverUrl: server,
@@ -43,7 +53,10 @@ class BalanceManagementService {
     );
     valid(isCurrent);
     if (account.id != accountId) {
-      throw const BalanceFailure('Account identity mismatch.');
+      throw const BalanceFailure(
+        'Account identity mismatch.',
+        issue: AccountBalanceIssue.balanceIdentityMismatch,
+      );
     }
     final balances = await reader.getAccountBalances(
       serverUrl: server,
@@ -60,6 +73,7 @@ class BalanceManagementService {
           b.value != null && !b.value!.isFinite) {
         throw const BalanceFailure(
           'Daily balances could not be verified. Reload before continuing.',
+          issue: AccountBalanceIssue.balanceHistoryUnverified,
         );
       }
     }
@@ -72,6 +86,7 @@ class BalanceManagementService {
         if (snapshot.currency != account.currency) {
           throw const BalanceFailure(
             'Cash currency changed. Reload the account.',
+            issue: AccountBalanceIssue.balanceCashCurrencyChanged,
             status: 409,
           );
         }
@@ -79,12 +94,14 @@ class BalanceManagementService {
         if (account.cashManagement != null && snapshot.revision == 0) {
           throw const BalanceFailure(
             'Cash management state could not be verified.',
+            issue: AccountBalanceIssue.balanceCashStateUnverified,
           );
         }
       } on CashUnsupported {
         if (managed) {
           throw const BalanceFailure(
             'Cash management state could not be verified.',
+            issue: AccountBalanceIssue.balanceCashStateUnverified,
           );
         }
       }
@@ -114,17 +131,27 @@ class BalanceManagementService {
     if (reviewed.managedCash) {
       throw const BalanceFailure(
         'Use Cash reconciliation for a managed account.',
+        issue: AccountBalanceIssue.balanceUseReconciliation,
         status: 409,
       );
     }
     if (!sameBalance(reviewed.onDate(date), original)) {
-      throw const BalanceFailure('Invalid reviewed balance.');
+      throw const BalanceFailure(
+        'Invalid reviewed balance.',
+        issue: AccountBalanceIssue.balanceReviewedInvalid,
+      );
     }
     if (original != null && original.value == null) {
-      throw const BalanceFailure('The original balance is unavailable.');
+      throw const BalanceFailure(
+        'The original balance is unavailable.',
+        issue: AccountBalanceIssue.balanceOriginalUnavailable,
+      );
     }
     if (delete && original == null) {
-      throw const BalanceFailure('Select an existing daily balance.');
+      throw const BalanceFailure(
+        'Select an existing daily balance.',
+        issue: AccountBalanceIssue.balanceSelectExisting,
+      );
     }
     final payload = delete ? null : request?.toJson();
     if (!delete &&
@@ -133,6 +160,7 @@ class BalanceManagementService {
             request.currency != reviewed.account.currency)) {
       throw const BalanceFailure(
         'Balance date or currency changed. Reopen the editor.',
+        issue: AccountBalanceIssue.balanceDateCurrencyChanged,
       );
     }
     final current = await load(
@@ -149,6 +177,7 @@ class BalanceManagementService {
         !sameBalance(current.onDate(date), original)) {
       throw const BalanceFailure(
         'The account or daily balance changed. Reload and review again.',
+        issue: AccountBalanceIssue.balanceAccountChanged,
         status: 409,
       );
     }

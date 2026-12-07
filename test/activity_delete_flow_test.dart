@@ -1,3 +1,4 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 
 import 'dart:async';
@@ -281,7 +282,13 @@ void main() {
       find.byKey(const ValueKey('activity-delete-preview')),
       findsOneWidget,
     );
-    expect(find.text('DEPOSIT'), findsWidgets);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(ActivityDeleteFlow)))!
+            .cashDeposit,
+      ),
+      findsWidgets,
+    );
     expect(find.text('100.5'), findsOneWidget);
     expect(find.text('100.50 USD'), findsOneWidget);
     expect(find.text('Cash Account'), findsOneWidget);
@@ -359,7 +366,9 @@ void main() {
 
     expect(service.calls, 1);
     expect(
-      find.text('The server returned an unexpected activity identity.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-delete-done')), findsNothing);
@@ -466,7 +475,9 @@ void main() {
 
     expect(service.calls, 1);
     expect(
-      find.text('Request timed out. Check the activity list.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-delete-confirm')), findsNothing);

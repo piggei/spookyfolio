@@ -1,3 +1,4 @@
+import 'account_balance_failure.dart';
 import 'account_write_client.dart';
 import 'account_write_models.dart';
 import 'portfolio_client.dart';
@@ -122,12 +123,14 @@ class AccountManagementService {
         request.balance != null && current.balance != original.balance) {
       throw const AccountWriteException(
         'The account changed on the server. Reopen the editor before saving.',
+        issue: AccountBalanceIssue.accountChanged,
       );
     }
     if (current.managedCash &&
         (request.currency != current.currency || request.balance != null)) {
       throw const AccountWriteException(
         'Managed Cash currency is fixed. Use Cash reconciliation to change its balance.',
+        issue: AccountBalanceIssue.accountManagedCurrencyNotice,
       );
     }
     final response = await _writer.update(
@@ -157,12 +160,14 @@ class AccountManagementService {
     if (count == null) {
       throw const AccountWriteException(
         'Could not verify linked activities. Refresh the account before deleting.',
+        issue: AccountBalanceIssue.accountActivitiesRefresh,
       );
     }
     if (count > 0) throw AccountHasActivitiesException(count);
     if (!_same(current, original) || current.balance != original.balance) {
       throw const AccountWriteException(
         'The account changed on the server. Reopen the deletion preview.',
+        issue: AccountBalanceIssue.accountDeleteChanged,
       );
     }
     try {
@@ -195,6 +200,7 @@ class AccountManagementService {
         if (error.statusCode == 409) rethrow;
         throw const AccountWriteException(
           'Deletion was refused. Linked activities or changed permissions may prevent deleting this account.',
+          issue: AccountBalanceIssue.accountDeleteRefused,
         );
       }
       rethrow;

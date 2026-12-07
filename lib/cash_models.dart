@@ -1,13 +1,58 @@
+enum CashValidationKind {
+  decimal,
+  precision,
+  identity,
+  date,
+  event,
+  sequence,
+  classification,
+  snapshot,
+  duplicateEvent,
+  reconciliationFields,
+  linkedEvent,
+  destinationRequired,
+  transferAmount,
+  destinationUnavailable,
+  destinationChanged,
+  futureDate,
+  positiveAmount,
+  negativeFee,
+  notesLength,
+  reconciliationClassification,
+}
+
+/// Keeps the existing diagnostic message and FormatException contract.
+class CashValidationException extends FormatException {
+  const CashValidationException(this.kind, String message) : super(message);
+  final CashValidationKind kind;
+}
+
+enum CashCommandKind {
+  custom,
+  saveEvent,
+  saveChanges,
+  deleteEvent,
+  activate,
+  preferences,
+  transfer,
+}
+
 /// NG Cash amounts remain exact decimal strings; no journal is calculated here.
 String cashDecimal(Object? value) {
   if (value is! String ||
       !RegExp(r'^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$').hasMatch(value) ||
       value.length > 100) {
-    throw const FormatException('Invalid Cash decimal');
+    throw const CashValidationException(
+      CashValidationKind.decimal,
+      'Invalid Cash decimal',
+    );
   }
   final parts = value.replaceFirst('-', '').split('.');
   if (parts.first.length > 35 || (parts.length > 1 && parts.last.length > 30)) {
-    throw const FormatException('Cash precision exceeds server limits');
+    throw const CashValidationException(
+      CashValidationKind.precision,
+      'Cash precision exceeds server limits',
+    );
   }
   return value;
 }
@@ -15,18 +60,27 @@ String cashDecimal(Object? value) {
 String cashId(String value) {
   if (!RegExp(r'^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
       .hasMatch(value)) {
-    throw const FormatException('Invalid Cash identity');
+    throw const CashValidationException(
+      CashValidationKind.identity,
+      'Invalid Cash identity',
+    );
   }
   return value;
 }
 
 String cashDate(Object? value) {
   if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
-    throw const FormatException('Invalid Cash date');
+    throw const CashValidationException(
+      CashValidationKind.date,
+      'Invalid Cash date',
+    );
   }
   final d = DateTime.tryParse(value);
   if (d == null || d.toIso8601String().substring(0, 10) != value) {
-    throw const FormatException('Invalid Cash date');
+    throw const CashValidationException(
+      CashValidationKind.date,
+      'Invalid Cash date',
+    );
   }
   return value;
 }
@@ -46,18 +100,29 @@ class CashEvent {
     cashId(id);
     cashDate(date);
     if (type != 'MOVEMENT' && type != 'CHECKPOINT') {
-      throw const FormatException('Unsupported Cash event');
+      throw const CashValidationException(
+        CashValidationKind.event,
+        'Unsupported Cash event',
+      );
     }
     cashDecimal(type == 'MOVEMENT' ? json['amount'] : json['balance']);
     if (json['fee'] != null) cashDecimal(json['fee']);
-    if (sequence < 0) throw const FormatException('Invalid Cash sequence');
+    if (sequence < 0) {
+      throw const CashValidationException(
+        CashValidationKind.sequence,
+        'Invalid Cash sequence',
+      );
+    }
     if (classification != null &&
         !const [
           'EXTERNAL_CAPITAL',
           'INCOME',
           'EXPENSE',
         ].contains(classification)) {
-      throw const FormatException('Unsupported Cash classification');
+      throw const CashValidationException(
+        CashValidationKind.classification,
+        'Unsupported Cash classification',
+      );
     }
   }
   final Map<String, dynamic> json;
@@ -99,7 +164,10 @@ class CashSnapshot {
         ),
       ) {
     if (currency.isEmpty || revision < 0 || revision > 2147483647) {
-      throw const FormatException('Invalid Cash snapshot');
+      throw const CashValidationException(
+        CashValidationKind.snapshot,
+        'Invalid Cash snapshot',
+      );
     }
     cashDate(opening['date']);
     cashDecimal(opening['balance']);
@@ -109,7 +177,12 @@ class CashSnapshot {
     }
     final ids = <String>{};
     for (final e in events) {
-      if (!ids.add(e.id)) throw const FormatException('Duplicate Cash event');
+      if (!ids.add(e.id)) {
+        throw const CashValidationException(
+          CashValidationKind.duplicateEvent,
+          'Duplicate Cash event',
+        );
+      }
     }
   }
   final String accountId, currency;
@@ -130,6 +203,7 @@ class CashCommand {
     required this.path,
     required Map<String, dynamic> payload,
     required this.label,
+    this.kind = CashCommandKind.custom,
     required Map<String, int> accounts,
     this.eventId,
     Map<String, String> currencies = const {},
@@ -143,6 +217,7 @@ class CashCommand {
                : e.value,
        });
   final String method, path, label;
+  final CashCommandKind kind;
   final Map<String, dynamic> payload;
   final Map<String, int> accounts;
   final Map<String, String> currencies;
@@ -157,7 +232,10 @@ CashCommand cashEventCommand(
 }) {
   final type = event['type'];
   if (type != 'MOVEMENT' && type != 'CHECKPOINT') {
-    throw const FormatException('Invalid Cash event');
+    throw const CashValidationException(
+      CashValidationKind.event,
+      'Invalid Cash event',
+    );
   }
   cashDecimal(event[type == 'MOVEMENT' ? 'amount' : 'balance']);
   cashDecimal(event['fee'] ?? '0');
@@ -165,7 +243,8 @@ CashCommand cashEventCommand(
   if (type == 'CHECKPOINT' &&
       (event['economicClassification'] != null ||
           (event['fee'] ?? '0') != '0')) {
-    throw const FormatException(
+    throw const CashValidationException(
+      CashValidationKind.reconciliationFields,
       'Reconciliations have no fee or classification',
     );
   }
@@ -175,12 +254,16 @@ CashCommand cashEventCommand(
         'INCOME',
         'EXPENSE',
       ].contains(event['economicClassification'])) {
-    throw const FormatException('Invalid classification');
+    throw const CashValidationException(
+      CashValidationKind.classification,
+      'Invalid classification',
+    );
   }
   if (eventId != null) {
     final matching = snapshot.events.where((e) => e.id == eventId);
     if (matching.length != 1 || matching.single.linked) {
-      throw const FormatException(
+      throw const CashValidationException(
+        CashValidationKind.linkedEvent,
         'Edit the linked activity or transfer instead',
       );
     }
@@ -191,6 +274,9 @@ CashCommand cashEventCommand(
         '/api/v1/account/${snapshot.accountId}/cash/events${eventId == null ? '' : '/${cashId(eventId)}'}',
     payload: {'expectedRevision': snapshot.revision, 'event': event},
     label: eventId == null ? 'Save Cash event' : 'Save Cash changes',
+    kind: eventId == null
+        ? CashCommandKind.saveEvent
+        : CashCommandKind.saveChanges,
     accounts: {snapshot.accountId: snapshot.revision},
     currencies: {snapshot.accountId: snapshot.currency},
     eventId: eventId,

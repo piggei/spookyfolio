@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
 import 'display_format.dart';
 import 'financial_read_context.dart';
 import 'activity_financial_summary.dart';
@@ -48,11 +50,12 @@ class ActivityDetailPage extends StatefulWidget {
 }
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   late Future<FinancialRead<PortfolioActivity>> _activity;
   bool _editLoading = false;
   bool _detailReady = false;
   PortfolioActivity? _loadedActivity;
-  String? _editError;
+  ActivityDetailNotice? _editError;
   int _editGeneration = 0;
 
   PortfolioClient get _api => widget.client ?? PortfolioClient();
@@ -132,7 +135,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           lease.isValid &&
           identical(lease, widget.sessionLease)) {
         setState(() {
-          _editError = 'Could not delete activity.';
+          _editError = ActivityDetailNotice.deleteFailed;
         });
       }
     } finally {
@@ -186,7 +189,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
       if (!isActivityEditorTypeSupported(original.type)) {
         setState(() {
-          _editError = 'Editing is not supported for this activity type.';
+          _editError = ActivityDetailNotice.unsupported;
         });
         return;
       }
@@ -224,7 +227,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           lease.isValid &&
           identical(lease, widget.sessionLease)) {
         setState(() {
-          _editError = 'Could not open activity editor.';
+          _editError = ActivityDetailNotice.openFailed;
         });
       }
     } finally {
@@ -347,7 +350,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          FilledButton(onPressed: _refresh, child: const Text('Retry')),
+          FilledButton(onPressed: _refresh, child: Text(l10n.commonRetry)),
         ],
       ),
     ),
@@ -364,43 +367,58 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
-          activity.name ?? activity.symbol ?? activity.type,
+          activity.name ??
+              activity.symbol ??
+              localizeActivityType(l10n, activity.type),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 6),
-        Text(activity.type, style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          localizeActivityType(l10n, activity.type),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 16),
         Text(
           _money(context, activity.value, currency),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 20),
-        Text('Transaction', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          l10n.activityTransaction,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 8),
-        _metric('Date', _date(context, activity.date)),
-        _metric('Type', activity.type),
-        if (activity.symbol != null) _metric('Symbol', activity.symbol!),
+        _metric(l10n.commonDate, _date(context, activity.date)),
+        _metric(l10n.activityType, localizeActivityType(l10n, activity.type)),
+        if (activity.symbol != null)
+          _metric(l10n.holdingSymbol, activity.symbol!),
         if (activity.dataSource != null)
-          _metric('Data source', activity.dataSource!),
+          _metric(l10n.holdingDataSource, activity.dataSource!),
         if (activity.isin != null) _metric('ISIN', activity.isin!),
-        _metric('Quantity', _number(context, activity.quantity)),
-        _metric('Unit price', _money(context, activity.unitPrice, currency)),
+        _metric(l10n.financialQuantity, _number(context, activity.quantity)),
+        _metric(
+          l10n.activityUnitPrice,
+          _money(context, activity.unitPrice, currency),
+        ),
         if (activity.fee != null)
-          _metric('Fee', _money(context, activity.fee, currency)),
+          _metric(l10n.activityFee, _money(context, activity.fee, currency)),
         if (activity.tax != null)
-          _metric('Tax', _money(context, activity.tax, currency)),
-        _metric('Value', _money(context, activity.value, currency)),
+          _metric(l10n.activityTax, _money(context, activity.tax, currency)),
+        _metric(l10n.financialValue, _money(context, activity.value, currency)),
         if (financial != null)
           _metric(
-            financial.label,
+            localizeActivityFinancialKind(l10n, financial.kind),
             DisplayFormat.of(context)
                 .money(financial.amount, financial.currency, detailed: true),
           ),
         if (activity.accountName != null)
-          _metric('Account', activity.accountName!),
+          _metric(l10n.activityAccount, activity.accountName!),
         if (activity.comment != null) ...[
           const SizedBox(height: 16),
-          Text('Comment', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l10n.activityComment,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           Text(activity.comment!),
         ],
@@ -409,34 +427,37 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             activity.taxInBaseCurrency != null) ...[
           const SizedBox(height: 20),
           Text(
-            'Portfolio base currency',
+            l10n.activityPortfolioCurrency,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
           if (activity.valueInBaseCurrency != null)
             _metric(
-              'Value',
+              l10n.financialValue,
               _money(context, activity.valueInBaseCurrency, baseCurrency),
             ),
           if (activity.feeInBaseCurrency != null)
             _metric(
-              'Fee',
+              l10n.activityFee,
               _money(context, activity.feeInBaseCurrency, baseCurrency),
             ),
           if (activity.taxInBaseCurrency != null)
             _metric(
-              'Tax',
+              l10n.activityTax,
               _money(context, activity.taxInBaseCurrency, baseCurrency),
             ),
         ],
         if (activity.unitPriceInAssetProfileCurrency != null ||
             activity.feeInAssetProfileCurrency != null) ...[
           const SizedBox(height: 20),
-          Text('Asset currency', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l10n.holdingAssetCurrency,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           if (activity.unitPriceInAssetProfileCurrency != null)
             _metric(
-              'Unit price',
+              l10n.activityUnitPrice,
               _money(
                 context,
                 activity.unitPriceInAssetProfileCurrency,
@@ -445,7 +466,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             ),
           if (activity.feeInAssetProfileCurrency != null)
             _metric(
-              'Fee',
+              l10n.activityFee,
               _money(
                 context,
                 activity.feeInAssetProfileCurrency,
@@ -455,12 +476,15 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         ],
         if (activity.createdAt != null || activity.updatedAt != null) ...[
           const SizedBox(height: 20),
-          Text('Metadata', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l10n.activityMetadata,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           if (activity.createdAt != null)
-            _metric('Created', _date(context, activity.createdAt!)),
+            _metric(l10n.activityCreated, _date(context, activity.createdAt!)),
           if (activity.updatedAt != null)
-            _metric('Updated', _date(context, activity.updatedAt!)),
+            _metric(l10n.activityUpdated, _date(context, activity.updatedAt!)),
         ],
       ],
     );
@@ -470,24 +494,24 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Transaction details'),
+        title: Text(l10n.activityDetails),
         actions: [
           if (_canDelete)
             IconButton(
               key: const ValueKey('activity-detail-delete'),
-              tooltip: 'Delete activity',
+              tooltip: l10n.activityDelete,
               icon: const Icon(Icons.delete_outline),
               onPressed: _editLoading ? null : _deleteActivity,
             ),
           if (_canEdit)
             IconButton(
               key: const ValueKey('activity-detail-edit'),
-              tooltip: 'Edit activity',
+              tooltip: l10n.activityEdit,
               icon: const Icon(Icons.edit_outlined),
               onPressed: _editLoading ? null : _editActivity,
             ),
           IconButton(
-            tooltip: 'Refresh transaction',
+            tooltip: l10n.activityRefresh,
             icon: const Icon(Icons.refresh),
             onPressed: _refresh,
           ),
@@ -501,7 +525,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
-                  _editError!,
+                  localizeActivityDetailNotice(l10n, _editError!),
                   key: const ValueKey('activity-detail-edit-error'),
                 ),
               ),
@@ -518,8 +542,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     final message =
                         error is PortfolioApiException &&
                             error.statusCode == 404
-                        ? 'Transaction not found.'
-                        : 'Could not load transaction details.';
+                        ? l10n.activityNotFound
+                        : l10n.activityDetailsFailed;
                     return _error(message);
                   }
 
@@ -527,9 +551,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                   final activity = read.data;
 
                   if (activity.id != widget.activityId) {
-                    return _error(
-                      'Transaction details do not match the selected operation.',
-                    );
+                    return _error(l10n.activityDetailsMismatch);
                   }
 
                   return _details(activity, read.baseCurrency!);

@@ -103,6 +103,8 @@ class ConnectionPage extends StatefulWidget {
 
 class _ConnectionPageState extends State<ConnectionPage> {
   final _address = TextEditingController();
+  final _feedbackKey = GlobalKey();
+  bool _feedbackRevealScheduled = false;
   bool _cloud = true;
   bool _loading = false;
   ServerInfo? _server;
@@ -111,14 +113,36 @@ class _ConnectionPageState extends State<ConnectionPage> {
   String get _selectedAddress =>
       _cloud ? 'https://ghostfol.io' : _address.text.trim();
 
+  void _revealFeedback() {
+    if (_feedbackRevealScheduled) return;
+    _feedbackRevealScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _feedbackRevealScheduled = false;
+      if (!mounted) return;
+      final feedbackContext = _feedbackKey.currentContext;
+      if (feedbackContext == null) return;
+      Scrollable.ensureVisible(
+        feedbackContext,
+        alignment: 1,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   Future<void> _connect() async {
     if (_loading) return;
 
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _server = null;
       _error = null;
     });
+    _revealFeedback();
 
     try {
       final result = await widget.inspect(_selectedAddress);
@@ -132,6 +156,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     } finally {
       if (mounted) {
         setState(() => _loading = false);
+        _revealFeedback();
       }
     }
   }
@@ -147,121 +172,160 @@ class _ConnectionPageState extends State<ConnectionPage> {
     return Scaffold(
       appBar: AppBar(title: const AppVersionTitle()),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                const SizedBox(height: 28),
-                Image.asset(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? 'assets/branding/splash_dark.png'
-                      : 'assets/branding/splash_light.png',
-                  key: const ValueKey('connection-branding'),
-                  width: 200,
-                  height: 200,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 88,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Spookyfolio',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  AppLocalizations.of(context)!.connectionIntro,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-                const LocalePreferences(),
-                SwitchListTile(
-                  title: const Text('Ghostfolio Cloud'),
-                  subtitle: const Text('https://ghostfol.io'),
-                  value: _cloud,
-                  onChanged: _loading
-                      ? null
-                      : (value) {
-                          setState(() {
-                            _cloud = value;
-                            _server = null;
-                            _error = null;
-                          });
-                        },
-                ),
-                if (!_cloud) ...[
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _address,
-                    onChanged: (_) => setState(() {}),
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context)!
-                          .connectionServerUrl,
-                      hintText: 'https://portfolio.example.com',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (_address.text.trim().toLowerCase().startsWith('http://'))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        AppLocalizations.of(context)!.connectionHttpWarning,
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _loading ? null : _connect,
-                  child: Text(
-                    _loading
-                        ? AppLocalizations.of(context)!.connectionConnecting
-                        : AppLocalizations.of(context)!.connectionCheck,
-                  ),
-                ),
-                if (_loading) ...[
-                  const SizedBox(height: 16),
-                  const Center(child: CircularProgressIndicator()),
-                ],
-                if (_server != null) ...[
-                  const SizedBox(height: 24),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.check_circle_outline),
-                      title: Text(_server!.edition),
-                      subtitle: Text(
-                        AppLocalizations.of(context)!.connectionIdentified,
+            child: SingleChildScrollView(
+              key: const ValueKey('connection-scroll'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: SizedBox.square(
+                      key: const ValueKey('connection-branding-frame'),
+                      dimension: 128,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          minWidth: 224,
+                          maxWidth: 224,
+                          minHeight: 224,
+                          maxHeight: 224,
+                          child: Image.asset(
+                            Theme.of(context).brightness == Brightness.dark
+                                ? 'assets/branding/splash_dark.png'
+                                : 'assets/branding/splash_light.png',
+                            key: const ValueKey('connection-branding'),
+                            width: 224,
+                            height: 224,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                                  child: Icon(
+                                    Icons.account_balance_wallet_outlined,
+                                    size: 88,
+                                  ),
+                                ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
-                if (_server != null && widget.onConnected != null) ...[
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        widget.onConnected!(_selectedAddress, _server!),
-                    child: Text(
-                      AppLocalizations.of(context)!.connectionContinue,
-                    ),
-                  ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
                   Text(
-                    _error!.message(AppLocalizations.of(context)!),
+                    'Spookyfolio',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    style: Theme.of(context).textTheme.headlineLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppLocalizations.of(context)!.connectionIntro,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  const LocalePreferences(),
+                  SwitchListTile(
+                    title: const Text('Ghostfolio Cloud'),
+                    subtitle: const Text('https://ghostfol.io'),
+                    value: _cloud,
+                    onChanged: _loading
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _cloud = value;
+                              _server = null;
+                              _error = null;
+                            });
+                          },
+                  ),
+                  if (!_cloud) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const ValueKey('connection-address'),
+                      controller: _address,
+                      onChanged: (_) => setState(() {}),
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context)!
+                            .connectionServerUrl,
+                        hintText: 'https://portfolio.example.com',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (_address.text.trim().toLowerCase().startsWith(
+                      'http://',
+                    ))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          AppLocalizations.of(context)!.connectionHttpWarning,
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    key: const ValueKey('connection-check'),
+                    onPressed: _loading ? null : _connect,
+                    child: Text(
+                      _loading
+                          ? AppLocalizations.of(context)!.connectionConnecting
+                          : AppLocalizations.of(context)!.connectionCheck,
                     ),
                   ),
+                  if (_loading || _server != null || _error != null)
+                    Column(
+                      key: _feedbackKey,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_loading) ...[
+                          const SizedBox(height: 16),
+                          const Center(child: CircularProgressIndicator()),
+                        ],
+                        if (_server != null) ...[
+                          const SizedBox(height: 24),
+                          Card(
+                            key: const ValueKey('connection-result'),
+                            child: ListTile(
+                              leading: const Icon(Icons.check_circle_outline),
+                              title: Text(_server!.edition),
+                              subtitle: Text(
+                                AppLocalizations.of(context)!
+                                    .connectionIdentified,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_server != null && widget.onConnected != null) ...[
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            key: const ValueKey('connection-continue'),
+                            onPressed: () =>
+                                widget.onConnected!(_selectedAddress, _server!),
+                            child: Text(
+                              AppLocalizations.of(context)!.connectionContinue,
+                            ),
+                          ),
+                        ],
+                        if (_error != null) ...[
+                          const SizedBox(height: 24),
+                          Text(
+                            _error!.message(AppLocalizations.of(context)!),
+                            key: const ValueKey('connection-error'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
         ),

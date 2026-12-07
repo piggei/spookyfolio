@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_backend_capabilities.dart';
@@ -27,6 +30,7 @@ class ActivityUpdateFlow extends StatefulWidget {
     required this.sessionLease,
     required this.service,
     this.accountName,
+    this.originalAccountUnavailable = false,
     this.sourceAccountId,
     this.clearAccount = false,
     this.capabilities = ActivityBackendCapabilities.standard,
@@ -39,6 +43,7 @@ class ActivityUpdateFlow extends StatefulWidget {
   final ActivitySessionLease sessionLease;
   final ActivityManagementService service;
   final String? accountName;
+  final bool originalAccountUnavailable;
   final String? sourceAccountId;
   final bool clearAccount;
   final ActivityBackendCapabilities capabilities;
@@ -48,9 +53,10 @@ class ActivityUpdateFlow extends StatefulWidget {
 }
 
 class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   ActivityUpdateStatus _status = ActivityUpdateStatus.ready;
   CashWriteConfirmation? _challenge;
-  String? _error;
+  ActivityDisplayFailure? _error;
   bool _attempted = false;
   bool _confirmationAttempted = false;
   bool _busy = false;
@@ -144,7 +150,7 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
       if (result['id'] != widget.activityId) {
         setState(() {
           _status = ActivityUpdateStatus.outcomeUnknown;
-          _error = 'The server returned an unexpected activity identity.';
+          _error = const ActivityDisplayFailure(identityMismatch: true);
         });
         return;
       }
@@ -154,7 +160,7 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
       if (_current(revision, lease)) {
         setState(() {
           _status = ActivityUpdateStatus.outcomeUnknown;
-          _error = error.message;
+          _error = ActivityDisplayFailure.from(error);
         });
       }
     } on ActivityWriteException catch (error) {
@@ -193,13 +199,13 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
 
       setState(() {
         _status = ActivityUpdateStatus.failed;
-        _error = error.message;
+        _error = ActivityDisplayFailure.from(error);
       });
     } catch (error) {
       if (_current(revision, lease)) {
         setState(() {
           _status = ActivityUpdateStatus.failed;
-          _error = 'Activity could not be updated.';
+          _error = const ActivityDisplayFailure();
         });
       }
     } finally {
@@ -229,16 +235,16 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
         : _status;
 
     final message = switch (status) {
-      ActivityUpdateStatus.ready => 'Activity validated. Ready to update.',
-      ActivityUpdateStatus.saving => 'Saving changes. Please wait.',
-      ActivityUpdateStatus.completed => 'Activity updated successfully.',
-      ActivityUpdateStatus.failed => _error ?? 'Activity update failed.',
+      ActivityUpdateStatus.ready => l10n.activityValidatedUpdate,
+      ActivityUpdateStatus.saving => l10n.activityUpdating,
+      ActivityUpdateStatus.completed => l10n.activityUpdatedSuccess,
+      ActivityUpdateStatus.failed =>
+        _error?.message(l10n, fallback: l10n.activityUpdateFailed) ??
+            l10n.activityUpdateFailed,
       ActivityUpdateStatus.cashConfirmationRequired =>
-        'This change requires confirmation of a negative Cash balance.',
-      ActivityUpdateStatus.outcomeUnknown =>
-        _error ?? 'The result is uncertain. Check the activity list.',
-      ActivityUpdateStatus.sessionExpired =>
-        'Session expired. Return to the connection screen.',
+        l10n.activityChangeNegativeCash,
+      ActivityUpdateStatus.outcomeUnknown => l10n.activityOutcomeUnknown,
+      ActivityUpdateStatus.sessionExpired => l10n.commonSessionExpiredReturn,
     };
 
     final canSave = status == ActivityUpdateStatus.ready && !_busy;
@@ -250,13 +256,15 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
     return PopScope<String>(
       canPop: !_busy,
       child: ActivityCreateReviewPage(
-        title: 'Review changes',
+        title: l10n.activityReviewChanges,
         payload: widget.request.toUpdateJson(
           widget.activityId,
           clearAccount: widget.clearAccount,
         ),
         accountName: widget.accountName,
         cashUpdateDescription: widget.request.cashUpdateDescription,
+        cashDescription: widget.request.cashDescription,
+        originalAccountUnavailable: widget.originalAccountUnavailable,
         showBackToEditor: canSave,
         statusContent: Padding(
           padding: const EdgeInsets.all(16),
@@ -268,12 +276,13 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
               Text(message, key: const ValueKey('activity-update-status')),
               if (status == ActivityUpdateStatus.cashConfirmationRequired) ...[
                 Text(
-                  'Account: ${_challenge!.accountId} · Revision: ${_challenge!.revision}',
+                  l10n.activityCashAccountRevision(
+                    _challenge!.accountId,
+                    _challenge!.revision.toString(),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Confirm only if you accept the resulting negative Cash balance.',
-                ),
+                Text(l10n.activityAcceptNegativeCash),
               ],
             ],
           ),
@@ -288,18 +297,18 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
                       ? FilledButton(
                           key: const ValueKey('activity-update-done'),
                           onPressed: () => Navigator.of(context).pop('updated'),
-                          child: const Text('Done'),
+                          child: Text(l10n.commonDone),
                         )
                       : canConfirm
                       ? FilledButton(
                           key: const ValueKey('activity-update-confirm-cash'),
                           onPressed: confirmCash,
-                          child: const Text('Confirm negative Cash balance'),
+                          child: Text(l10n.activityConfirmNegativeCash),
                         )
                       : FilledButton(
                           key: const ValueKey('activity-update-save'),
                           onPressed: save,
-                          child: const Text('Save changes'),
+                          child: Text(l10n.activitySaveChanges),
                         ),
                 ),
               )

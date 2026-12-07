@@ -1,3 +1,4 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 
 import 'dart:async';
@@ -289,6 +290,9 @@ void main() {
               tester,
               app(reader, brightness: brightness, locale: locale),
             );
+            final l10n = AppLocalizations.of(
+              tester.element(find.byType(AccountDetailPage)),
+            )!;
             final comma = locale.languageCode == 'it';
             final expectedChange = kind == 'missing'
                 ? '—'
@@ -300,21 +304,21 @@ void main() {
                 : kind == 'zero'
                 ? (comma ? '0,00%' : '0.00%')
                 : '${kind == 'negative' ? '-' : ''}${comma ? '12,50%' : '12.50%'}';
-            expect(value(tester, 'Change incl. FX').data, expectedChange);
-            expect(value(tester, 'Return incl. FX').data, expectedReturn);
+            expect(value(tester, l10n.portfolioChangeFx).data, expectedChange);
+            expect(value(tester, l10n.portfolioReturnFx).data, expectedReturn);
             expect(
-              tester.getTopLeft(row('Change incl. FX')).dy,
-              greaterThan(tester.getTopLeft(row('Holdings value')).dy),
+              tester.getTopLeft(row(l10n.portfolioChangeFx)).dy,
+              greaterThan(tester.getTopLeft(row(l10n.accountHoldingsValue)).dy),
             );
             expect(
-              tester.getTopLeft(row('Return incl. FX')).dy,
-              greaterThan(tester.getTopLeft(row('Change incl. FX')).dy),
+              tester.getTopLeft(row(l10n.portfolioReturnFx)).dy,
+              greaterThan(tester.getTopLeft(row(l10n.portfolioChangeFx)).dy),
             );
             expect(
-              tester.getTopLeft(row('Portfolio allocation')).dy,
-              greaterThan(tester.getTopLeft(row('Return incl. FX')).dy),
+              tester.getTopLeft(row(l10n.accountPortfolioAllocation)).dy,
+              greaterThan(tester.getTopLeft(row(l10n.portfolioReturnFx)).dy),
             );
-            final scheme = Theme.of(tester.element(row('Change incl. FX')))
+            final scheme = Theme.of(tester.element(row(l10n.portfolioChangeFx)))
                 .colorScheme;
             final positive = brightness == Brightness.dark
                 ? const Color(0xFF81C784)
@@ -323,7 +327,7 @@ void main() {
                 ? const Color(0xFFEF9A9A)
                 : const Color(0xFFC62828);
             expect(
-              value(tester, 'Change incl. FX').style!.color,
+              value(tester, l10n.portfolioChangeFx).style!.color,
               kind == 'missing' || kind == 'zero'
                   ? scheme.onSurface
                   : kind == 'negative'
@@ -331,7 +335,7 @@ void main() {
                   : positive,
             );
             expect(
-              value(tester, 'Return incl. FX').style!.color,
+              value(tester, l10n.portfolioReturnFx).style!.color,
               kind == 'missing' || kind == 'partial' || kind == 'zero'
                   ? scheme.onSurface
                   : kind == 'negative'

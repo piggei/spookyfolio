@@ -174,7 +174,9 @@ void main() {
     expect(service.calls, 1);
     expect(find.text('Activity updated successfully.'), findsNothing);
     expect(
-      find.text('The server returned an unexpected activity identity.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-update-save')), findsNothing);
@@ -334,7 +336,9 @@ void main() {
 
     expect(service.calls, 1);
     expect(
-      find.text('Request timed out. Check the activity list.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-update-save')), findsNothing);

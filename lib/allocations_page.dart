@@ -1,6 +1,9 @@
+import 'l10n/generated/app_localizations.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'portfolio_client.dart';
+import 'localized_portfolio_failure.dart';
 import 'financial_read_context.dart';
 import 'portfolio_allocations.dart';
 import 'allocation_chart.dart';
@@ -67,16 +70,18 @@ class AllocationsPage extends StatelessWidget {
               children: [
                 const Icon(Icons.cloud_off_outlined, size: 40),
                 const SizedBox(height: 12),
-                const Text('Could not load allocations.'),
+                Text(AppLocalizations.of(context)!.allocationsLoadFailed),
                 const SizedBox(height: 8),
                 Text(
-                  snapshot.error is PortfolioApiException
-                      ? (snapshot.error! as PortfolioApiException).message
-                      : 'Check your connection and try again.',
+                  PortfolioDisplayFailure.from(snapshot.error)
+                      .message(AppLocalizations.of(context)!),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                FilledButton(onPressed: onRetry, child: const Text('Retry')),
+                FilledButton(
+                  onPressed: onRetry,
+                  child: Text(AppLocalizations.of(context)!.commonRetry),
+                ),
               ],
             ),
           ),
@@ -212,25 +217,33 @@ class _AllocationsContentState extends State<AllocationsContent> {
           : const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Text('Allocations', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          AppLocalizations.of(context)!.navigationAllocations,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 6),
-        Text(accountName == null ? 'All accounts' : 'Account: $accountName'),
+        Text(
+          accountName == null
+              ? AppLocalizations.of(context)!.accountAll
+              : AppLocalizations.of(context)!
+                    .portfolioAccountLabel(accountName),
+        ),
         if (unit == AllocationUnit.fraction)
-          const Text('Percentage-only data · monetary values unavailable'),
+          Text(AppLocalizations.of(context)!.allocationsPercentOnly),
         if (snapshot.hasError)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('Ghostfolio reports incomplete portfolio data.'),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(AppLocalizations.of(context)!.portfolioIncomplete),
           ),
         if (snapshot.holdings.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('No holdings available for allocation analysis.'),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(AppLocalizations.of(context)!.allocationsNoHoldings),
           ),
         const SizedBox(height: 16),
         AllocationPanel(
           id: 'net-worth',
-          title: 'Proportion of Net Worth',
+          title: AppLocalizations.of(context)!.allocationsNetWorthProportion,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -246,52 +259,106 @@ class _AllocationsContentState extends State<AllocationsContent> {
               ),
               if (data.proportionOfNetWorth == null) ...[
                 const SizedBox(height: 6),
-                const Text('The server has not supplied this proportion.'),
+                Text(
+                  AppLocalizations.of(context)!.allocationsProportionMissing,
+                ),
               ],
             ],
           ),
         ),
-        chart('platform', 'By Platform', data.byPlatform),
-        chart('currency', 'By Currency', data.byCurrency),
-        chart('asset-class', 'By Asset Class', data.byAssetClass),
-        chart('holding', 'By Holding', data.byHolding),
-        chart('sector', 'By Sector', data.bySector),
-        chart('continent', 'By Continent', data.byContinent),
-        chart('market', 'By Market', data.byMarket),
+        chart(
+          'platform',
+          AppLocalizations.of(context)!.allocationsByPlatform,
+          data.byPlatform,
+        ),
+        chart(
+          'currency',
+          AppLocalizations.of(context)!.allocationsByCurrency,
+          data.byCurrency,
+        ),
+        chart(
+          'asset-class',
+          AppLocalizations.of(context)!.allocationsByAssetClass,
+          data.byAssetClass,
+        ),
+        chart(
+          'holding',
+          AppLocalizations.of(context)!.allocationsByHolding,
+          data.byHolding,
+        ),
+        chart(
+          'sector',
+          AppLocalizations.of(context)!.allocationsBySector,
+          data.bySector,
+        ),
+        chart(
+          'continent',
+          AppLocalizations.of(context)!.allocationsByContinent,
+          data.byContinent,
+        ),
+        chart(
+          'market',
+          AppLocalizations.of(context)!.allocationsByMarket,
+          data.byMarket,
+        ),
         AllocationPanel(
           id: 'regions',
-          title: 'Regions / World Map',
+          title: AppLocalizations.of(context)!.allocationsRegionsMap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AllocationWorldMap(data: data.worldMap, currency: baseCurrency),
               const SizedBox(height: 12),
-              const Text(
-                'Regional classification',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Text(
+                AppLocalizations.of(context)!.allocationsRegionalClassification,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               if (data.regions.total != null)
                 Text(
-                  'Regional total: ${allocationValue(data.regions.total, unit, baseCurrency, context: context)}',
+                  AppLocalizations.of(context)!.allocationsRegionalTotal(
+                    allocationValue(
+                      data.regions.total,
+                      unit,
+                      baseCurrency,
+                      context: context,
+                    ),
+                  ),
                 ),
               if (data.regions.hasUnavailableValues && data.regions.isAvailable)
-                const Text('Some regional values are unavailable.'),
+                Text(
+                  AppLocalizations.of(context)!
+                      .allocationsRegionalValuesMissing,
+                ),
               for (final bucket in data.regions.buckets)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '${allocationLabel(bucket)}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
+                    '${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: 'market')}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
                   ),
                 ),
               if (!data.regions.isAvailable)
-                const Text('Regional classification is unavailable.'),
+                Text(
+                  AppLocalizations.of(context)!.allocationsRegionsUnavailable,
+                ),
             ],
           ),
         ),
-        chart('country', 'By Country', data.byCountry),
-        chart('account', 'By Account', data.byAccount),
-        chart('etf-provider', 'By ETF Provider', data.byEtfProvider),
+        chart(
+          'country',
+          AppLocalizations.of(context)!.allocationsByCountry,
+          data.byCountry,
+        ),
+        chart(
+          'account',
+          AppLocalizations.of(context)!.allocationsByAccount,
+          data.byAccount,
+        ),
+        chart(
+          'etf-provider',
+          AppLocalizations.of(context)!.allocationsByEtfProvider,
+          data.byEtfProvider,
+        ),
         _EtfHoldings(data: data.byEtfHolding, currency: baseCurrency),
       ],
     );
@@ -323,25 +390,34 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
     final shown = _showAll ? data.holdings : data.holdings.take(5);
     return AllocationPanel(
       id: 'etf-holding',
-      title: 'By ETF Holding',
+      title: AppLocalizations.of(context)!.allocationsByEtfHolding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Experimental · Approximate',
+            AppLocalizations.of(context)!.allocationsExperimental,
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 6),
           const SizedBox(height: 8),
           Text(
-            'Funds with available composition: ${allocationValue(data.coveredFundValue, data.unit, widget.currency, context: context)}',
+            AppLocalizations.of(context)!.allocationsFundsValue(
+              allocationValue(
+                data.coveredFundValue,
+                data.unit,
+                widget.currency,
+                context: context,
+              ),
+            ),
           ),
           if (data.positionsWithoutComposition.isNotEmpty)
             ExpansionTile(
               key: const PageStorageKey('etf-missing-composition'),
               tilePadding: EdgeInsets.zero,
               title: Text(
-                'Missing composition (${data.positionsWithoutComposition.length})',
+                AppLocalizations.of(context)!.allocationsMissingComposition(
+                  data.positionsWithoutComposition.length,
+                ),
               ),
               children: [
                 for (final id in data.positionsWithoutComposition)
@@ -352,9 +428,11 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
               ],
             ),
           if (data.holdings.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('No ETF underlying holdings available.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                AppLocalizations.of(context)!.allocationsNoEtfHoldings,
+              ),
             ),
           for (final holding in shown)
             ExpansionTile(
@@ -373,7 +451,24 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
                     ),
                   ),
                   Text(
-                    '${allocationValue(holding.allocationInPercentage, AllocationUnit.fraction, null, context: context)} ${data.unit == AllocationUnit.fraction ? 'of portfolio' : 'of funds with available composition'}',
+                    data.unit == AllocationUnit.fraction
+                        ? AppLocalizations.of(context)!
+                              .allocationsPortfolioShare(
+                                allocationValue(
+                                  holding.allocationInPercentage,
+                                  AllocationUnit.fraction,
+                                  null,
+                                  context: context,
+                                ),
+                              )
+                        : AppLocalizations.of(context)!.allocationsFundsShare(
+                            allocationValue(
+                              holding.allocationInPercentage,
+                              AllocationUnit.fraction,
+                              null,
+                              context: context,
+                            ),
+                          ),
                   ),
                 ],
               ),
@@ -403,14 +498,13 @@ class _EtfHoldingsState extends State<_EtfHoldings> {
               onPressed: () => setState(() => _showAll = !_showAll),
               child: Text(
                 _showAll
-                    ? 'Show fewer holdings'
-                    : 'Show all ${data.holdings.length} underlying holdings',
+                    ? AppLocalizations.of(context)!.allocationsFewerHoldings
+                    : AppLocalizations.of(context)!
+                          .allocationsAllHoldings(data.holdings.length),
               ),
             ),
           const SizedBox(height: 8),
-          const Text(
-            'Up to 50 underlying holdings are shown; ETF composition may be partial.',
-          ),
+          Text(AppLocalizations.of(context)!.allocationsEtfLimit),
         ],
       ),
     );

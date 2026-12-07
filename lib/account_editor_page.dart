@@ -1,3 +1,7 @@
+import 'l10n/generated/app_localizations.dart';
+import 'account_balance_l10n.dart';
+import 'account_balance_failure.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'account_management_service.dart';
@@ -38,6 +42,8 @@ class AccountEditorPage extends StatefulWidget {
 }
 
 class _AccountEditorPageState extends State<AccountEditorPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _notes = TextEditingController();
@@ -46,14 +52,17 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
   late final ActivitySessionLease _lease;
   late final EditableAccount? _original;
   late Future<AccountEditorOptions> _options;
-  String? _currency, _platformId, _error;
+  String? _currency, _platformId;
+  Object? _error;
   bool _writeBalance = false, _openingReview = false;
+  bool _validationShown = false;
+  Locale? _validationLocale;
   bool _cashEnabled = false,
       _cashAutomatic = true,
       _cashInclude = true,
       _cashLoading = false;
   CashSnapshot? _cashSnapshot;
-  String? _cashError;
+  AccountBalanceIssue? _cashError;
   bool get _editing => _original != null;
   bool get _valid =>
       mounted &&
@@ -89,6 +98,21 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    final changed = _validationLocale != null && _validationLocale != locale;
+    _validationLocale = locale;
+    if (changed && _validationShown) {
+      // FormField caches errorText; revalidate only presentation after a locale
+      // change. This does not open a review or perform any server request.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _form.currentState?.validate();
+      });
+    }
+  }
+
   Future<void> _loadCash() async {
     if (!_valid) return;
     setState(() => _cashLoading = true);
@@ -100,13 +124,16 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
           _cashSnapshot = s;
           _cashAutomatic = s.defaultUpdateCash;
           _cashInclude = s.includeCashInPortfolio;
-          _cashError = s.supportsPortfolioPreference ? null : 'This NG version does not expose all Cash preferences. Account metadata can be saved without changing Cash.';
+          _cashError = s.supportsPortfolioPreference
+              ? null
+              : AccountBalanceIssue.accountCashPreferencesUnsupported;
         });
       }
     } catch (_) {
       if (_valid) {
         setState(
-          () => _cashError = 'Cash preferences unavailable. Account metadata can be saved without changing Cash.',
+          () => _cashError =
+              AccountBalanceIssue.accountCashPreferencesUnavailable,
         );
       }
     } finally {
@@ -139,11 +166,9 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
   }
 
   Future<void> _review(AccountEditorOptions options) async {
-    if (!_valid ||
-        _openingReview ||
-        !(_form.currentState?.validate() ?? false)) {
-      return;
-    }
+    if (!_valid || _openingReview) return;
+    _validationShown = true;
+    if (!(_form.currentState?.validate() ?? false)) return;
     try {
       final request = AccountWriteRequest(
         cashSetup:
@@ -177,10 +202,10 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
       request.toJson(id: _original?.id);
       final selected = options.platforms.where((p) => p.id == _platformId);
       final platformName = _platformId == null
-          ? 'None'
+          ? null
           : selected.isNotEmpty
           ? selected.first.name
-          : _original?.platformName ?? 'Existing platform';
+          : _original?.platformName;
       setState(() {
         _error = null;
         _openingReview = true;
@@ -209,7 +234,7 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
         Navigator.of(context).pop(result);
       }
     } on FormatException catch (error) {
-      if (_valid) setState(() => _error = error.message);
+      if (_valid) setState(() => _error = error);
     } finally {
       if (mounted) setState(() => _openingReview = false);
     }
@@ -217,12 +242,12 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_editing ? 'Edit account' : 'New account')),
+    appBar: AppBar(
+      title: Text(_editing ? _l10n.accountEdit : _l10n.accountNew),
+    ),
     body: SafeArea(
       child: !_valid
-          ? const Center(
-              child: Text('Session expired. Return to the connection screen.'),
-            )
+          ? Center(child: Text(_l10n.commonSessionExpiredReturn))
           : FutureBuilder<AccountEditorOptions>(
               future: _options,
               builder: (context, snapshot) {
@@ -231,10 +256,10 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('Could not load currencies and platforms.'),
+                        Text(_l10n.accountOptionsFailed),
                         TextButton(
                           onPressed: () => setState(_loadOptions),
-                          child: const Text('Retry'),
+                          child: Text(_l10n.commonRetry),
                         ),
                       ],
                     ),
@@ -263,17 +288,20 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                       TextFormField(
                         key: const ValueKey('account-editor-name'),
                         controller: _name,
-                        decoration: const InputDecoration(labelText: 'Name'),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                        decoration: InputDecoration(
+                          labelText: _l10n.commonName,
+                        ),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? _l10n.commonRequired
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
                         key: const ValueKey('account-editor-currency'),
                         isExpanded: true,
                         initialValue: _currency,
-                        decoration: const InputDecoration(
-                          labelText: 'Currency',
+                        decoration: InputDecoration(
+                          labelText: _l10n.commonCurrency,
                         ),
                         items: [
                           for (final currency in currencies)
@@ -291,13 +319,13 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                         key: ValueKey('account-editor-platform-$_platformId'),
                         isExpanded: true,
                         initialValue: _platformId ?? '',
-                        decoration: const InputDecoration(
-                          labelText: 'Platform',
+                        decoration: InputDecoration(
+                          labelText: _l10n.commonPlatform,
                         ),
                         items: [
-                          const DropdownMenuItem(
+                          DropdownMenuItem(
                             value: '',
-                            child: Text('None'),
+                            child: Text(_l10n.commonNone),
                           ),
                           for (final platform in platforms)
                             DropdownMenuItem(
@@ -311,38 +339,36 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                             DropdownMenuItem(
                               value: _platformId,
                               child: Text(
-                                _original?.platformName ?? 'Existing platform',
+                                _original?.platformName ??
+                                    _l10n.accountExistingPlatform,
                               ),
                             ),
                         ],
                         onChanged: (v) =>
                             setState(() => _platformId = v == '' ? null : v),
                       ),
-                      if (missing)
-                        const Text(
-                          'The existing platform is not in the current catalog. It is preserved unless you change it.',
-                        ),
+                      if (missing) Text(_l10n.accountPlatformPreserved),
                       const SizedBox(height: 16),
                       TextFormField(
                         key: const ValueKey('account-editor-notes'),
                         controller: _notes,
                         maxLength: 2000,
                         maxLines: 3,
-                        decoration: const InputDecoration(labelText: 'Notes'),
+                        decoration: InputDecoration(
+                          labelText: _l10n.commonNotes,
+                        ),
                       ),
                       if (_editing && !_original!.managedCash)
                         CheckboxListTile(
                           key: const ValueKey('account-editor-update-balance'),
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Update current cash balance'),
+                          title: Text(_l10n.accountUpdateBalance),
                           value: _writeBalance,
                           onChanged: (v) =>
                               setState(() => _writeBalance = v == true),
                         ),
                       if (_original?.managedCash == true)
-                        const Text(
-                          'Managed Cash currency is fixed. Use Cash reconciliation to change its balance.',
-                        ),
+                        Text(_l10n.accountManagedCurrencyNotice),
                       if (!_editing || _writeBalance)
                         TextFormField(
                           key: const ValueKey('account-editor-balance'),
@@ -353,26 +379,24 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                           ),
                           decoration: InputDecoration(
                             labelText: _editing
-                                ? 'Cash balance for today'
-                                : 'Initial cash balance (optional)',
+                                ? _l10n.accountBalanceToday
+                                : _l10n.accountInitialBalance,
                           ),
                           validator: (v) =>
                               _editing && (v == null || v.trim().isEmpty)
-                              ? 'Required'
+                              ? _l10n.commonRequired
                               : null,
                         ),
                       if (!_editing || _writeBalance)
-                        const Text(
-                          'An entered balance is recorded for today in the account currency.',
-                        ),
+                        Text(_l10n.accountEnteredBalanceNotice),
                       if (widget.isGhostfolioNg && widget.canConfigureCash) ...[
-                        if (_cashLoading)
-                          const Text('Loading Cash preferences…'),
-                        if (_cashError != null) Text(_cashError!),
+                        if (_cashLoading) Text(_l10n.accountCashLoading),
+                        if (_cashError != null)
+                          Text(accountBalanceIssueText(_l10n, _cashError!)),
                         if (!_cashLoading && _cashError == null) ...[
                           SwitchListTile(
                             key: const ValueKey('account-enable-cash'),
-                            title: const Text('Enable Cash Management'),
+                            title: Text(_l10n.accountEnableCash),
                             value: _cashEnabled,
                             onChanged: _original?.managedCash == true
                                 ? null
@@ -381,27 +405,25 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                           if (_cashEnabled) ...[
                             SwitchListTile(
                               key: const ValueKey('account-auto-cash'),
-                              title: const Text('Always update cash balance'),
+                              title: Text(_l10n.accountAutomaticCash),
                               value: _cashAutomatic,
                               onChanged: (v) =>
                                   setState(() => _cashAutomatic = v),
                             ),
                             SwitchListTile(
                               key: const ValueKey('account-include-cash'),
-                              title: const Text('Include cash in portfolio'),
+                              title: Text(_l10n.accountIncludeCash),
                               value: _cashInclude,
                               onChanged: (v) =>
                                   setState(() => _cashInclude = v),
                             ),
-                            const Text(
-                              'Cash configuration is separate from saving account details. Existing balance history is preserved.',
-                            ),
+                            Text(_l10n.accountCashSeparateNotice),
                           ],
                         ],
                       ],
                       if (_error != null)
                         Text(
-                          _error!,
+                          localizedAccountBalanceFailure(_l10n, _error),
                           key: const ValueKey('account-editor-error'),
                         ),
                       const SizedBox(height: 24),
@@ -410,7 +432,7 @@ class _AccountEditorPageState extends State<AccountEditorPage> {
                         onPressed: _openingReview || _cashLoading
                             ? null
                             : () => _review(options),
-                        child: const Text('Review account'),
+                        child: Text(_l10n.accountReview),
                       ),
                     ],
                   ),

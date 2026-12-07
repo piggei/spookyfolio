@@ -1,3 +1,4 @@
+import 'package:spookyfolio/cash_review_models.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 
 import 'dart:convert';
@@ -253,7 +254,11 @@ void main() {
           tester,
           CashReviewPage(
             command: command,
-            rows: const {'Currency': 'EUR', 'Amount': '-99', 'Fee': '1.125'},
+            rows: const {
+              CashReviewField.currency: 'EUR',
+              CashReviewField.amount: '-99',
+              CashReviewField.fee: '1.125',
+            },
             serverUrl: accounts.server,
             jwt: 'jwt',
             lease: ActivitySessionLease(),

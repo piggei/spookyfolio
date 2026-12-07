@@ -24,8 +24,10 @@ class SpookyfolioAboutPage extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.aboutOpenRepositoryFailed,
+          content: Builder(
+            builder: (snackContext) => Text(
+              AppLocalizations.of(snackContext)!.aboutOpenRepositoryFailed,
+            ),
           ),
         ),
       );

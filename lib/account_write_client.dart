@@ -1,3 +1,5 @@
+import 'account_balance_failure.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +16,8 @@ class AccountWriteOutcomeUnknownException implements Exception {
 }
 
 class AccountWriteException implements Exception {
-  const AccountWriteException(this.message, {this.statusCode});
+  const AccountWriteException(this.message, {this.statusCode, this.issue});
+  final AccountBalanceIssue? issue;
   final String message;
   final int? statusCode;
   @override

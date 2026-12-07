@@ -1,3 +1,6 @@
+import 'localized_portfolio_labels.dart';
+import 'localized_portfolio_failure.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'activity_data_changes.dart';
 import 'aligned_price_rows.dart';
 import 'display_format.dart';
@@ -50,7 +53,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
   bool _refreshing = false;
   bool _gestureRefresh = false;
   bool _positionMissing = false;
-  String? _refreshError;
+  bool _refreshError = false;
 
   bool get _isCash =>
       widget.holding.symbol == widget.holding.name &&
@@ -86,7 +89,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
       _refreshRequest = null;
       _refreshing = false;
       _gestureRefresh = false;
-      _refreshError = null;
+      _refreshError = false;
       _positionMissing = false;
       _transactionsOpened = _tabs.index == 2;
       _load();
@@ -108,7 +111,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
     setState(() {
       _refreshing = true;
       _gestureRefresh = gesture;
-      _refreshError = null;
+      _refreshError = false;
     });
     late Future<void> request;
     request = _refreshData(revision).whenComplete(() {
@@ -191,7 +194,7 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
       });
     } catch (error) {
       if (mounted && revision == _contextRevision) {
-        setState(() => _refreshError = 'Could not refresh holding. Try again.');
+        setState(() => _refreshError = true);
       }
     }
   }
@@ -321,12 +324,13 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                 children: [
                   Text(
                     error is PortfolioApiException && error.statusCode == 404
-                        ? 'Additional details are not available for this holding.'
-                        : 'Could not load position details.',
+                        ? AppLocalizations.of(context)!
+                              .holdingDetailsUnavailable
+                        : AppLocalizations.of(context)!.holdingDetailsFailed,
                   ),
                   TextButton(
                     onPressed: () => setState(_load),
-                    child: const Text('Retry'),
+                    child: Text(AppLocalizations.of(context)!.commonRetry),
                   ),
                 ],
               ),
@@ -339,13 +343,14 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(18),
                     children: [
-                      const Text(
-                        'This position is no longer in the portfolio.',
-                      ),
-                      if (_refreshError != null) Text(_refreshError!),
+                      Text(AppLocalizations.of(context)!.holdingMissing),
+                      if (_refreshError)
+                        Text(
+                          AppLocalizations.of(context)!.holdingRefreshFailed,
+                        ),
                       TextButton(
                         onPressed: () => _refresh(gesture: false),
-                        child: const Text('Retry'),
+                        child: Text(AppLocalizations.of(context)!.commonRetry),
                       ),
                     ],
                   ),
@@ -355,15 +360,22 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                   children: [
                     if (_refreshing && !_gestureRefresh)
                       const LinearProgressIndicator(),
-                    if (_refreshError != null)
+                    if (_refreshError)
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            Expanded(child: Text(_refreshError!)),
+                            Expanded(
+                              child: Text(
+                                AppLocalizations.of(context)!
+                                    .holdingRefreshFailed,
+                              ),
+                            ),
                             TextButton(
                               onPressed: () => _refresh(gesture: false),
-                              child: const Text('Retry'),
+                              child: Text(
+                                AppLocalizations.of(context)!.commonRetry,
+                              ),
                             ),
                           ],
                         ),
@@ -380,24 +392,31 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                             padding: const EdgeInsets.all(18),
                             children: [
                               _Metric(
-                                'Current value',
+                                AppLocalizations.of(context)!
+                                    .holdingCurrentValue,
                                 _money(context, _holding.value, _baseCurrency),
                               ),
                               const SizedBox(height: 8),
                               _Metric(
-                                'Allocation',
+                                AppLocalizations.of(context)!.holdingAllocation,
                                 _percent(context, _holding.allocation),
                               ),
                               const SizedBox(height: 18),
                               Text(
-                                _isCash ? 'Cash balance' : 'Position details',
+                                _isCash
+                                    ? AppLocalizations.of(context)!
+                                          .accountCashBalance
+                                    : AppLocalizations.of(context)!
+                                          .holdingPositionDetails,
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 _isCash
-                                    ? 'Cash holdings do not have a market price or an average purchase price.'
-                                    : 'Detailed data are not available for this position.',
+                                    ? AppLocalizations.of(context)!
+                                          .holdingCashNoPrices
+                                    : AppLocalizations.of(context)!
+                                          .holdingPositionUnavailable,
                               ),
                             ],
                           ),
@@ -421,10 +440,11 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                               final error = snapshot.error;
                               if (error is PortfolioApiException &&
                                   error.statusCode == 404) {
-                                return const Padding(
-                                  padding: EdgeInsets.all(18),
+                                return Padding(
+                                  padding: const EdgeInsets.all(18),
                                   child: Text(
-                                    'Additional details are not available for this holding.',
+                                    AppLocalizations.of(context)!
+                                        .holdingDetailsUnavailable,
                                   ),
                                 );
                               }
@@ -432,11 +452,8 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                                 padding: const EdgeInsets.all(18),
                                 children: [
                                   Text(
-                                    error is PortfolioApiException
-                                        ? error.message
-                                        : error is FormatException
-                                        ? error.message
-                                        : 'Could not load position details.',
+                                    PortfolioDisplayFailure.from(error)
+                                        .message(AppLocalizations.of(context)!),
                                     style: TextStyle(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -448,7 +465,10 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                                     child: TextButton.icon(
                                       onPressed: () => _refresh(gesture: false),
                                       icon: const Icon(Icons.refresh),
-                                      label: const Text('Retry'),
+                                      label: Text(
+                                        AppLocalizations.of(context)!
+                                            .commonRetry,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -480,18 +500,21 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
                                   top: false,
                                   child: TabBar(
                                     controller: _tabs,
-                                    tabs: const [
+                                    tabs: [
                                       Tab(
-                                        text: 'Analysis',
-                                        icon: Icon(Icons.show_chart),
+                                        text: AppLocalizations.of(context)!
+                                            .holdingAnalysis,
+                                        icon: const Icon(Icons.show_chart),
                                       ),
                                       Tab(
-                                        text: 'Asset',
-                                        icon: Icon(Icons.info_outline),
+                                        text: AppLocalizations.of(context)!
+                                            .holdingAsset,
+                                        icon: const Icon(Icons.info_outline),
                                       ),
                                       Tab(
-                                        text: 'Activity',
-                                        icon: Icon(Icons.swap_horiz),
+                                        text: AppLocalizations.of(context)!
+                                            .navigationActivity,
+                                        icon: const Icon(Icons.swap_horiz),
                                       ),
                                     ],
                                   ),
@@ -526,33 +549,43 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
           const SizedBox(height: 18),
           if (item.history.isNotEmpty) ...[
             Text(
-              'Market price and average cost',
+              AppLocalizations.of(context)!.holdingPriceTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             HoldingPriceChart(points: item.history, currency: assetCurrency),
             const SizedBox(height: 22),
           ],
-          Text('Prices', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            AppLocalizations.of(context)!.holdingPrices,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 6),
           AlignedPriceRows(
             prices: {
-              'Market price': item.marketPrice,
-              'Average purchase price': item.averagePrice,
-              'Minimum price': item.marketPriceMin,
-              'Maximum price': item.marketPriceMax,
+              AppLocalizations.of(context)!.holdingMarketPrice:
+                  item.marketPrice,
+              AppLocalizations.of(context)!.holdingAveragePurchasePrice:
+                  item.averagePrice,
+              AppLocalizations.of(context)!.holdingMinimumPrice:
+                  item.marketPriceMin,
+              AppLocalizations.of(context)!.holdingMaximumPrice:
+                  item.marketPriceMax,
             },
             currency: assetCurrency,
           ),
           const Divider(height: 30),
           Text(
-            'Investment and returns',
+            AppLocalizations.of(context)!.holdingInvestmentReturns,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
-          _Line('Quantity', _quantity(context, item.quantity)),
           _Line(
-            'Invested incl. FX',
+            AppLocalizations.of(context)!.financialQuantity,
+            _quantity(context, item.quantity),
+          ),
+          _Line(
+            AppLocalizations.of(context)!.holdingInvestedFx,
             _money(
               context,
               item.investmentInBaseCurrencyWithCurrencyEffect,
@@ -560,11 +593,11 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
             ),
           ),
           _Line(
-            'Net performance',
+            AppLocalizations.of(context)!.portfolioNetPerformance,
             _money(context, item.netPerformance, _baseCurrency),
           ),
           _Line(
-            'Net performance incl. FX',
+            AppLocalizations.of(context)!.holdingNetPerformanceFx,
             _money(
               context,
               item.netPerformanceWithCurrencyEffect,
@@ -572,16 +605,19 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
             ),
           ),
           _Line(
-            'Return incl. FX',
+            AppLocalizations.of(context)!.portfolioReturnFx,
             _percent(context, item.netPerformancePercentWithCurrencyEffect),
           ),
-          _Line('Fees', _money(context, item.feeInBaseCurrency, _baseCurrency)),
           _Line(
-            'Dividends',
+            AppLocalizations.of(context)!.financialFees,
+            _money(context, item.feeInBaseCurrency, _baseCurrency),
+          ),
+          _Line(
+            AppLocalizations.of(context)!.financialDividends,
             _money(context, item.dividendInBaseCurrency, _baseCurrency),
           ),
           _Line(
-            'Dividend yield incl. FX',
+            AppLocalizations.of(context)!.holdingDividendYieldFx,
             _percent(context, item.dividendYieldPercentWithCurrencyEffect),
           ),
         ],
@@ -597,11 +633,14 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
         children: [
           Text(
-            'Asset information',
+            AppLocalizations.of(context)!.holdingAssetInformation,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
-          Text('Name', style: Theme.of(context).textTheme.labelMedium),
+          Text(
+            AppLocalizations.of(context)!.commonName,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
           const SizedBox(height: 4),
           Text(
             _holding.name,
@@ -609,30 +648,59 @@ class _HoldingDetailPageState extends State<HoldingDetailPage>
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const Divider(height: 24),
-          _Line('Symbol', widget.holding.symbol),
-          _Line('ISIN', item.isin ?? 'Not available'),
-          _Line('Asset currency', item.assetCurrency ?? 'Not available'),
-          _Line('Asset class', item.assetClass ?? 'Not available'),
-          _Line('Asset subclass', item.assetSubClass ?? 'Not available'),
           _Line(
-            'Data source',
-            item.dataSource ?? widget.holding.dataSource ?? 'Not available',
+            AppLocalizations.of(context)!.holdingSymbol,
+            widget.holding.symbol,
+          ),
+          _Line(
+            'ISIN',
+            item.isin ?? AppLocalizations.of(context)!.commonNotAvailable,
+          ),
+          _Line(
+            AppLocalizations.of(context)!.holdingAssetCurrency,
+            item.assetCurrency ??
+                AppLocalizations.of(context)!.commonNotAvailable,
+          ),
+          _Line(
+            AppLocalizations.of(context)!.holdingAssetClass,
+            item.assetClass == null
+                ? AppLocalizations.of(context)!.commonNotAvailable
+                : localizeAssetClass(
+                    AppLocalizations.of(context)!,
+                    item.assetClass!,
+                  ),
+          ),
+          _Line(
+            AppLocalizations.of(context)!.holdingAssetSubclass,
+            item.assetSubClass == null
+                ? AppLocalizations.of(context)!.commonNotAvailable
+                : localizeAssetSubclass(
+                    AppLocalizations.of(context)!,
+                    item.assetSubClass!,
+                  ),
+          ),
+          _Line(
+            AppLocalizations.of(context)!.holdingDataSource,
+            item.dataSource ??
+                widget.holding.dataSource ??
+                AppLocalizations.of(context)!.commonNotAvailable,
           ),
           const Divider(height: 30),
           Text(
-            'Activity summary',
+            AppLocalizations.of(context)!.holdingActivitySummary,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
           _Line(
-            'First activity',
+            AppLocalizations.of(context)!.holdingFirstActivity,
             item.dateOfFirstActivity == null
-                ? 'Not available'
+                ? AppLocalizations.of(context)!.commonNotAvailable
                 : _date(context, item.dateOfFirstActivity!),
           ),
           _Line(
-            'Transactions',
-            item.activitiesCount?.toString() ?? 'Not available',
+            AppLocalizations.of(context)!.financialTransactions,
+            item.activitiesCount?.toString() ??
+                AppLocalizations.of(context)!.commonNotAvailable,
           ),
         ],
       ),
@@ -673,11 +741,15 @@ class _ActivityTabState extends State<_ActivityTab>
   Widget build(BuildContext context) {
     super.build(context);
     if (!widget.enabled) {
-      return const Center(child: Text('Open Activity to load transactions.'));
+      return Center(
+        child: Text(AppLocalizations.of(context)!.holdingOpenActivity),
+      );
     }
     if (widget.dataSource == null || widget.dataSource!.isEmpty) {
-      return const Center(
-        child: Text('Transactions are unavailable for this asset.'),
+      return Center(
+        child: Text(
+          AppLocalizations.of(context)!.holdingTransactionsUnavailable,
+        ),
       );
     }
     return Padding(
@@ -708,9 +780,9 @@ class _SummaryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = [
-      ('Value', value),
-      ('Allocation', allocation),
-      ('Return', performance),
+      (AppLocalizations.of(context)!.financialValue, value),
+      (AppLocalizations.of(context)!.holdingAllocation, allocation),
+      (AppLocalizations.of(context)!.portfolioReturn, performance),
     ];
 
     final scheme = Theme.of(context).colorScheme;

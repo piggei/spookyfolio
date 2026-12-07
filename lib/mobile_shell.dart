@@ -1226,9 +1226,11 @@ class _MobileShellState extends State<MobileShell>
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                              AppLocalizations.of(context)!
-                                  .settingsThemeSaveFailed,
+                            content: Builder(
+                              builder: (snackContext) => Text(
+                                AppLocalizations.of(snackContext)!
+                                    .settingsThemeSaveFailed,
+                              ),
                             ),
                           ),
                         );

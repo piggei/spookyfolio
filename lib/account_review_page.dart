@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'account_balance_l10n.dart';
+import 'account_balance_failure.dart';
 import 'display_format.dart';
 import 'account_balance_color.dart';
 
@@ -11,6 +14,14 @@ import 'portfolio_client.dart';
 import 'cash_service.dart';
 import 'cash_client.dart';
 import 'cash_models.dart';
+
+class _AccountCashPreferenceUnavailable extends CashFailure {
+  const _AccountCashPreferenceUnavailable()
+    : super(
+        'This server does not expose the requested portfolio Cash preference. Account saved; configuration requires a compatible NG version.',
+        kind: CashFailureKind.invalidContext,
+      );
+}
 
 /// Preserve confirmed outcomes for AppBar/system Back, as for activity CREATE.
 class AccountReviewRoute extends MaterialPageRoute<AccountMutationResult> {
@@ -52,6 +63,8 @@ class AccountReviewPage extends StatefulWidget {
 }
 
 class AccountReviewPageState extends State<AccountReviewPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late final String _server;
   late final String _jwt;
   late final ActivitySessionLease _lease;
@@ -59,7 +72,8 @@ class AccountReviewPageState extends State<AccountReviewPage> {
   late final AccountWriteRequest? _request;
   late final String _operation;
   String _status = 'ready';
-  String? _error, _savedId;
+  Object? _error;
+  String? _savedId;
   bool _busy = false, _attempted = false;
   int _revision = 0;
   bool get _valid =>
@@ -169,57 +183,58 @@ class AccountReviewPageState extends State<AccountReviewPage> {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'failed';
-          _error = error.toString();
+          _error = error;
         });
       }
     } on AccountWriteOutcomeUnknownException catch (error) {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'unknown';
-          _error = error.message;
+          _error = error;
         });
       }
     } on AccountWriteException catch (error) {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'failed';
-          _error = error.message;
+          _error = error;
         });
       }
     } on CashFailure catch (error) {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'partial';
-          _error = error.message;
+          _error = error is _AccountCashPreferenceUnavailable
+              ? AccountBalanceIssue.accountCashPreferenceUnsupported
+              : error;
         });
       }
     } on CashUnsupported {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'partial';
-          _error = 'This server does not support NG Cash. The account was saved as legacy.';
+          _error = AccountBalanceIssue.accountCashUnsupported;
         });
       }
     } on PortfolioApiException {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'failed';
-          _error = 'Could not verify the current account. Refresh accounts before trying again.';
+          _error = AccountBalanceIssue.accountWriteVerifyFailed;
         });
       }
     } on FormatException {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'failed';
-          _error = 'The account data could not be verified. Refresh accounts before trying again.';
+          _error = AccountBalanceIssue.accountWriteVerifyFailed;
         });
       }
     } catch (_) {
       if (_valid && revision == _revision) {
         setState(() {
           _status = 'unknown';
-          _error =
-              'The result is uncertain. Refresh accounts before trying again.';
+          _error = AccountBalanceIssue.accountWriteUncertain;
         });
       }
     } finally {
@@ -261,9 +276,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
       }
     }
     if (!current.supportsPortfolioPreference) {
-      throw const CashFailure(
-        'This server does not expose the requested portfolio Cash preference. Account saved; configuration requires a compatible NG version.',
-      );
+      throw const _AccountCashPreferenceUnavailable();
     }
     final revision = recovering
         ? current.revision
@@ -300,7 +313,11 @@ class AccountReviewPageState extends State<AccountReviewPage> {
     } catch (e) {
       if (_valid) {
         setState(
-          () => _error = e is CashFailure ? e.message : 'Cash configuration is still incomplete. Reload the account before trying again.',
+          () => _error = e is _AccountCashPreferenceUnavailable
+              ? AccountBalanceIssue.accountCashPreferenceUnsupported
+              : e is CashFailure
+              ? e
+              : AccountBalanceIssue.accountCashIncomplete,
         );
       }
     } finally {
@@ -331,29 +348,41 @@ class AccountReviewPageState extends State<AccountReviewPage> {
     final request = _request;
     final original = _original;
     final cashSetup = request?.cashSetup;
+    final reviewedPlatformId = request != null
+        ? request.platformId
+        : original?.platformId;
+    final reviewedPlatformName =
+        widget.platformName ??
+        (reviewedPlatformId == null
+            ? _l10n.commonNone
+            : reviewedPlatformId == original?.platformId
+            ? original?.platformName ?? _l10n.accountExistingPlatform
+            : _l10n.accountExistingPlatform);
     final title = _delete
-        ? 'Delete account'
+        ? _l10n.accountDelete
         : _operation == 'update'
-        ? 'Review account changes'
-        : 'Review account';
+        ? _l10n.accountReviewChanges
+        : _l10n.accountReview;
     final message = !valid || _status == 'expired'
-        ? 'Session expired. Return to the connection screen.'
+        ? _l10n.commonSessionExpiredReturn
         : _blocked
         ? original!.activitiesCount == null
-              ? 'Could not verify linked activities. This account cannot be deleted.'
-              : 'This account contains ${original.activitiesCount} activities and cannot be deleted.'
+              ? _l10n.accountActivitiesUnverified
+              : _l10n.accountActivitiesBlockDeletion(original.activitiesCount!)
         : _status == 'partial'
-        ? 'Account saved ($_savedId). Cash configuration is incomplete. ${_error ?? 'Return to accounts or resume only the Cash configuration.'}'
+        ? _l10n.accountCashPartial(
+            _savedId!,
+            _error == null
+                ? _l10n.accountCashResumeNotice
+                : localizedAccountBalanceFailure(_l10n, _error),
+          )
         : _status == 'saving'
-        ? 'Saving. Please wait.'
+        ? _l10n.accountSaving
         : _status == 'completed'
-        ? (_delete
-              ? 'Account deleted successfully.'
-              : 'Account saved successfully.')
-        : _error ??
-              (_delete
-                  ? 'This account and its balance history will be permanently deleted.'
-                  : 'Account validated. Ready to save.');
+        ? (_delete ? _l10n.accountDeleted : _l10n.accountSaved)
+        : _error != null
+        ? localizedAccountBalanceFailure(_l10n, _error)
+        : (_delete ? _l10n.accountDeleteNotice : _l10n.accountValidated);
     final summary = valid
         ? Card(
             child: Padding(
@@ -365,30 +394,30 @@ class AccountReviewPageState extends State<AccountReviewPage> {
                     request?.name ?? original!.name,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  _row('Currency', request?.currency ?? original!.currency),
                   _row(
-                    'Platform',
-                    widget.platformName ?? original?.platformName ?? 'None',
+                    _l10n.commonCurrency,
+                    request?.currency ?? original!.currency,
                   ),
+                  _row(_l10n.commonPlatform, reviewedPlatformName),
                   _row(
-                    'Notes',
+                    _l10n.commonNotes,
                     (request != null ? request.comment : original?.comment) ??
-                        'None',
+                        _l10n.commonNone,
                   ),
                   _row(
-                    'Cash balance',
+                    _l10n.accountCashBalance,
                     request != null
                         ? request.balance == null
                               ? (_operation == 'update'
-                                    ? 'Unchanged'
-                                    : 'Not set')
+                                    ? _l10n.accountUnchanged
+                                    : _l10n.accountNotSet)
                               : DisplayFormat.of(context).money(
                                   request.balance,
                                   request.currency,
                                   detailed: true,
                                 )
                         : original!.balance == null
-                        ? 'Not available'
+                        ? _l10n.commonNotAvailable
                         : DisplayFormat.of(context).money(
                             original.balance,
                             original.currency,
@@ -400,36 +429,37 @@ class AccountReviewPageState extends State<AccountReviewPage> {
                     ),
                   ),
                   if (request?.balance != null)
-                    const Text('The cash balance will be recorded for today.'),
+                    Text(_l10n.accountBalanceTodayNotice),
                   if (_operation == 'update' &&
                       request!.currency != original!.currency)
-                    const Text(
-                      'Changing currency does not convert existing balances or activities.',
-                    ),
+                    Text(_l10n.accountCurrencyChangeNotice),
                   if (cashSetup != null) ...[
                     _row(
-                      'Enable Cash Management',
-                      cashSetup.enabled ? 'Yes' : 'No',
+                      _l10n.accountEnableCash,
+                      cashSetup.enabled ? _l10n.commonYes : _l10n.commonNo,
                     ),
                     if (cashSetup.enabled) ...[
                       _row(
-                        'Always update cash balance',
-                        cashSetup.defaultUpdateCash ? 'Yes' : 'No',
+                        _l10n.accountAutomaticCash,
+                        cashSetup.defaultUpdateCash
+                            ? _l10n.commonYes
+                            : _l10n.commonNo,
                       ),
                       _row(
-                        'Include cash in portfolio',
-                        cashSetup.includeCashInPortfolio ? 'Yes' : 'No',
+                        _l10n.accountIncludeCash,
+                        cashSetup.includeCashInPortfolio
+                            ? _l10n.commonYes
+                            : _l10n.commonNo,
                       ),
                     ],
                   ],
                   if (_delete && _original!.managedCash)
-                    const Text(
-                      'The Cash journal and reconciliations will also be removed if the server permits deletion. Linked transfers may prevent it.',
-                    ),
+                    Text(_l10n.accountCashDeleteNotice),
                   if (_delete)
                     _row(
-                      'Activities',
-                      original!.activitiesCount?.toString() ?? 'Not available',
+                      _l10n.financialTransactions,
+                      original!.activitiesCount?.toString() ??
+                          _l10n.commonNotAvailable,
                     ),
                 ],
               ),
@@ -441,7 +471,9 @@ class AccountReviewPageState extends State<AccountReviewPage> {
         ? OutlinedButton(
             key: const ValueKey('account-review-back'),
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(_delete ? 'Back to account' : 'Back to editor'),
+            child: Text(
+              _delete ? _l10n.accountBackToAccount : _l10n.commonBackToEditor,
+            ),
           )
         : null;
     final Widget? action;
@@ -454,7 +486,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
                 backgroundColor: Theme.of(context).colorScheme.error,
               )
             : null,
-        child: Text(_delete ? 'Delete account' : 'Save account'),
+        child: Text(_delete ? _l10n.accountDelete : _l10n.accountSave),
       );
     } else if (valid && _status == 'completed') {
       action = FilledButton(
@@ -466,7 +498,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
             name: request?.name ?? original?.name,
           ),
         ),
-        child: const Text('Done'),
+        child: Text(_l10n.commonDone),
       );
     } else if (valid && (_status == 'unknown' || _status == 'partial')) {
       action = FilledButton(
@@ -474,7 +506,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
         onPressed: () => Navigator.of(context).pop(
           AccountMutationResult(_savedId ?? original?.id ?? '', 'reconcile'),
         ),
-        child: const Text('Return to accounts'),
+        child: Text(_l10n.accountReturnToAccounts),
       );
     } else {
       action = null;
@@ -488,7 +520,7 @@ class AccountReviewPageState extends State<AccountReviewPage> {
           OutlinedButton(
             key: const ValueKey('account-cash-resume'),
             onPressed: _resumeCash,
-            child: const Text('Resume Cash configuration'),
+            child: Text(_l10n.accountResumeCash),
           ),
       ],
     );

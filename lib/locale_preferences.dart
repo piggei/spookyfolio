@@ -73,8 +73,11 @@ class LocalePreferences extends StatelessWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          AppLocalizations.of(context)!.preferencesSaveFailed,
+                        content: Builder(
+                          builder: (snackContext) => Text(
+                            AppLocalizations.of(snackContext)!
+                                .preferencesSaveFailed,
+                          ),
                         ),
                       ),
                     );
@@ -106,8 +109,11 @@ class LocalePreferences extends StatelessWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          AppLocalizations.of(context)!.preferencesSaveFailed,
+                        content: Builder(
+                          builder: (snackContext) => Text(
+                            AppLocalizations.of(snackContext)!
+                                .preferencesSaveFailed,
+                          ),
                         ),
                       ),
                     );

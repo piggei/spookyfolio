@@ -587,7 +587,7 @@ void main() {
       failed.completeError(const PortfolioApiException('Offline'));
       await tester.pumpAndSettle();
       expect(find.byType(RefreshProgressIndicator), findsNothing);
-      expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('Unable to load holding transactions.'), findsOneWidget);
       api.pendingActivities = null;
       api.marker = 'Recovered transaction';
       api.count = 1;

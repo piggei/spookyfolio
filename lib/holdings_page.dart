@@ -46,14 +46,13 @@ class HoldingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (accountFiltered)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Asset detail is portfolio-wide and unavailable in account view.',
+              AppLocalizations.of(context)!.holdingAccountViewUnavailable,
             ),
           ),
-        if (sorted.isEmpty)
-          const Text('No holdings yet. Add transactions in Ghostfolio.'),
+        if (sorted.isEmpty) Text(AppLocalizations.of(context)!.holdingEmpty),
         for (final holding in sorted)
           Card(
             child: ListTile(
@@ -65,7 +64,11 @@ class HoldingsPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(holding.symbol),
-                  Text('Allocation: ${_percent(context, holding.allocation)}'),
+                  Text(
+                    AppLocalizations.of(context)!.holdingAllocationValue(
+                      _percent(context, holding.allocation),
+                    ),
+                  ),
                 ],
               ),
               trailing: Row(
@@ -152,9 +155,9 @@ class AllocationDonut extends StatelessWidget {
         sum >= 0.995 &&
         sum <= 1.005;
     if (valid.isEmpty || sum > 1.005) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
-        child: Text('Allocation data are not available or inconsistent.'),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Text(AppLocalizations.of(context)!.holdingAllocationInvalid),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -253,7 +256,7 @@ class AllocationDonut extends StatelessWidget {
         if (!complete) ...[
           const SizedBox(height: 10),
           Text(
-            'Allocation is incomplete: the chart only shows percentages provided by Ghostfolio.',
+            AppLocalizations.of(context)!.holdingAllocationIncomplete,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

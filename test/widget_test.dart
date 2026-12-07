@@ -30,9 +30,13 @@ void main() {
 
       expect(image.image, isA<AssetImage>());
       expect((image.image as AssetImage).assetName, expectedAsset);
-      expect(image.width, 200);
-      expect(image.height, 200);
+      expect(image.width, image.height);
       expect(image.fit, BoxFit.contain);
+      final frame = tester.getRect(
+        find.byKey(const ValueKey('connection-branding-frame')),
+      );
+      expect(frame.width, frame.height);
+      expect(frame.width, lessThan(image.width!));
     });
   }
 
