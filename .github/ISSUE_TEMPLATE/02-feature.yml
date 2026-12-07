@@ -1,0 +1,55 @@
+name: Feature request
+description: Propose a specific improvement to Spookyfolio.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues and discussions before submitting.
+        Do not include access tokens, authentication responses, private server addresses, signing keys or personal financial data in text, logs or screenshots.
+        For security vulnerabilities, contact the maintainer privately instead of posting details here.
+  - type: markdown
+    attributes:
+      value: |
+        For open-ended ideas or brainstorming, use [GitHub Discussions](https://github.com/piggei/spookyfolio/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem or use case"
+      description: "What are you trying to accomplish, and what is missing today?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed improvement"
+      description: "Describe the desired behavior and how it would help."
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: "Ghostfolio backend"
+      description: "Select the backend you use, if applicable."
+      options:
+        - Ghostfolio Cloud
+        - Self-hosted Ghostfolio
+        - Ghostfolio-NG
+        - Not applicable / unsure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives and additional context"
+      description: "Optional examples, alternative approaches or redacted mockups."
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and discussions and removed sensitive information.
+          required: true
