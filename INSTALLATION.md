@@ -10,7 +10,8 @@ The Android application is distributed directly through GitHub Releases, allowin
 
 | Method | Recommended for |
 |---|---|
-| Direct APK download | Most Android users |
+| Direct APK download | Manual installation |
+| Obtainium | Recommended for ongoing update management |
 | ADB installation | Advanced users and developers |
 | Build from source | Developers and contributors |
 
@@ -33,7 +34,27 @@ Always download Spookyfolio from the official GitHub repository. Avoid APK files
 
 The source code archives listed under GitHub Releases are intended for developers and cannot be installed directly as Android applications.
 
-## 2. Install using ADB
+## 2. Install and update using Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) is an independent open-source Android application that checks for releases and installs updates directly from their original sources. It uses the same official Spookyfolio APKs from GitHub Releases; no separate APK distribution channel is involved.
+
+[<img src="docs/images/badge_obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.piggei.spookyfolio%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpiggei%252Fspookyfolio%2522%252C%2522author%2522%253A%2522piggei%2522%252C%2522name%2522%253A%2522Spookyfolio%2522%257D)
+
+1. Install Obtainium from its [official releases](https://github.com/ImranR98/Obtainium/releases).
+2. On your Android device, tap the badge above and confirm the configuration import in Obtainium.
+3. Allow Obtainium to install applications if Android requests permission.
+4. Install Spookyfolio, or let Obtainium recognize your existing release installation.
+5. Use Obtainium to check for and install subsequent stable updates.
+
+Alternatively, open **Add App** in Obtainium and enter:
+
+`https://github.com/piggei/spookyfolio`
+
+Keep prereleases excluded. The default GitHub source settings recognized the universal APK and the existing Spookyfolio 0.4.0 installation in device testing. An actual upgrade to a subsequent release has not yet been qualified.
+
+If the badge does not open Obtainium, use the manual URL method above. The badge uses the [documented Obtainium redirect](https://wiki.obtainium.imranr.dev/deep_links/); it does not silently install the application.
+
+## 3. Install using ADB
 
 Android Debug Bridge (ADB) allows you to install or update Spookyfolio from a computer connected to your Android device.
 
@@ -88,9 +109,9 @@ On Windows, if ADB is not available in your PATH, run these commands from the Pl
 
 For additional information, see the official [Android Debug Bridge documentation](https://developer.android.com/tools/adb).
 
-## 3. Updating Spookyfolio
+## 4. Updating Spookyfolio
 
-Since Spookyfolio is distributed independently of Google Play, updates must be obtained through the project's GitHub Releases page.
+Since Spookyfolio is distributed independently of Google Play, updates are obtained from the project's GitHub Releases, either manually or through Obtainium.
 
 To update an existing installation:
 
@@ -98,7 +119,7 @@ To update an existing installation:
 2. Open the APK on your device.
 3. Confirm the update.
 
-Alternatively, use ADB:
+Alternatively, use Obtainium to check for and install the update, or use ADB:
 
 ```sh
 adb install -r spookyfolio.apk
@@ -114,7 +135,7 @@ If Android reports a signing certificate mismatch, make sure that both installat
 
 Read the release notes before installing a new version, especially when upgrading from a development build.
 
-## 4. Building from source
+## 5. Building from source
 
 Spookyfolio is open source. Developers and contributors can build the application independently.
 
@@ -180,7 +201,7 @@ Debug builds are intended for development and testing, not regular distribution.
 
 See the [Flutter Android deployment documentation](https://docs.flutter.dev/deployment/android) for additional information about building and signing Android applications.
 
-## 5. Initial configuration
+## 6. Initial configuration
 
 Spookyfolio is a mobile client and requires access to a compatible Ghostfolio server.
 
@@ -201,7 +222,7 @@ Ghostfolio-NG-specific features are available when supported by the connected ba
 
 Spookyfolio communicates directly with your configured server through its REST API. Installing Spookyfolio does not install or replace the Ghostfolio backend.
 
-## 6. Security and download integrity
+## 7. Security and download integrity
 
 Spookyfolio interacts with sensitive financial information. Users should take appropriate precautions when installing and configuring the application.
 
@@ -237,7 +258,7 @@ Compare the resulting checksum with the value published for that exact release a
 
 Spookyfolio is an independent open-source project and has not undergone a comprehensive independent security audit.
 
-## 7. Other platforms and distribution channels
+## 8. Other platforms and distribution channels
 
 Android is currently the primary supported and tested mobile platform.
 
@@ -245,9 +266,9 @@ Although Spookyfolio is developed with Flutter, support for other platforms shou
 
 In particular, iOS builds have not been qualified as part of the Android development milestones.
 
-The official distribution channel for Android APKs is GitHub Releases.
+The official distribution channel for Android APKs is GitHub Releases. Obtainium is an optional installation and update manager for those same APKs.
 
-## 8. Why Spookyfolio is not on Google Play
+## 9. Why Spookyfolio is not on Google Play
 
 Spookyfolio is an independently developed open-source application.
 
@@ -259,12 +280,13 @@ A Google Play account is not required to install or use Spookyfolio.
 
 New versions, release notes, source code and project announcements are available through the official GitHub repository.
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Problem | Suggested action |
 |---|---|
 | Android blocks APK installation | Check the installation permission for the browser or file manager. |
 | App not installed | Verify Android compatibility and the integrity of the downloaded APK. |
+| Obtainium does not open from the badge | Open Add App in Obtainium and paste the official repository URL. |
 | Update fails | Check application signing compatibility and version information. |
 | ADB reports an unauthorized device | Unlock the device and authorize the debugging connection. |
 | ADB does not detect the device | Check USB debugging, the cable and any required USB drivers. |
