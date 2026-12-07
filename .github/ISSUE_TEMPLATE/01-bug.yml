@@ -1,0 +1,80 @@
+name: Bug report
+description: Report a reproducible problem in Spookyfolio.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues and discussions before submitting.
+        Do not include access tokens, authentication responses, private server addresses, signing keys or personal financial data in text, logs or screenshots.
+        For security vulnerabilities, contact the maintainer privately instead of posting details here.
+  - type: input
+    id: app-version
+    attributes:
+      label: "Spookyfolio version and build"
+      description: "Find the version and build number in the app header or About screen."
+      placeholder: "e.g. 0.4.0 - 38"
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: "Ghostfolio backend"
+      description: "Select the backend you use, if applicable."
+      options:
+        - Ghostfolio Cloud
+        - Self-hosted Ghostfolio
+        - Ghostfolio-NG
+        - Not applicable / unsure
+    validations:
+      required: true
+  - type: input
+    id: backend-version
+    attributes:
+      label: "Backend version"
+      description: "Provide the Ghostfolio or Ghostfolio-NG version if known."
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: "Device and operating system"
+      description: "Android version and device model, or other platform if testing a source build."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Include the screen, actions and relevant settings or filters. Use anonymized example data."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected behavior"
+      description: "What should happen?"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Actual behavior"
+      description: "What happened instead? Include sanitized errors if available."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Additional context"
+      description: "Optional redacted screenshots, logs or a comparison with the Ghostfolio web interface."
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and discussions and removed sensitive information.
+          required: true

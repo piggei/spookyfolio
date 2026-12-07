@@ -1,5 +1,7 @@
 # Spookyfolio
 
+<img src="docs/images/spookyfolio-banner.webp" alt="Spookyfolio — mobile companion for Ghostfolio, with portfolio charts, holdings, activity, accounts and direct Android downloads" width="100%">
+
 Spookyfolio is a native Flutter mobile client for [Ghostfolio](https://github.com/ghostfolio/ghostfolio), designed to connect directly to the REST API rather than embed the web interface.
 
 The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-NG through native REST integration. Standard Ghostfolio capabilities are kept separate from Ghostfolio-NG-specific extensions.
@@ -7,6 +9,46 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
 > **Status:** version `0.4.0+38` release candidate. The integrated Goals development candidate passed all 1,464 automated Flutter tests, including 168 new tests, static analysis and formatting checks. The project owner accepted the ARM64 debug candidate on standard Ghostfolio and Ghostfolio-NG, including financial comparisons with the NG web application. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+
+## Download and installation
+
+Spookyfolio for Android is distributed directly through [GitHub Releases](https://github.com/piggei/spookyfolio/releases).
+
+**Spookyfolio is not available on Google Play and will not be published there.**
+
+[<img src="docs/images/badge_github.svg" alt="Download from GitHub Releases" height="48">](https://github.com/piggei/spookyfolio/releases) [<img src="docs/images/badge_obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.piggei.spookyfolio%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpiggei%252Fspookyfolio%2522%252C%2522author%2522%253A%2522piggei%2522%252C%2522name%2522%253A%2522Spookyfolio%2522%257D)
+
+Download the APK manually or use [Obtainium](https://github.com/ImranR98/Obtainium) to track and install updates directly from the same GitHub releases. The Obtainium badge imports the Spookyfolio configuration after your confirmation.
+
+For APK installation, Obtainium, ADB, updates and building from source, see the [Installation Guide](INSTALLATION.md).
+
+## Screenshots
+
+Spookyfolio 0.4.0 with a demonstration portfolio in dark and light mode.
+Select any screenshot to view it at full resolution.
+
+<table>
+  <tr>
+    <th>Portfolio Overview</th>
+    <th>Allocations</th>
+    <th>Holdings</th>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/images/screenshots/overview-dark.webp"><img src="docs/images/screenshots/overview-dark.webp" alt="Portfolio overview in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/allocations-dark.webp"><img src="docs/images/screenshots/allocations-dark.webp" alt="Portfolio allocations in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/holdings-dark.webp"><img src="docs/images/screenshots/holdings-dark.webp" alt="Holdings in dark mode" width="230"></a></td>
+  </tr>
+  <tr>
+    <th>Holdings</th>
+    <th>Activity</th>
+    <th>Accounts</th>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/images/screenshots/holdings-light.webp"><img src="docs/images/screenshots/holdings-light.webp" alt="Holdings in light mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/activity-light.webp"><img src="docs/images/screenshots/activity-light.webp" alt="Activity in light mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/accounts-light.webp"><img src="docs/images/screenshots/accounts-light.webp" alt="Accounts in light mode" width="230"></a></td>
+  </tr>
+</table>
 
 ## Implemented features
 
@@ -47,6 +89,16 @@ A bottom Material 3 `NavigationBar` shows icons and labels for the active sectio
 
 Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, and NG Goals adds a fifteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
+## Community & Discussions
+
+Join the [Spookyfolio community](https://github.com/piggei/spookyfolio/discussions) to ask questions, share experiences, suggest ideas or discuss translations.
+
+- [Welcome to Spookyfolio](https://github.com/piggei/spookyfolio/discussions/22): introduce yourself and share your feedback.
+- [Open an issue](https://github.com/piggei/spookyfolio/issues/new/choose): report a reproducible bug, request a specific feature or suggest a translation improvement.
+- [Contributing guidelines](CONTRIBUTING.md): learn how to contribute safely.
+
+Please search existing issues and discussions first, and redact private server addresses, credentials and personal financial information before sharing screenshots or diagnostic information.
+
 ## Development prerequisites
 
 - Flutter SDK compatible with the constraints in `pubspec.yaml`.
@@ -76,6 +128,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 
 ## Documentation
 
+- [Installation Guide](INSTALLATION.md): APK downloads, Obtainium, installation methods, updates and building from source.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
 - [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
