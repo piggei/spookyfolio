@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** version `0.4.0+38` release candidate. The integrated Goals development candidate passed all 1,464 automated Flutter tests, including 168 new tests, static analysis and formatting checks. The project owner accepted the ARM64 debug candidate on standard Ghostfolio and Ghostfolio-NG, including financial comparisons with the NG web application. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** source version `0.5.0+39`, with localization in 14 languages and an improved connection screen. Automated checks and Android debug device acceptance have completed. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published APKs; signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Download and installation
 
@@ -64,7 +64,8 @@ Select any screenshot to view it at full resolution.
 - NG Cash journals, manual operations, preferences, reconciliations and atomic server-side transfers.
 - Read-only Ghostfolio-NG portfolio Goals, including actual versus target allocations, tolerance, allocation drift and independent account selection. See [Portfolio Goals](docs/portfolio-goals.md).
 - Coordinated refresh after confirmed activity mutations and verified financial context changes.
-- Regional financial formatting with preserved original currency units and write precision.
+- Application localization in 14 languages, with persisted preferences available before login and in Settings.
+- Regional number and date formatting independent of interface language, with preserved original currency units and write precision.
 - Ghostfolio-NG-specific tax support and explicit negative Cash balance confirmation when required by the backend.
 - Shared account selection and server-side filtering for portfolio values, performance and Activity.
 - System, light and dark appearance preferences, an About page and theme-aware native Android splash branding.
@@ -74,6 +75,12 @@ Financial values and the displayed performance calculation method come from Ghos
 Financial values remain server-owned; unavailable values are not replaced with invented zeros. NG Goals calculates allocation comparisons locally from server-provided valuations and the configured target profile. Holding details are portfolio-wide and are disabled while an account filter is active.
 
 Advanced ROI / ROAI / PnL analysis and additional Ghostfolio-NG-specific functionality remain future work. See the [Roadmap](docs/roadmap.md) for priorities.
+
+## Language and regional format
+
+Choose the interface language and regional number/date format independently on the initial connection screen or in **Settings → Preferences**. Both may follow the device settings, and explicit choices are saved locally. Supported languages are English, Italian, Catalan, German, Spanish, French, Japanese, Korean, Dutch, Polish, Portuguese, Turkish, Ukrainian and Chinese. Unsupported device languages fall back to English.
+
+Changing language preserves the current session, navigation, loaded views, filters, editor contents and confirmation state. Custom names and notes retain their original text. Formatting preferences do not convert currencies or change submitted financial values.
 
 ## Current navigation
 
@@ -130,6 +137,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 
 - [Installation Guide](INSTALLATION.md): APK downloads, Obtainium, installation methods, updates and building from source.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
 - [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
 - [Release notes for 0.3.0](docs/releases/0.3.0.md): new features, improvements and known limitations.

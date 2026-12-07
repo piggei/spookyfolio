@@ -1,6 +1,28 @@
 # Changelog
 
-## 0.4.0+38 — release candidate
+## 0.5.0+39
+
+### Application localization
+
+- Complete application-owned text in 14 languages, including account, holding, balance, activity, Ghostfolio-NG Cash, Goals and allocation workflows.
+- Persist interface-language and regional-format preferences independently, available before login and in Settings.
+- Translate visible validation, errors, confirmations and known taxonomy/geographic labels in the current language.
+- Preserve session and navigation state, loaded data, filters, editor input, write locks and confirmation safeguards during language changes.
+- Preserve financial calculations, currency units, original write precision, API values and user-authored names and notes.
+
+### Connection screen
+
+- Move the centered logo and form higher on smaller screens and bring verification progress, results and Continue into view automatically.
+- Dismiss the keyboard when verification starts; retain manual scrolling, entered data and the current inspection across language changes.
+
+### Development validation
+
+- Localization generation, catalog checks, static analysis, formatting and automated regressions passed; the final connection-screen adjustment passed targeted regressions.
+- Android debug builds succeeded and the project owner accepted the final candidate on a handset, including layout, scrolling and translations.
+- Signed universal APK qualification and upgrade acceptance are separate release steps.
+- See the [0.5.0 release notes](docs/releases/0.5.0.md).
+
+## 0.4.0+38 — published
 
 ### Ghostfolio-NG Portfolio Goals
 
