@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+
 import 'display_format.dart';
 
 import 'dart:math' as math;
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 
 import 'portfolio_allocations.dart';
+import 'localized_portfolio_labels.dart';
 
 String allocationValue(
   double? value,
@@ -13,28 +16,48 @@ String allocationValue(
   String? currency, {
   BuildContext? context,
 }) {
-  if (value == null) return 'Unavailable';
+  final l10n = context == null
+      ? lookupAppLocalizations(const Locale('en'))
+      : AppLocalizations.of(context)!;
+  if (value == null) return l10n.allocationUnavailable;
   final format = context == null
       ? DisplayFormat(WidgetsBinding.instance.platformDispatcher.locale)
       : DisplayFormat.of(context);
   if (unit == AllocationUnit.fraction) return format.percent(value);
   return format.money(
     value,
-    currency == null || currency.isEmpty ? '(currency unavailable)' : currency,
+    currency == null || currency.isEmpty
+        ? l10n.allocationCurrencyMissing
+        : currency,
   );
 }
 
-String allocationLabel(AllocationBucket bucket) => switch (bucket.label) {
-  unknownAllocation => 'Unknown / unclassified',
-  'developedMarkets' => 'Developed markets',
-  'emergingMarkets' => 'Emerging markets',
-  'otherMarkets' => 'Other markets',
-  'asiaPacific' => 'Asia-Pacific',
-  'northAmerica' => 'North America',
-  'europe' => 'Europe',
-  'japan' => 'Japan',
-  _ => bucket.label,
-};
+String allocationLabel(
+  AllocationBucket bucket, {
+  AppLocalizations? l10n,
+  String? category,
+  bool subclass = false,
+}) {
+  final messages = l10n ?? lookupAppLocalizations(const Locale('en'));
+  if (bucket.id == unknownAllocation && bucket.label == unknownAllocation) {
+    return messages.allocationUnknown;
+  }
+  return switch (category) {
+    'asset-class' =>
+      subclass
+          ? localizeAssetSubclass(messages, bucket.id, fallback: bucket.label)
+          : localizeAssetClass(messages, bucket.id, fallback: bucket.label),
+    'sector' => localizeSector(messages, bucket.id, fallback: bucket.label),
+    'continent' => localizeContinent(
+      messages,
+      bucket.id,
+      fallback: bucket.label,
+    ),
+    'market' => localizeMarket(messages, bucket.id, fallback: bucket.label),
+    'country' => localizeCountry(messages, bucket.id, fallback: bucket.label),
+    _ => bucket.label,
+  };
+}
 
 class AllocationPanel extends StatelessWidget {
   const AllocationPanel({
@@ -78,23 +101,33 @@ class AllocationStatus extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (!data.isAvailable)
-        const Text('This breakdown is unavailable from the server.')
+        Text(AppLocalizations.of(context)!.allocationBreakdownUnavailable)
       else ...[
         if (data.hasIncompleteClassifications)
-          const Text(
-            'Incomplete or overlapping classification weights. A complete total is unavailable.',
-          ),
+          Text(AppLocalizations.of(context)!.allocationIncompleteWeights),
         if (data.hasUnavailableValues)
-          const Text(
-            'Some category values are unavailable. Missing values are not counted as zero.',
-          ),
+          Text(AppLocalizations.of(context)!.allocationValuesMissing),
         if (data.buckets.isNotEmpty && data.total != null)
           Text(
-            'Total exposure: ${allocationValue(data.total, data.unit, currency, context: context)}',
+            AppLocalizations.of(context)!.allocationTotalExposure(
+              allocationValue(
+                data.total,
+                data.unit,
+                currency,
+                context: context,
+              ),
+            ),
           ),
         if (data.hasIncompleteClassifications && data.bucketTotal != null)
           Text(
-            'Displayed bucket sum: ${allocationValue(data.bucketTotal, data.unit, currency, context: context)}. This is not a complete allocation.',
+            AppLocalizations.of(context)!.allocationBucketSum(
+              allocationValue(
+                data.bucketTotal,
+                data.unit,
+                currency,
+                context: context,
+              ),
+            ),
           ),
       ],
     ],
@@ -123,53 +156,62 @@ class AllocationChart extends StatefulWidget {
 class _AllocationChartState extends State<AllocationChart> {
   bool _showAll = false;
 
-  Future<void> _inspect(AllocationBucket bucket) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              allocationLabel(bucket),
-              style: Theme.of(context).textTheme.titleLarge,
+  Future<void> _inspect(AllocationBucket bucket, {bool nested = false}) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  allocationLabel(
+                    bucket,
+                    l10n: AppLocalizations.of(context)!,
+                    category: widget.id,
+                    subclass: nested,
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                SelectableText(
+                  allocationValue(
+                    bucket.value,
+                    widget.data.unit,
+                    widget.currency,
+                    context: context,
+                  ),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  AppLocalizations.of(context)!.allocationIdentifier(bucket.id),
+                ),
+                if (bucket.dataSources.isNotEmpty)
+                  Text(
+                    AppLocalizations.of(context)!
+                        .allocationDataSources(bucket.dataSources.join(', ')),
+                  ),
+                if (bucket.dataSources.length > 1)
+                  Text(AppLocalizations.of(context)!.allocationCombinedSymbol),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(AppLocalizations.of(context)!.allocationClose),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            SelectableText(
-              allocationValue(
-                bucket.value,
-                widget.data.unit,
-                widget.currency,
-                context: context,
-              ),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 12),
-            Text('Identifier: ${bucket.id}'),
-            if (bucket.dataSources.isNotEmpty)
-              Text('Data sources: ${bucket.dataSources.join(', ')}'),
-            if (bucket.dataSources.length > 1)
-              const Text(
-                'Combined exposure for this exact symbol across data sources.',
-              ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   Widget _entry(AllocationBucket bucket, {bool nested = false}) {
     final color = _bucketColor(Theme.of(context).colorScheme, bucket);
     final description =
-        '${allocationLabel(bucket)}, ${allocationValue(bucket.value, widget.data.unit, widget.currency, context: context)}';
+        '${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: widget.id, subclass: nested)}, ${allocationValue(bucket.value, widget.data.unit, widget.currency, context: context)}';
     return Padding(
       padding: EdgeInsets.only(left: nested ? 16 : 0, top: 4, bottom: 4),
       child: Column(
@@ -179,10 +221,10 @@ class _AllocationChartState extends State<AllocationChart> {
             button: true,
             label: description,
             excludeSemantics: true,
-            onTap: () => _inspect(bucket),
+            onTap: () => _inspect(bucket, nested: nested),
             child: InkWell(
               key: ValueKey('allocation-row-${widget.id}-${bucket.id}'),
-              onTap: () => _inspect(bucket),
+              onTap: () => _inspect(bucket, nested: nested),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -198,7 +240,12 @@ class _AllocationChartState extends State<AllocationChart> {
                         ),
                         Expanded(
                           child: Text(
-                            allocationLabel(bucket),
+                            allocationLabel(
+                              bucket,
+                              l10n: AppLocalizations.of(context)!,
+                              category: widget.id,
+                              subclass: nested,
+                            ),
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                         ),
@@ -234,7 +281,10 @@ class _AllocationChartState extends State<AllocationChart> {
               key: PageStorageKey(
                 'allocation-subclasses-${widget.id}-${bucket.id}',
               ),
-              title: Text('Subclasses (${bucket.children.length})'),
+              title: Text(
+                AppLocalizations.of(context)!
+                    .allocationSubclasses(bucket.children.length),
+              ),
               tilePadding: const EdgeInsets.only(left: 16),
               children: [
                 for (final child in bucket.children)
@@ -258,11 +308,15 @@ class _AllocationChartState extends State<AllocationChart> {
         children: [
           if (data.basis != AllocationBasis.portfolio) ...[
             Text(switch (data.basis) {
-              AllocationBasis.nonCashHoldings => 'Excludes cash',
-              AllocationBasis.serverMarkets =>
-                'Server-reported market classification',
-              AllocationBasis.fundsWithComposition =>
-                'Funds with available composition',
+              AllocationBasis.nonCashHoldings => AppLocalizations.of(
+                context,
+              )!.allocationExcludesCash,
+              AllocationBasis.serverMarkets => AppLocalizations.of(
+                context,
+              )!.allocationMarketBasis,
+              AllocationBasis.fundsWithComposition => AppLocalizations.of(
+                context,
+              )!.allocationFundsBasis,
               AllocationBasis.portfolio => '',
             }, style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 6),
@@ -276,9 +330,9 @@ class _AllocationChartState extends State<AllocationChart> {
               !data.hasUnavailableValues))
             AllocationStatus(data: data, currency: widget.currency),
           if (data.isAvailable && data.buckets.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('No allocation data.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(AppLocalizations.of(context)!.allocationNoData),
             ),
           if (data.isAvailable && data.buckets.isNotEmpty)
             _DonutChart(
@@ -292,8 +346,9 @@ class _AllocationChartState extends State<AllocationChart> {
               onPressed: () => setState(() => _showAll = !_showAll),
               child: Text(
                 _showAll
-                    ? 'Show fewer categories'
-                    : 'Show all ${data.buckets.length} categories',
+                    ? AppLocalizations.of(context)!.allocationFewerCategories
+                    : AppLocalizations.of(context)!
+                          .allocationAllCategories(data.buckets.length),
               ),
             ),
         ],
@@ -343,11 +398,9 @@ class _DonutChart extends StatelessWidget {
         (data.unit != AllocationUnit.fraction || (total - 1).abs() < 1e-6) &&
         data.buckets.every((b) => b.value != null && b.value! >= 0);
     if (!canDraw) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'A complete proportional chart is unavailable; inspect the category values below.',
-        ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(AppLocalizations.of(context)!.allocationChartUnavailable),
       );
     }
     final parts = data.buckets.where((b) => b.value! > 0).toList();
@@ -357,7 +410,7 @@ class _DonutChart extends StatelessWidget {
         child: SizedBox.square(
           dimension: 174,
           child: Semantics(
-            label: 'Allocation donut chart. Category values are listed below.',
+            label: AppLocalizations.of(context)!.allocationDonutSemantics,
             image: true,
             child: CustomPaint(
               key: const ValueKey('allocation-donut'),

@@ -1,3 +1,6 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+import 'package:spookyfolio/localized_activity.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -167,7 +170,20 @@ void main() {
         ]);
         expect(
           tester.getTopLeft(find.text('1/2/2026')).dx,
-          lessThan(tester.getTopLeft(find.text(type)).dx),
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.text(
+                    localizeActivityType(
+                      AppLocalizations.of(
+                        tester.element(find.byType(ActivityCard)),
+                      )!,
+                      type,
+                    ),
+                  ),
+                )
+                .dx,
+          ),
         );
         expect(find.text('technical-activity-id'), findsNothing);
         expect(find.text('Fee: 1.00 GBp'), findsOneWidget);
@@ -206,7 +222,13 @@ void main() {
         ),
       );
       expect(find.textContaining(contract.eventId), findsNothing);
-      expect(find.text('FEE'), findsOneWidget);
+      expect(
+        find.text(
+          AppLocalizations.of(tester.element(find.byType(ActivityCard)))!
+              .activityTypeFee,
+        ),
+        findsOneWidget,
+      );
     },
   );
   for (final ng in [false, true]) {
@@ -297,7 +319,13 @@ void main() {
         );
         expect(reader.calls, 1);
         expect(reader.maximum, lessThanOrEqualTo(2));
-        expect(find.text(fail ? 'Cash movement' : 'Buy'), findsNWidgets(3));
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(CashPage)),
+        )!;
+        expect(
+          find.text(fail ? l10n.cashMovement : l10n.activityTypeBuy),
+          findsNWidgets(3),
+        );
         expect(b.writes, isEmpty);
         expect(find.byTooltip('Edit Cash event'), findsNothing);
         expect(find.byTooltip('Delete Cash event'), findsNothing);
@@ -344,7 +372,13 @@ void main() {
       );
       expect(reader.calls, 3);
       expect(reader.maximum, 2);
-      expect(find.text('Buy'), findsNWidgets(3));
+      expect(
+        find.text(
+          AppLocalizations.of(tester.element(find.byType(CashPage)))!
+              .activityTypeBuy,
+        ),
+        findsNWidgets(3),
+      );
       expect(b.writes, isEmpty);
     },
   );
@@ -397,7 +431,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Session expired.'), findsOneWidget);
-      expect(find.text('Buy'), findsNothing);
+      expect(
+        find.text(
+          AppLocalizations.of(tester.element(find.byType(CashPage)))!
+              .activityTypeBuy,
+        ),
+        findsNothing,
+      );
       expect(b.writes, isEmpty);
     },
   );

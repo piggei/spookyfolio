@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/holding_context_fixture.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +23,8 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: HoldingDetailPage(
           financialProfile: const GhostfolioProfile(
             id: 'test-user',
@@ -65,6 +69,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: HoldingDetailPage(
           financialProfile: const GhostfolioProfile(
             id: 'test-user',

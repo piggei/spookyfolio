@@ -1,6 +1,10 @@
+import 'l10n/generated/app_localizations.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'allocation_chart.dart';
+import 'localized_portfolio_labels.dart';
+import 'localized_portfolio_failure.dart';
 import 'financial_read_context.dart';
 import 'portfolio_allocations.dart';
 import 'portfolio_targets_calculator.dart';
@@ -39,6 +43,7 @@ class PortfolioTargetsPage extends StatelessWidget {
           }
 
           if (snapshot.hasError) {
+            final failure = PortfolioDisplayFailure.from(snapshot.error);
             return Center(
               key: const ValueKey('goals-error'),
               child: SingleChildScrollView(
@@ -48,16 +53,18 @@ class PortfolioTargetsPage extends StatelessWidget {
                   children: [
                     const Icon(Icons.cloud_off_outlined, size: 40),
                     const SizedBox(height: 12),
-                    const Text('Could not load portfolio goals.'),
+                    Text(AppLocalizations.of(context)!.goalsLoadFailed),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Check your connection and try again.',
+                    Text(
+                      failure.statusCode == null && failure.kind == null
+                          ? AppLocalizations.of(context)!.goalsConnectionHint
+                          : failure.message(AppLocalizations.of(context)!),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: onRetry,
-                      child: const Text('Retry'),
+                      child: Text(AppLocalizations.of(context)!.commonRetry),
                     ),
                   ],
                 ),
@@ -109,35 +116,26 @@ class PortfolioTargetsContent extends StatelessWidget {
     context: context,
   );
 
-  String? _readMessage() => switch (data.status) {
+  String? _readMessage(AppLocalizations l10n) => switch (data.status) {
     PortfolioTargetsReadStatus.ready => null,
-    PortfolioTargetsReadStatus.restricted =>
-      'Portfolio values are not available with the current permissions.',
-    PortfolioTargetsReadStatus.notConfigured =>
-      'No portfolio goal has been configured. '
-          'Configure your goals in the Ghostfolio-NG web application.',
-    PortfolioTargetsReadStatus.invalidConfiguration =>
-      'The portfolio goal configuration is invalid.',
-    PortfolioTargetsReadStatus.unsupportedVersion =>
-      'This portfolio goal configuration is not supported.',
-    PortfolioTargetsReadStatus.valuationError =>
-      'Ghostfolio reports incomplete portfolio valuations.',
+    PortfolioTargetsReadStatus.restricted => l10n.goalsRestricted,
+    PortfolioTargetsReadStatus.notConfigured => l10n.goalsNotConfigured,
+    PortfolioTargetsReadStatus.invalidConfiguration => l10n.goalsInvalid,
+    PortfolioTargetsReadStatus.unsupportedVersion => l10n.goalsUnsupported,
+    PortfolioTargetsReadStatus.valuationError => l10n.goalsIncompleteValuations,
   };
 
-  String? _calculationMessage(TargetAllocationResult? result) =>
-      switch (result?.status) {
-        TargetAllocationStatus.ready => null,
-        TargetAllocationStatus.empty =>
-          'The selected portfolio has no value to compare.',
-        TargetAllocationStatus.unavailable =>
-          'Some required portfolio values are unavailable.',
-        TargetAllocationStatus.inconsistent =>
-          'Portfolio values could not be reconciled.',
-        TargetAllocationStatus.unsupported =>
-          'Negative exposures, short positions or liabilities '
-              'are not supported by portfolio goals.',
-        null => 'Portfolio comparison is unavailable.',
-      };
+  String? _calculationMessage(
+    AppLocalizations l10n,
+    TargetAllocationResult? result,
+  ) => switch (result?.status) {
+    TargetAllocationStatus.ready => null,
+    TargetAllocationStatus.empty => l10n.goalsEmpty,
+    TargetAllocationStatus.unavailable => l10n.goalsValuesUnavailable,
+    TargetAllocationStatus.inconsistent => l10n.goalsInconsistent,
+    TargetAllocationStatus.unsupported => l10n.goalsUnsupportedExposures,
+    null => l10n.goalsComparisonUnavailable,
+  };
 
   Widget _message(BuildContext context, String message, {bool retry = false}) =>
       Padding(
@@ -155,7 +153,7 @@ class PortfolioTargetsContent extends StatelessWidget {
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: busy ? null : onRetry,
-                child: const Text('Retry'),
+                child: Text(AppLocalizations.of(context)!.commonRetry),
               ),
             ],
           ],
@@ -169,15 +167,18 @@ class PortfolioTargetsContent extends StatelessWidget {
       );
 
       return Text(
-        selected.isEmpty ? 'All accounts' : 'Account: ${selected.first.name}',
+        selected.isEmpty
+            ? AppLocalizations.of(context)!.accountAll
+            : AppLocalizations.of(context)!
+                  .portfolioAccountLabel(selected.first.name),
       );
     }
 
     return InputDecorator(
-      decoration: const InputDecoration(
-        labelText: 'Account',
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: InputDecoration(
+        labelText: AppLocalizations.of(context)!.accountSelect,
+        border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -185,7 +186,10 @@ class PortfolioTargetsContent extends StatelessWidget {
           isExpanded: true,
           value: data.accountId ?? '',
           items: [
-            const DropdownMenuItem(value: '', child: Text('All accounts')),
+            DropdownMenuItem(
+              value: '',
+              child: Text(AppLocalizations.of(context)!.accountAll),
+            ),
             for (final account in data.accounts)
               DropdownMenuItem(
                 value: account.id,
@@ -226,20 +230,26 @@ class PortfolioTargetsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = data.target;
     final result = data.result;
-    final readMessage = _readMessage();
-    final calculationMessage = _calculationMessage(result);
+    final readMessage = _readMessage(AppLocalizations.of(context)!);
+    final calculationMessage = _calculationMessage(
+      AppLocalizations.of(context)!,
+      result,
+    );
 
     final list = ListView(
       key: const PageStorageKey('goals-page'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Text('Goals', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          AppLocalizations.of(context)!.navigationGoals,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 16),
         if (target != null) ...[
           AllocationPanel(
             id: 'goals-target',
-            title: 'Portfolio target',
+            title: AppLocalizations.of(context)!.goalsTarget,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -250,8 +260,9 @@ class PortfolioTargetsContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Allowed deviation: '
-                  '\u00b1${_percent(context, target.tolerance)}',
+                  AppLocalizations.of(
+                    context,
+                  )!.goalsAllowedDeviation(_percent(context, target.tolerance)),
                 ),
               ],
             ),
@@ -277,32 +288,32 @@ class PortfolioTargetsContent extends StatelessWidget {
         else if (result != null) ...[
           AllocationPanel(
             id: 'goals-summary',
-            title: 'Portfolio comparison',
+            title: AppLocalizations.of(context)!.goalsComparison,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _metric(
                   context,
-                  'Portfolio value',
+                  AppLocalizations.of(context)!.portfolioValue,
                   _money(context, result.totalValue),
                   'goals-total-value',
                 ),
                 const Divider(),
                 _metric(
                   context,
-                  'Total allocation drift',
+                  AppLocalizations.of(context)!.goalsTotalDrift,
                   _percent(context, result.totalDrift),
                   'goals-total-drift',
                 ),
                 _metric(
                   context,
-                  'Maximum deviation',
+                  AppLocalizations.of(context)!.goalsMaximumDeviation,
                   _percent(context, result.maxDrift),
                   'goals-max-drift',
                 ),
                 _metric(
                   context,
-                  'Asset classes outside tolerance',
+                  AppLocalizations.of(context)!.goalsOutsideCount,
                   '${result.outOfToleranceCount}',
                   'goals-outside-tolerance',
                 ),
@@ -311,7 +322,7 @@ class PortfolioTargetsContent extends StatelessWidget {
           ),
           AllocationPanel(
             id: 'goals-comparison',
-            title: 'Actual vs target allocation',
+            title: AppLocalizations.of(context)!.goalsActualTarget,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -326,10 +337,11 @@ class PortfolioTargetsContent extends StatelessWidget {
           if (result.unclassifiedValue > 0)
             AllocationPanel(
               id: 'goals-unclassified',
-              title: 'Unclassified assets',
+              title: AppLocalizations.of(context)!.goalsUnclassifiedAssets,
               child: Text(
-                '${_money(context, result.unclassifiedValue)} '
-                'could not be assigned to a target asset class.',
+                AppLocalizations.of(context)!.goalsUnclassifiedValue(
+                  _money(context, result.unclassifiedValue),
+                ),
               ),
             ),
         ],
@@ -375,23 +387,15 @@ class _GoalsLegend extends StatelessWidget {
       spacing: 16,
       runSpacing: 8,
       children: [
-        item(colors.primary, 'Actual'),
-        item(colors.outline, 'Target'),
+        item(colors.primary, AppLocalizations.of(context)!.goalsActual),
+        item(
+          colors.outline,
+          AppLocalizations.of(context)!.goalsTargetAllocation,
+        ),
       ],
     );
   }
 }
-
-String _assetClassLabel(String assetClass) => switch (assetClass) {
-  'ALTERNATIVE_INVESTMENT' => 'Alternative investments',
-  'COMMODITY' => 'Commodities',
-  'EQUITY' => 'Equity',
-  'FIXED_INCOME' => 'Fixed income',
-  'LIQUIDITY' => 'Liquidity',
-  'REAL_ESTATE' => 'Real estate',
-  'UNKNOWN' => 'Unclassified',
-  _ => assetClass,
-};
 
 class _GoalsAllocationRow extends StatelessWidget {
   const _GoalsAllocationRow({required this.row});
@@ -410,7 +414,7 @@ class _GoalsAllocationRow extends StatelessWidget {
         ? '\u2212'
         : '';
 
-    return '$sign$value pp';
+    return AppLocalizations.of(context)!.goalsPercentagePoints('$sign$value');
   }
 
   Widget _bar(BuildContext context, double value, Color color, String label) =>
@@ -450,13 +454,23 @@ class _GoalsAllocationRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _assetClassLabel(row.assetClass),
+            localizeAssetClass(AppLocalizations.of(context)!, row.assetClass),
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: 6),
-          _bar(context, row.actual, colors.primary, 'Actual'),
+          _bar(
+            context,
+            row.actual,
+            colors.primary,
+            AppLocalizations.of(context)!.goalsActual,
+          ),
           const SizedBox(height: 8),
-          _bar(context, row.target, colors.outline, 'Target'),
+          _bar(
+            context,
+            row.target,
+            colors.outline,
+            AppLocalizations.of(context)!.goalsTargetAllocation,
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -471,7 +485,9 @@ class _GoalsAllocationRow extends StatelessWidget {
                 ),
               ),
               Text(
-                row.outOfTolerance ? 'Outside tolerance' : 'Within tolerance',
+                row.outOfTolerance
+                    ? AppLocalizations.of(context)!.goalsOutsideTolerance
+                    : AppLocalizations.of(context)!.goalsWithinTolerance,
                 style: TextStyle(
                   color: row.outOfTolerance
                       ? colors.error

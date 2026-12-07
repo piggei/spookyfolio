@@ -1,3 +1,4 @@
+import 'l10n/generated/app_localizations.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'financial_read_context.dart';
@@ -61,7 +62,7 @@ class _AccountsPageState extends State<AccountsPage>
   late Future<FinancialRead<PortfolioAccountsCatalog>> _catalog;
   int _contextRevision = 0;
   bool _opening = false;
-  String? _writeError;
+  bool _writeError = false;
 
   bool _can(String op) =>
       widget.sessionLease?.isValid == true &&
@@ -96,7 +97,7 @@ class _AccountsPageState extends State<AccountsPage>
         oldWidget.profile?.id != widget.profile?.id) {
       _contextRevision++;
       _opening = false;
-      _writeError = null;
+      _writeError = false;
     }
 
     if (oldWidget.serverUrl != widget.serverUrl ||
@@ -163,7 +164,7 @@ class _AccountsPageState extends State<AccountsPage>
         AccountManagementService(reader: widget.client);
     setState(() {
       _opening = true;
-      _writeError = null;
+      _writeError = false;
     });
     try {
       profile = await (widget.client ?? PortfolioClient()).getProfile(
@@ -200,7 +201,7 @@ class _AccountsPageState extends State<AccountsPage>
       }
     } catch (_) {
       if (_current(revision, lease, server, jwt)) {
-        setState(() => _writeError = 'Could not open the account editor.');
+        setState(() => _writeError = true);
       }
     } finally {
       if (mounted && revision == _contextRevision) {
@@ -268,10 +269,10 @@ class _AccountsPageState extends State<AccountsPage>
   @override
   Widget build(BuildContext context) {
     final header = AppBar(
-      title: const Text('Accounts'),
+      title: Text(AppLocalizations.of(context)!.navigationAccounts),
       actions: [
         IconButton(
-          tooltip: 'Refresh accounts',
+          tooltip: AppLocalizations.of(context)!.accountRefresh,
           onPressed: () => setState(_reload),
           icon: const Icon(Icons.refresh),
         ),
@@ -289,11 +290,11 @@ class _AccountsPageState extends State<AccountsPage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Could not load accounts.'),
+                      Text(AppLocalizations.of(context)!.accountLoadFailed),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: () => setState(_reload),
-                        child: const Text('Retry'),
+                        child: Text(AppLocalizations.of(context)!.commonRetry),
                       ),
                     ],
                   ),
@@ -315,14 +316,15 @@ class _AccountsPageState extends State<AccountsPage>
                 children: [
                   Expanded(
                     child: Text(
-                      'Accounts (${accounts.length})',
+                      AppLocalizations.of(context)!
+                          .accountCount(accounts.length),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
                   if (_can('create') && read.profile.canWriteAccount('create'))
                     IconButton(
                       key: const ValueKey('account-create'),
-                      tooltip: 'Add account',
+                      tooltip: AppLocalizations.of(context)!.accountAdd,
                       onPressed: _opening || !ready
                           ? null
                           : () => _openEditor(read.profile),
@@ -330,14 +332,15 @@ class _AccountsPageState extends State<AccountsPage>
                     ),
                 ],
               ),
-              if (_writeError != null) Text(_writeError!),
+              if (_writeError)
+                Text(AppLocalizations.of(context)!.accountOpenEditorFailed),
               const SizedBox(height: 8),
-              const Text('Amounts are reported in their indicated currencies.'),
+              Text(AppLocalizations.of(context)!.accountCurrencyNotice),
               const SizedBox(height: 12),
               if (accounts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No accounts found.'),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(AppLocalizations.of(context)!.accountEmpty),
                 ),
               for (final account in accounts)
                 Card(
@@ -363,7 +366,7 @@ class _AccountsPageState extends State<AccountsPage>
                         const Divider(height: 1),
                         if (account.balance != null)
                           _metric(
-                            'Cash balance',
+                            AppLocalizations.of(context)!.accountCashBalance,
                             _amount(context, account.balance, account.currency),
                             color: accountBalanceColor(
                               context,
@@ -372,27 +375,28 @@ class _AccountsPageState extends State<AccountsPage>
                           ),
                         if (account.value != null)
                           _metric(
-                            'Holdings value',
+                            AppLocalizations.of(context)!.accountHoldingsValue,
                             _amount(context, account.value, baseCurrency),
                           ),
                         if (account.allocation != null)
                           _metric(
-                            'Portfolio allocation',
+                            AppLocalizations.of(context)!
+                                .accountPortfolioAllocation,
                             _allocation(context, account.allocation),
                           ),
                         if (account.activitiesCount != null)
                           _metric(
-                            'Transactions',
+                            AppLocalizations.of(context)!.financialTransactions,
                             account.activitiesCount.toString(),
                           ),
                         if (account.dividends != null)
                           _metric(
-                            'Dividends',
+                            AppLocalizations.of(context)!.financialDividends,
                             _amount(context, account.dividends, baseCurrency),
                           ),
                         if (account.interest != null)
                           _metric(
-                            'Interest',
+                            AppLocalizations.of(context)!.financialInterest,
                             _amount(context, account.interest, baseCurrency),
                           ),
                         const SizedBox(height: 6),

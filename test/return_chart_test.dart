@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/portfolio_client.dart';
@@ -21,6 +22,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(body: InteractiveReturnChart(points: points)),
       ),
     );
@@ -35,6 +38,8 @@ void main() {
   testWidgets('handles flat history and dark theme', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         theme: ThemeData(brightness: Brightness.dark),
         home: Scaffold(
           body: InteractiveReturnChart(

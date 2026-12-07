@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
 import 'display_format.dart';
 
 import 'dart:collection';
@@ -15,7 +17,9 @@ class ActivityCreateReviewPage extends StatelessWidget {
     super.key,
     required Map<String, dynamic> payload,
     this.accountName,
-    this.title = 'Review activity',
+    this.title,
+    this.originalAccountUnavailable = false,
+    this.cashDescription,
     this.statusContent,
     this.bottomActions,
     this.showBackToEditor = true,
@@ -24,14 +28,16 @@ class ActivityCreateReviewPage extends StatelessWidget {
 
   final Map<String, dynamic> payload;
   final String? accountName;
-  final String title;
+  final String? title;
+  final bool originalAccountUnavailable;
+  final ActivityCashDescription? cashDescription;
   final String? cashUpdateDescription;
   final Widget? statusContent;
   final Widget? bottomActions;
   final bool showBackToEditor;
 
-  String _value(Object? value) => value == null
-      ? 'Not specified'
+  String _value(Object? value, AppLocalizations l10n) => value == null
+      ? l10n.commonNotSpecified
       : value is num
       ? formatActivityNumber(value)
       : value.toString();
@@ -43,7 +49,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
       DisplayFormat.of(context).money(value, currency, detailed: true);
 
   String _multiplyAmounts(Object? left, Object? right) {
-    if (left == null || right == null) return 'Not specified';
+    if (left == null || right == null) return '—';
 
     ({BigInt coefficient, int scale}) parse(Object value) {
       final match = RegExp(
@@ -122,10 +128,11 @@ class ActivityCreateReviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final type = _value(payload['type']);
+    final l10n = AppLocalizations.of(context)!;
+    final type = _value(payload['type'], l10n);
     final currency =
         (payload['customCurrency'] ?? payload['currency']) as String? ?? '';
-    final symbol = _value(payload['symbol']);
+    final symbol = _value(payload['symbol'], l10n);
     final financial = ActivityFinancialSummary.fromPayload(payload);
     final isManual = type == 'FEE' || type == 'INTEREST';
 
@@ -145,7 +152,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
           );
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title ?? l10n.activityReview)),
       body: SafeArea(
         child: ListView(
           key: const ValueKey('activity-create-review'),
@@ -164,7 +171,10 @@ class ActivityCreateReviewPage extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 6),
-                    Text(type, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      localizeActivityType(l10n, type),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       primaryAmount,
@@ -172,30 +182,30 @@ class ActivityCreateReviewPage extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
 
-                    _sectionTitle(context, 'Transaction'),
-                    _metric('Date', _date(context, payload['date'])),
+                    _sectionTitle(context, l10n.activityTransaction),
+                    _metric(l10n.commonDate, _date(context, payload['date'])),
                     if (isManual) ...[
-                      _metric('Description', symbol),
-                      _metric('Currency', currency),
+                      _metric(l10n.activityDescription, symbol),
+                      _metric(l10n.commonCurrency, currency),
                       if (type == 'FEE')
                         _metric(
-                          'Amount',
+                          l10n.activityAmount,
                           _money(context, payload['fee'], currency),
                         ),
                       if (type == 'INTEREST') ...[
                         _metric(
-                          'Quantity',
+                          l10n.financialQuantity,
                           DisplayFormat.of(context)
                               .quantity(payload['quantity']),
                         ),
                         _metric(
-                          'Unit price',
+                          l10n.activityUnitPrice,
                           DisplayFormat.of(context)
                               .price(payload['unitPrice'], currency),
                         ),
                         if (payload['fee'] != null)
                           _metric(
-                            'Fee',
+                            l10n.activityFee,
                             _money(context, payload['fee'], currency),
                           ),
                       ],
@@ -203,17 +213,17 @@ class ActivityCreateReviewPage extends StatelessWidget {
                           financial != null &&
                           financial.grossValue != '0') ...[
                         _metric(
-                          'Quantity',
+                          l10n.financialQuantity,
                           DisplayFormat.of(context)
                               .quantity(payload['quantity']),
                         ),
                         _metric(
-                          'Unit price',
+                          l10n.activityUnitPrice,
                           DisplayFormat.of(context)
                               .price(payload['unitPrice'], currency),
                         ),
                         _metric(
-                          'Gross value',
+                          l10n.activityGrossValue,
                           DisplayFormat.of(context).money(
                             financial.grossValue,
                             currency,
@@ -222,50 +232,60 @@ class ActivityCreateReviewPage extends StatelessWidget {
                         ),
                       ],
                     ] else ...[
-                      _metric('Symbol', symbol),
-                      _metric('Currency', currency),
+                      _metric(l10n.holdingSymbol, symbol),
+                      _metric(l10n.commonCurrency, currency),
                       _metric(
-                        'Quantity',
+                        l10n.financialQuantity,
                         DisplayFormat.of(context).quantity(payload['quantity']),
                       ),
                       _metric(
                         type == 'DIVIDEND'
-                            ? 'Gross dividend per unit'
-                            : 'Unit price',
+                            ? l10n.activityGrossDividendPerUnit
+                            : l10n.activityUnitPrice,
                         DisplayFormat.of(context)
                             .price(payload['unitPrice'], currency),
                       ),
                       if (payload['fee'] != null)
                         _metric(
-                          'Fee',
+                          l10n.activityFee,
                           _money(context, payload['fee'], currency),
                         ),
                     ],
                     if (payload['tax'] != null)
-                      _metric('Tax', _money(context, payload['tax'], currency)),
+                      _metric(
+                        l10n.activityTax,
+                        _money(context, payload['tax'], currency),
+                      ),
                     if (financial != null)
                       _metric(
-                        financial.label,
+                        localizeActivityFinancialKind(l10n, financial.kind),
                         DisplayFormat.of(context).money(
                           financial.amount,
                           financial.currency,
                           detailed: true,
                         ),
                       ),
-                    _metric('Account', accountName ?? 'No account'),
                     _metric(
-                      'Update Cash Balance',
-                      cashUpdateDescription ??
+                      l10n.activityAccount,
+                      accountName ??
+                          (originalAccountUnavailable
+                              ? l10n.activityOriginalAccountUnavailable
+                              : l10n.activityNoAccount),
+                    ),
+                    _metric(
+                      l10n.activityUpdateCash,
+                      localizeActivityCashDescription(l10n, cashDescription) ??
+                          cashUpdateDescription ??
                           (payload['updateAccountBalance'] == true
-                              ? 'Yes'
-                              : 'No'),
+                              ? l10n.commonYes
+                              : l10n.commonNo),
                     ),
 
                     if (payload['comment'] != null) ...[
-                      _sectionTitle(context, 'Notes'),
+                      _sectionTitle(context, l10n.commonNotes),
                       Text(
                         payload['comment'] == ''
-                            ? 'Removed'
+                            ? l10n.activityRemoved
                             : payload['comment'].toString(),
                       ),
                     ],
@@ -280,7 +300,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
               OutlinedButton(
                 key: const ValueKey('activity-review-back'),
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Back to editor'),
+                child: Text(l10n.commonBackToEditor),
               ),
               const SizedBox(height: 8),
             ],

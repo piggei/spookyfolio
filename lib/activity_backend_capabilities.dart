@@ -1,3 +1,4 @@
+import 'activity_write_models.dart';
 import 'server_info.dart';
 
 /// Explicit API compatibility contract.
@@ -47,13 +48,17 @@ class ActivityBackendCapabilities {
   /// dropping them from the outgoing request.
   void validateCreatePayload(Map<String, dynamic> payload) {
     if (!supportsTax && payload.containsKey('tax')) {
-      throw const FormatException('This backend does not support activity tax');
+      throw const ActivityValidationException(
+        ActivityValidationKind.taxUnsupported,
+        'This backend does not support activity tax',
+      );
     }
 
     if (!supportsCashConfirmation &&
         (payload.containsKey('confirmNegativeBalance') ||
             payload.containsKey('cashRevisions'))) {
-      throw const FormatException(
+      throw const ActivityValidationException(
+        ActivityValidationKind.cashConfirmationUnsupported,
         'This backend does not support cash confirmation',
       );
     }

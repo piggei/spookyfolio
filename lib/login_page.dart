@@ -1,8 +1,11 @@
 import 'app_version_title.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
+import 'localized_request_failure.dart';
+import 'request_failure.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -34,32 +37,39 @@ class _LoginPageState extends State<LoginPage> {
   final _token = TextEditingController();
   bool _busy = false;
   bool _show = false;
-  String? _error;
+  LocalizedRequestFailure? _error;
+  bool _missingToken = false;
 
   Future<void> _signIn() async {
     if (_busy) return;
     final securityToken = _token.text.trim();
     if (securityToken.isEmpty) {
-      setState(() => _error = 'Enter your Ghostfolio security token.');
+      setState(() {
+        _error = null;
+        _missingToken = true;
+      });
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
+      _missingToken = false;
     });
+    var authenticated = false;
     try {
       final jwt = await (widget.authenticate ?? AuthClient().authenticate)(
         serverUrl: widget.serverUrl,
         accessToken: securityToken,
       );
       if (!mounted) return;
+      authenticated = true;
       await widget.onAuthenticated(securityToken, jwt);
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _error = error is AuthException
-            ? error.message
-            : 'Sign-in failed. Check your token and connection.',
+        () => _error = authenticated
+            ? const LocalizedRequestFailure(RequestFailureKind.unexpected)
+            : LocalizedRequestFailure.from(error),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -85,7 +95,7 @@ class _LoginPageState extends State<LoginPage> {
           leading: widget.onBack == null
               ? null
               : IconButton(
-                  tooltip: 'Back',
+                  tooltip: AppLocalizations.of(context)!.commonBack,
                   onPressed: _busy ? null : widget.onBack,
                   icon: const Icon(Icons.arrow_back),
                 ),
@@ -109,8 +119,8 @@ class _LoginPageState extends State<LoginPage> {
                   Text(widget.serverUrl, textAlign: TextAlign.center),
                   if (widget.serverUrl.toLowerCase().startsWith('http://')) ...[
                     const SizedBox(height: 12),
-                    const Text(
-                      'LAN HTTP is not encrypted. Use only on a trusted network; authentication tokens are sent in cleartext.',
+                    Text(
+                      AppLocalizations.of(context)!.connectionHttpWarning,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -122,10 +132,12 @@ class _LoginPageState extends State<LoginPage> {
                     enableSuggestions: false,
                     keyboardType: TextInputType.visiblePassword,
                     decoration: InputDecoration(
-                      labelText: 'Ghostfolio security token',
+                      labelText: AppLocalizations.of(context)!.authToken,
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _show ? 'Hide token' : 'Show token',
+                        tooltip: _show
+                            ? AppLocalizations.of(context)!.authHideToken
+                            : AppLocalizations.of(context)!.authShowToken,
                         icon: Icon(
                           _show ? Icons.visibility_off : Icons.visibility,
                         ),
@@ -137,23 +149,34 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: _busy ? null : _signIn,
-                    child: Text(_busy ? 'Signing in...' : 'Sign in'),
+                    child: Text(
+                      _busy
+                          ? AppLocalizations.of(context)!.authSigningIn
+                          : AppLocalizations.of(context)!.authSignIn,
+                    ),
                   ),
                   if (widget.onRegister != null) ...[
                     const SizedBox(height: 16),
                     OutlinedButton(
                       onPressed: _busy ? null : widget.onRegister,
-                      child: const Text('Create a Ghostfolio Cloud account'),
+                      child: Text(
+                        AppLocalizations.of(context)!.authCreateCloud,
+                      ),
                     ),
                   ],
                   if (_busy) ...[
                     const SizedBox(height: 18),
                     const Center(child: CircularProgressIndicator()),
                   ],
-                  if (_error != null) ...[
+                  if (_error != null || _missingToken) ...[
                     const SizedBox(height: 18),
                     Text(
-                      _error!,
+                      _missingToken
+                          ? AppLocalizations.of(context)!.authMissingToken
+                          : _error!.message(
+                              AppLocalizations.of(context)!,
+                              signIn: true,
+                            ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
@@ -161,9 +184,8 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  const Text(
-                    'Your security token is stored in the device secure storage. '
-                    'It will be used to renew your session after restarting the app.',
+                  Text(
+                    AppLocalizations.of(context)!.authStorageNotice,
                     textAlign: TextAlign.center,
                   ),
                 ],

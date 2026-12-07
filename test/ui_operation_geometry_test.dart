@@ -1,3 +1,5 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+
 import 'support/holding_context_fixture.dart';
 
 import 'dart:convert';
@@ -412,23 +414,29 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 30));
         await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(CashPage)),
+        )!;
         final label = kind == 'linked'
-            ? 'Buy'
+            ? l10n.activityTypeBuy
             : kind == 'checkpoint'
-            ? 'Reconciliation'
+            ? l10n.cashReconciliation
             : (kind == 'transfer' || kind == 'partial-transfer')
-            ? 'Transfer out'
+            ? l10n.cashTransferOut
             : (kind == 'classified' || kind == 'all-optional')
-            ? 'Expense'
-            : 'Cash movement';
+            ? l10n.cashExpense
+            : l10n.cashMovement;
         final card = find.byKey(ValueKey('cash-event-${contract.eventId}'));
+        final header = find.byKey(ValueKey('cash-header-${contract.eventId}')),
+            amount = find.byKey(ValueKey('cash-amount-${contract.eventId}')),
+            classification = find.byKey(
+              ValueKey('cash-classification-${contract.eventId}'),
+            );
         sameLine(
           tester,
-          find.descendant(of: card, matching: find.text('12/2/2026')),
-          find.descendant(of: card, matching: find.text(label)),
+          find.descendant(of: header, matching: find.text('12/2/2026')),
+          find.descendant(of: header, matching: find.text(label)),
         );
-        final header = find.byKey(ValueKey('cash-header-${contract.eventId}')),
-            amount = find.byKey(ValueKey('cash-amount-${contract.eventId}'));
         expect(
           tester.widget<Text>(amount).style?.color,
           kind == 'checkpoint'
@@ -463,9 +471,18 @@ void main() {
         if (kind == 'checkpoint') {
           expect(find.text('Absolute balance: -100.00 EUR'), findsOneWidget);
         }
+        expect(
+          classification,
+          (kind == 'classified' || kind == 'all-optional')
+              ? findsOneWidget
+              : findsNothing,
+        );
+        if (kind == 'classified' || kind == 'all-optional') {
+          expect(tester.widget<Text>(classification).data, l10n.cashExpense);
+        }
         if (kind == 'classified') {
           expect(
-            tester.getRect(find.text('EXPENSE')).top,
+            tester.getRect(classification).top,
             greaterThanOrEqualTo(tester.getRect(amount).bottom),
           );
         }
@@ -477,14 +494,14 @@ void main() {
         );
         if (kind == 'all-optional') {
           expect(
-            tester.getRect(find.text('EXPENSE')).top,
+            tester.getRect(classification).top,
             greaterThanOrEqualTo(
               tester.getRect(find.text('Fee: 1.13 EUR')).bottom,
             ),
           );
           expect(
             tester.getRect(find.text('Broker fee')).top,
-            greaterThanOrEqualTo(tester.getRect(find.text('EXPENSE')).bottom),
+            greaterThanOrEqualTo(tester.getRect(classification).bottom),
           );
         }
         final preferences = find.byKey(const ValueKey('cash-preferences')),

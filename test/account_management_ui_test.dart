@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +20,9 @@ Future<void> mount(WidgetTester tester, Widget widget) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(home: widget));
+  await tester.pumpWidget(
+    MaterialApp(localizationsDelegates: appLocalizationDelegates, home: widget),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -155,6 +159,17 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'account-editor-review');
       expect(find.text('Unchanged'), findsOneWidget);
+      final platformRow = find
+          .ancestor(of: find.text('Platform'), matching: find.byType(Row))
+          .first;
+      expect(
+        find.descendant(of: platformRow, matching: find.text('None')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: platformRow, matching: find.text('Test Broker')),
+        findsNothing,
+      );
       expect(writer.writes, 0);
       await tapKey(tester, 'account-write-confirm');
       expect(writer.updates, 1);
@@ -256,7 +271,7 @@ void main() {
       await tapKey(tester, 'account-write-confirm');
       expect(writer.deletes, 0);
       expect(
-        find.text('This account contains 1 activities and cannot be deleted.'),
+        find.text('This account contains 1 activity and cannot be deleted.'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('account-write-confirm')), findsNothing);
@@ -342,7 +357,7 @@ void main() {
       reader.profile = writeProfile(operations: []);
       await tapKey(tester, 'account-write-confirm');
       expect(writer.writes, 0);
-      expect(find.text('Account write access denied'), findsOneWidget);
+      expect(find.text('Session expired or access denied'), findsOneWidget);
     },
   );
   testWidgets('invalidated session hides editor form and cannot save', (
@@ -564,6 +579,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(1.5)),
@@ -605,14 +622,20 @@ void main() {
         'name': 'Previous session',
       });
       await tester.pumpWidget(
-        MaterialApp(home: accounts(reader, writer, ActivitySessionLease())),
+        MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+          home: accounts(reader, writer, ActivitySessionLease()),
+        ),
       );
       await tester.pump();
       expect(reader.catalogCalls, 1);
       reader.pendingCatalog = null;
       reader.data['name'] = 'Current account';
       await tester.pumpWidget(
-        MaterialApp(home: accounts(reader, writer, ActivitySessionLease())),
+        MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+          home: accounts(reader, writer, ActivitySessionLease()),
+        ),
       );
       await tester.pump();
       expect(reader.catalogCalls, 2);

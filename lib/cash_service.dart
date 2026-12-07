@@ -10,7 +10,10 @@ class CashService {
   final PortfolioClient reader;
   void valid(bool Function() check) {
     if (!check()) {
-      throw const CashFailure('Session expired.');
+      throw const CashFailure(
+        'Session expired.',
+        kind: CashFailureKind.sessionExpired,
+      );
     }
   }
 
@@ -53,12 +56,18 @@ class CashService {
           command.accounts.length != 2 ||
           !command.accounts.containsKey(from) ||
           !command.accounts.containsKey(to)) {
-        throw const CashFailure('Invalid transfer context.');
+        throw const CashFailure(
+          'Invalid transfer context.',
+          kind: CashFailureKind.invalidContext,
+        );
       }
       final revisions = command.payload['cashRevisions'];
       if (revisions is! Map ||
           command.accounts.entries.any((e) => revisions[e.key] != e.value)) {
-        throw const CashFailure('Invalid transfer revisions.');
+        throw const CashFailure(
+          'Invalid transfer revisions.',
+          kind: CashFailureKind.invalidContext,
+        );
       }
     } else {
       final match = RegExp(
@@ -70,10 +79,16 @@ class CashService {
           command.payload['expectedRevision'] !=
               command.accounts[match.group(1)] ||
           !const ['POST', 'PUT', 'DELETE'].contains(command.method)) {
-        throw const CashFailure('Invalid Cash mutation context.');
+        throw const CashFailure(
+          'Invalid Cash mutation context.',
+          kind: CashFailureKind.invalidContext,
+        );
       }
       if (match.group(3) != command.eventId) {
-        throw const CashFailure('Cash event identity mismatch.');
+        throw const CashFailure(
+          'Cash event identity mismatch.',
+          kind: CashFailureKind.invalidContext,
+        );
       }
     }
     valid(isValid);
@@ -84,7 +99,11 @@ class CashService {
       profile.scopes,
       profile.isRestrictedView,
     )) {
-      throw const CashFailure('Cash write access denied.', status: 403);
+      throw const CashFailure(
+        'Cash write access denied.',
+        kind: CashFailureKind.accessDenied,
+        status: 403,
+      );
     }
     for (final entry in command.accounts.entries) {
       final current = await load(server, jwt, entry.key);
@@ -92,6 +111,7 @@ class CashService {
       if (current.revision != entry.value) {
         throw const CashFailure(
           'Cash history changed. Reload and review again.',
+          kind: CashFailureKind.historyChanged,
           status: 409,
         );
       }
@@ -99,6 +119,7 @@ class CashService {
           current.currency != command.currencies[entry.key]) {
         throw const CashFailure(
           'Account currency changed. Reopen the editor.',
+          kind: CashFailureKind.currencyChanged,
           status: 409,
         );
       }
@@ -107,6 +128,7 @@ class CashService {
         if (matching.length != 1 || matching.single.linked) {
           throw const CashFailure(
             'Edit the linked activity or transfer instead.',
+            kind: CashFailureKind.linkedEvent,
             status: 409,
           );
         }
@@ -134,6 +156,7 @@ class CashService {
       } catch (_) {
         throw const CashFailure(
           'Unverifiable Cash result. Reload before continuing.',
+          kind: CashFailureKind.resultUnverified,
           uncertain: true,
         );
       }

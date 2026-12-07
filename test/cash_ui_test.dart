@@ -1,3 +1,7 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+import 'package:spookyfolio/cash_review_models.dart';
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -144,7 +148,9 @@ Future<void> mount(WidgetTester tester, Widget widget) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(home: widget));
+  await tester.pumpWidget(
+    MaterialApp(localizationsDelegates: appLocalizationDelegates, home: widget),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -218,7 +224,7 @@ void main() {
         MaterialApp(
           locale: locale,
           supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: appLocalizationDelegates,
           home: Scaffold(
             body: CashPage(
               serverUrl: 'https://example.test',
@@ -236,8 +242,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final l10n = AppLocalizations.of(tester.element(find.byType(CashPage)))!;
       Future<void> openDelete() async {
-        await tester.tap(find.byTooltip('Delete Cash event'));
+        await tester.tap(find.byTooltip(l10n.cashDeleteEvent));
         await tester.pumpAndSettle();
       }
 
@@ -245,19 +252,19 @@ void main() {
 
       final page = tester.widget<CashReviewPage>(find.byType(CashReviewPage));
 
-      expect(page.rows['Type'], 'Reconciliation');
-      expect(page.rows['Absolute balance'], '-1234.125');
-      expect(page.rows['Currency'], 'EUR');
-      expect(page.rows['Notes'], 'Verified balance');
-      expect(page.rows.containsKey('Amount'), isFalse);
-      expect(page.rows.containsKey('Fee'), isFalse);
-      expect(page.rows.containsKey('Classification'), isFalse);
+      expect(page.rows[CashReviewField.type], 'CHECKPOINT');
+      expect(page.rows[CashReviewField.absoluteBalance], '-1234.125');
+      expect(page.rows[CashReviewField.currency], 'EUR');
+      expect(page.rows[CashReviewField.notes], 'Verified balance');
+      expect(page.rows.containsKey(CashReviewField.amount), isFalse);
+      expect(page.rows.containsKey(CashReviewField.fee), isFalse);
+      expect(page.rows.containsKey(CashReviewField.classification), isFalse);
 
-      expect(find.text('Reconciliation'), findsOneWidget);
-      expect(find.text('Absolute balance'), findsOneWidget);
+      expect(find.text(l10n.cashReconciliation), findsOneWidget);
+      expect(find.text(l10n.cashAbsoluteBalanceLabel), findsOneWidget);
       expect(find.text('CHECKPOINT'), findsNothing);
-      expect(find.text('Unclassified'), findsNothing);
-      expect(find.text('Fee'), findsNothing);
+      expect(find.text(l10n.cashUnclassified), findsNothing);
+      expect(find.text(l10n.cashFeeLabel), findsNothing);
 
       expect(
         find.text(
@@ -305,7 +312,7 @@ void main() {
         '/api/v1/account/${contract.account}/cash/events/${contract.eventId}',
       );
       expect(jsonDecode(b.writes.single.body), {'expectedRevision': 3});
-      expect(find.text('Cash operation completed.'), findsOneWidget);
+      expect(find.text(l10n.cashCompleted), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -337,11 +344,11 @@ void main() {
 
     final page = tester.widget<CashReviewPage>(find.byType(CashReviewPage));
 
-    expect(page.rows['Type'], 'MOVEMENT');
-    expect(page.rows['Amount'], '100');
-    expect(page.rows['Fee'], '1');
-    expect(page.rows['Classification'], 'Unclassified');
-    expect(page.rows.containsKey('Absolute balance'), isFalse);
+    expect(page.rows[CashReviewField.type], 'MOVEMENT');
+    expect(page.rows[CashReviewField.amount], '100');
+    expect(page.rows[CashReviewField.fee], '1');
+    expect(page.rows[CashReviewField.classification], isNull);
+    expect(page.rows.containsKey(CashReviewField.absoluteBalance), isFalse);
 
     await tap(tester, 'cash-review-back');
     expect(b.writes, isEmpty);
@@ -363,7 +370,7 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('cash-operation')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('TRANSFER').last);
+        await tester.tap(find.text('Transfer').last);
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('cash-destination')));
@@ -401,8 +408,8 @@ void main() {
             find.byType(CashReviewPage),
           );
 
-          expect(page.rows['Destination'], 'Destination');
-          expect(page.rows['Destination currency'], 'GBP');
+          expect(page.rows[CashReviewField.destination], 'Destination');
+          expect(page.rows[CashReviewField.destinationCurrency], 'GBP');
           expect(page.command.payload['accountIdTo'], destination);
           expect(find.text(destination), findsNothing);
 
@@ -653,6 +660,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         builder: (c, child) => MediaQuery(
           data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(1.5)),
           child: child!,
@@ -672,7 +681,7 @@ void main() {
       await mount(tester, editor(b));
       await tester.tap(find.byKey(const ValueKey('cash-operation')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('TRANSFER').last);
+      await tester.tap(find.text('Transfer').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('cash-destination')));
       await tester.pumpAndSettle();
@@ -688,8 +697,8 @@ void main() {
       final reviewPage = tester.widget<CashReviewPage>(
         find.byType(CashReviewPage),
       );
-      expect(reviewPage.rows['Destination'], 'Destination');
-      expect(reviewPage.rows['Destination currency'], 'USD');
+      expect(reviewPage.rows[CashReviewField.destination], 'Destination');
+      expect(reviewPage.rows[CashReviewField.destinationCurrency], 'USD');
       expect(find.text('bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'), findsNothing);
       expect(b.reader.catalogReads, 1);
       expect(b.writes, isEmpty);

@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -40,6 +42,8 @@ Future<void> mountAudit(
     RepaintBoundary(
       key: const ValueKey('audit-screen'),
       child: MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Roboto', brightness: brightness),
         builder: (context, child) => MediaQuery(

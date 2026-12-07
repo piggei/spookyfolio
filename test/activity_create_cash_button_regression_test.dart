@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -87,6 +89,8 @@ class _Harness {
 }
 
 Widget _app(_Harness harness, ActivitySessionLease lease) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: ActivityCreateFlow(
     request: _request,
     sessionLease: lease,
@@ -222,7 +226,10 @@ void main() {
     lease.invalidate();
 
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: Text('Connection screen'))),
+      const MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: Scaffold(body: Text('Connection screen')),
+      ),
     );
 
     pending.complete(

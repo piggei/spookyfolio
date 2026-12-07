@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +48,8 @@ Widget lookupApp(
   String title = 'Select instrument',
 }) {
   return MaterialApp(
+    localizationsDelegates: appLocalizationDelegates,
+
     home: Scaffold(
       body: Builder(
         builder: (context) => Center(

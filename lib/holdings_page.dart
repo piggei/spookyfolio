@@ -1,3 +1,4 @@
+import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
 import 'dart:math' as math;
@@ -40,19 +41,18 @@ class HoldingsPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
-          'Holdings (${sorted.length})',
+          AppLocalizations.of(context)!.holdingsCount(sorted.length),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 12),
         if (accountFiltered)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Asset detail is portfolio-wide and unavailable in account view.',
+              AppLocalizations.of(context)!.holdingAccountViewUnavailable,
             ),
           ),
-        if (sorted.isEmpty)
-          const Text('No holdings yet. Add transactions in Ghostfolio.'),
+        if (sorted.isEmpty) Text(AppLocalizations.of(context)!.holdingEmpty),
         for (final holding in sorted)
           Card(
             child: ListTile(
@@ -64,7 +64,11 @@ class HoldingsPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(holding.symbol),
-                  Text('Allocation: ${_percent(context, holding.allocation)}'),
+                  Text(
+                    AppLocalizations.of(context)!.holdingAllocationValue(
+                      _percent(context, holding.allocation),
+                    ),
+                  ),
                 ],
               ),
               trailing: Row(
@@ -108,7 +112,10 @@ class HoldingsPage extends StatelessWidget {
           ),
         if (sorted.isNotEmpty) ...[
           const SizedBox(height: 22),
-          Text('Allocation', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            AppLocalizations.of(context)!.holdingAllocation,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           AllocationDonut(holdings: sorted),
         ],
@@ -148,9 +155,9 @@ class AllocationDonut extends StatelessWidget {
         sum >= 0.995 &&
         sum <= 1.005;
     if (valid.isEmpty || sum > 1.005) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
-        child: Text('Allocation data are not available or inconsistent.'),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Text(AppLocalizations.of(context)!.holdingAllocationInvalid),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -205,7 +212,7 @@ class AllocationDonut extends StatelessWidget {
     return Column(
       children: [
         Semantics(
-          label: 'Portfolio allocation chart',
+          label: AppLocalizations.of(context)!.chartPortfolioAllocation,
           child: SizedBox(
             width: 214,
             height: 214,
@@ -249,7 +256,7 @@ class AllocationDonut extends StatelessWidget {
         if (!complete) ...[
           const SizedBox(height: 10),
           Text(
-            'Allocation is incomplete: the chart only shows percentages provided by Ghostfolio.',
+            AppLocalizations.of(context)!.holdingAllocationIncomplete,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

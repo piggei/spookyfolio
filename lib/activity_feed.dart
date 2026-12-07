@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
 import 'activity_financial_summary.dart';
@@ -62,7 +64,7 @@ class ActivityFeedState extends State<ActivityFeed>
   bool _openingEditor = false;
   int _editorGeneration = 0;
   bool _loading = false;
-  String? _error;
+  ActivityDisplayFailure? _error;
   int _generation = 0;
   String? _assetDataSource;
   String? _assetSymbol;
@@ -238,8 +240,12 @@ class ActivityFeedState extends State<ActivityFeed>
     } catch (_) {
       if (mounted && current()) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not verify the current financial context.'),
+          SnackBar(
+            content: Builder(
+              builder: (snackContext) => Text(
+                AppLocalizations.of(snackContext)!.activityVerifyContextFailed,
+              ),
+            ),
           ),
         );
       }
@@ -349,11 +355,7 @@ class ActivityFeedState extends State<ActivityFeed>
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(
-        () => _error = error is PortfolioApiException
-            ? error.message
-            : 'Unable to load activities.',
-      );
+      setState(() => _error = ActivityDisplayFailure.from(error));
     } finally {
       if (mounted && generation == _generation) {
         setState(() => _loading = false);
@@ -363,6 +365,7 @@ class ActivityFeedState extends State<ActivityFeed>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final more = _offset < _count;
     return RefreshIndicator(
       key: const ValueKey('activity-pull-refresh'),
@@ -376,14 +379,14 @@ class ActivityFeedState extends State<ActivityFeed>
             children: [
               Expanded(
                 child: Text(
-                  'Activity ($_count)',
+                  l10n.activityCount(_count),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
               if (widget.profile != null)
                 IconButton(
                   key: const ValueKey('add-activity'),
-                  tooltip: 'Add activity',
+                  tooltip: l10n.activityAdd,
                   onPressed: _openDraftEditor,
                   icon: const Icon(Icons.add),
                 ),
@@ -397,12 +400,12 @@ class ActivityFeedState extends State<ActivityFeed>
                   child: OutlinedButton.icon(
                     onPressed: _openAssetFilter,
                     icon: const Icon(Icons.filter_alt_outlined),
-                    label: Text(_assetName ?? 'Filter by asset'),
+                    label: Text(_assetName ?? l10n.activityFilterByAsset),
                   ),
                 ),
                 if (_assetDataSource != null)
                   IconButton(
-                    tooltip: 'Clear asset filter',
+                    tooltip: l10n.activityClearAssetFilter,
                     onPressed: _removeAssetFilter,
                     icon: const Icon(Icons.close),
                   ),
@@ -423,8 +426,8 @@ class ActivityFeedState extends State<ActivityFeed>
               child: Center(
                 child: Text(
                   _assetDataSource != null
-                      ? 'No transactions for this asset.'
-                      : 'No transactions yet.',
+                      ? l10n.holdingTransactionsEmpty
+                      : l10n.activityEmpty,
                 ),
               ),
             ),
@@ -436,12 +439,12 @@ class ActivityFeedState extends State<ActivityFeed>
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(
-              _error!,
+              _error!.message(l10n, fallback: l10n.activityLoadFailed),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             TextButton(
               onPressed: _loading ? null : _load,
-              child: const Text('Retry'),
+              child: Text(l10n.commonRetry),
             ),
           ],
           if (_loading)
@@ -452,7 +455,7 @@ class ActivityFeedState extends State<ActivityFeed>
           if (more && !_loading && _error == null)
             OutlinedButton(
               onPressed: _load,
-              child: Text('Load more (${_items.length} of $_count)'),
+              child: Text(l10n.holdingLoadMore(_items.length, _count)),
             ),
         ],
       ),
@@ -468,6 +471,7 @@ class ActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final a = activity;
     String? identity(String? value) =>
         value == null ||
@@ -505,7 +509,7 @@ class ActivityCard extends StatelessWidget {
                   ),
                   Flexible(
                     child: Text(
-                      a.type,
+                      localizeActivityType(l10n, a.type),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -534,17 +538,25 @@ class ActivityCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     if (a.quantity != null)
-                      Text('Quantity: ${format.quantity(a.quantity)}'),
+                      Text(
+                        l10n.activityQuantityValue(format.quantity(a.quantity)),
+                        key: const ValueKey('activity-card-quantity'),
+                      ),
                     if (a.unitPrice != null)
                       Text(
-                        'Unit price: ${format.price(a.unitPrice, currency)}',
+                        l10n.activityUnitPriceValue(
+                          format.price(a.unitPrice, currency),
+                        ),
                       ),
                   ],
                 ),
               ],
               if (a.value != null || financial != null)
                 Text(
-                  'Activity value: ${format.money(a.value ?? financial?.grossValue, currency)}',
+                  l10n.activityGrossValueLabel(
+                    format.money(a.value ?? financial?.grossValue, currency),
+                  ),
+                  key: const ValueKey('activity-card-gross'),
                   style: normal,
                 ),
               if ((a.fee != null && a.fee != 0) ||
@@ -556,33 +568,46 @@ class ActivityCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     if (a.fee != null && a.fee != 0)
-                      Text('Fee: ${format.money(a.fee, currency)}'),
+                      Text(
+                        l10n.activityFeeValue(format.money(a.fee, currency)),
+                      ),
                     if (a.tax != null && a.tax != 0)
-                      Text('Tax: ${format.money(a.tax, currency)}'),
+                      Text(
+                        l10n.activityTaxValue(format.money(a.tax, currency)),
+                      ),
                   ],
                 ),
               ],
               if (financial != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  '${financial.label}: ${format.money(financial.amount, financial.currency)}',
+                  l10n.activityFinancialAmount(
+                    localizeActivityFinancialKind(l10n, financial.kind),
+                    format.money(financial.amount, financial.currency),
+                  ),
                   key: const ValueKey('activity-card-economic'),
                   style: normal,
                 ),
               ] else if (a.value == null)
-                const Text(
-                  'Value: Not available',
-                  key: ValueKey('activity-card-economic'),
+                Text(
+                  l10n.activityFinancialAmount(
+                    l10n.financialValue,
+                    l10n.commonNotAvailable,
+                  ),
+                  key: const ValueKey('activity-card-economic'),
                 ),
               if (a.comment != null && a.comment!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text('Note: ${a.comment}'),
+                Text(
+                  l10n.activityNoteValue(a.comment!),
+                  key: const ValueKey('activity-card-note'),
+                ),
               ],
               if (a.accountName != null &&
                   a.accountName!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Account: ${a.accountName}',
+                  l10n.portfolioAccountLabel(a.accountName!),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],

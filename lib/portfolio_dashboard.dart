@@ -1,4 +1,6 @@
+import 'localized_portfolio_failure.dart';
 import 'display_format.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'dart:math' as math;
 
@@ -55,16 +57,14 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
       jwt: widget.jwt,
     );
     PortfolioHistory? history;
-    String? historyIssue;
+    PortfolioDisplayFailure? historyIssue;
     try {
       history = await client.getHistory(
         serverUrl: widget.serverUrl,
         jwt: widget.jwt,
       );
     } catch (error) {
-      historyIssue = error is PortfolioApiException
-          ? error.message
-          : 'History unavailable';
+      historyIssue = PortfolioDisplayFailure.from(error);
     }
     return _DashboardData(profile, details, history, historyIssue);
   }
@@ -83,10 +83,8 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
           );
         }
         if (snapshot.hasError) {
-          final error = snapshot.error;
-          final message = error is PortfolioApiException
-              ? error.message
-              : 'Could not load portfolio. Check the server and connection.';
+          final message = PortfolioDisplayFailure.from(snapshot.error)
+              .message(AppLocalizations.of(context)!);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -95,7 +93,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
               OutlinedButton.icon(
                 onPressed: () => setState(_reload),
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(AppLocalizations.of(context)!.commonRetry),
               ),
             ],
           );
@@ -109,16 +107,16 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Portfolio overview',
+              AppLocalizations.of(context)!.portfolioOverview,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Base currency: ${currency.isEmpty ? 'not specified' : currency}',
+              '${AppLocalizations.of(context)!.settingsBaseCurrency}: ${currency.isEmpty ? AppLocalizations.of(context)!.commonNotSpecified : currency}',
             ),
             if (summary.hasError) ...[
               const SizedBox(height: 8),
-              const Text('Ghostfolio reported incomplete portfolio data.'),
+              Text(AppLocalizations.of(context)!.portfolioIncomplete),
             ],
             const SizedBox(height: 12),
             Wrap(
@@ -126,7 +124,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
               runSpacing: 8,
               children: [
                 _Metric(
-                  label: 'Portfolio value',
+                  label: AppLocalizations.of(context)!.portfolioValue,
                   value: _money(
                     context,
                     data.history?.portfolioValue,
@@ -135,15 +133,15 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 ),
                 if (summary.netWorth != null)
                   _Metric(
-                    label: 'Net worth',
+                    label: AppLocalizations.of(context)!.portfolioNetWorth,
                     value: _money(context, summary.netWorth, currency),
                   ),
                 _Metric(
-                  label: 'Invested',
+                  label: AppLocalizations.of(context)!.portfolioInvested,
                   value: _money(context, summary.investedValue, currency),
                 ),
                 _Metric(
-                  label: 'Change incl. FX',
+                  label: AppLocalizations.of(context)!.portfolioChangeFx,
                   value: _money(
                     context,
                     data.history?.changeWithCurrencyEffect,
@@ -152,35 +150,41 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 ),
                 if (summary.netPerformance != null)
                   _Metric(
-                    label: 'Net performance',
+                    label: AppLocalizations.of(context)!
+                        .portfolioNetPerformance,
                     value: _money(context, summary.netPerformance, currency),
                   ),
                 _Metric(
-                  label: 'Return',
+                  label: AppLocalizations.of(context)!.portfolioReturn,
                   value: _percentage(context, summary.netPerformancePercentage),
                 ),
                 _Metric(
-                  label: 'Cash',
+                  label: AppLocalizations.of(context)!.portfolioCash,
                   value: _money(context, summary.cash, currency),
                 ),
               ],
             ),
             const SizedBox(height: 20),
             Text(
-              'Portfolio history',
+              AppLocalizations.of(context)!.portfolioHistory,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             if (data.historyIssue != null)
-              Text(data.historyIssue!)
+              Text(
+                data.historyIssue!.message(
+                  AppLocalizations.of(context)!,
+                  history: true,
+                ),
+              )
             else if (data.history == null ||
                 data.history!.points
                         .where((p) => p.returnWithCurrencyEffect != null)
                         .length <
                     2)
-              const Text('Not enough historical return data to draw a chart.')
+              Text(AppLocalizations.of(context)!.chartNoReturnHistory)
             else ...[
-              const Text('Return including currency effect'),
+              Text(AppLocalizations.of(context)!.portfolioReturnFx),
               const SizedBox(height: 8),
               SizedBox(
                 height: 170,
@@ -192,22 +196,20 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
             ],
             const SizedBox(height: 20),
             Text(
-              'Holdings (${holdings.length})',
+              AppLocalizations.of(context)!.holdingsCount(holdings.length),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (holdings.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'No holdings yet. Add transactions in Ghostfolio to populate your portfolio.',
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(AppLocalizations.of(context)!.portfolioNoHoldings),
               ),
             for (final holding in holdings.take(15))
               Card(
                 child: ListTile(
                   title: Text(holding.name),
                   subtitle: Text(
-                    '${holding.symbol} · ${_percentage(context, holding.allocation)} allocation',
+                    '${holding.symbol} · ${AppLocalizations.of(context)!.holdingAllocation}: ${_percentage(context, holding.allocation)}',
                   ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -220,12 +222,15 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 ),
               ),
             if (holdings.length > 15)
-              Text('${holdings.length - 15} more holdings'),
+              Text(
+                AppLocalizations.of(context)!
+                    .portfolioMoreHoldings(holdings.length - 15),
+              ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => setState(_reload),
               icon: const Icon(Icons.refresh),
-              label: const Text('Refresh data'),
+              label: Text(AppLocalizations.of(context)!.portfolioRefresh),
             ),
           ],
         );
@@ -244,7 +249,7 @@ class _DashboardData {
   final GhostfolioProfile profile;
   final PortfolioSnapshot details;
   final PortfolioHistory? history;
-  final String? historyIssue;
+  final PortfolioDisplayFailure? historyIssue;
 }
 
 String _money(BuildContext context, double? value, String currency) =>

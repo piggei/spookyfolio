@@ -1,4 +1,5 @@
 import 'display_format.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'dart:math' as math;
 
@@ -58,7 +59,7 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
         .where((p) => p.marketPrice != null || p.averagePrice != null)
         .toList();
     if (visible.length < 2) {
-      return const Text('Historical price data are not available.');
+      return Text(AppLocalizations.of(context)!.holdingPriceHistoryUnavailable);
     }
     final scheme = Theme.of(context).colorScheme;
     final marketColor = scheme.primary;
@@ -71,11 +72,18 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          spacing: 18,
+          runSpacing: 8,
           children: [
-            _Legend(color: marketColor, label: 'Market price'),
-            const SizedBox(width: 18),
-            _Legend(color: costColor, label: 'Average cost'),
+            _Legend(
+              color: marketColor,
+              label: AppLocalizations.of(context)!.holdingMarketPrice,
+            ),
+            _Legend(
+              color: costColor,
+              label: AppLocalizations.of(context)!.holdingAverageCost,
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -99,15 +107,18 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
                 constraints.maxWidth,
                 visible,
               ),
-              child: CustomPaint(
-                painter: _PricePainter(
-                  format: DisplayFormat.of(context),
-                  points: visible,
-                  selectedIndex: selectedIndex,
-                  marketColor: marketColor,
-                  costColor: costColor,
-                  gridColor: scheme.outlineVariant,
-                  labelColor: scheme.onSurfaceVariant,
+              child: Semantics(
+                label: AppLocalizations.of(context)!.holdingPriceSemantics,
+                child: CustomPaint(
+                  painter: _PricePainter(
+                    format: DisplayFormat.of(context),
+                    points: visible,
+                    selectedIndex: selectedIndex,
+                    marketColor: marketColor,
+                    costColor: costColor,
+                    gridColor: scheme.outlineVariant,
+                    labelColor: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -116,15 +127,14 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
         const SizedBox(height: 8),
         if (selected == null)
           Text(
-            'Touch the chart to inspect prices',
+            AppLocalizations.of(context)!.holdingInspectPrices,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall,
           )
         else
           Text(
             '${DisplayFormat.of(context).date(selected.date)}  ·  '
-            'Market: ${DisplayFormat.of(context).price(selected.marketPrice, widget.currency)}  ·  '
-            'Cost: ${DisplayFormat.of(context).price(selected.averagePrice, widget.currency)}',
+            '${AppLocalizations.of(context)!.holdingSelectedPrices(DisplayFormat.of(context).price(selected.marketPrice, widget.currency), DisplayFormat.of(context).price(selected.averagePrice, widget.currency))}',
             key: const ValueKey('holding-price-selected'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium,
@@ -145,7 +155,9 @@ class _Legend extends StatelessWidget {
     children: [
       Container(width: 18, height: 3, color: color),
       const SizedBox(width: 6),
-      Text(label, style: Theme.of(context).textTheme.labelSmall),
+      Flexible(
+        child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+      ),
     ],
   );
 }

@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'account_balance_l10n.dart';
+import 'account_balance_failure.dart';
 import 'display_format.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -53,8 +56,10 @@ class BalanceReviewPage extends StatefulWidget {
 }
 
 class BalanceReviewPageState extends State<BalanceReviewPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   bool _busy = false, _attempted = false, _completed = false, _unknown = false;
-  String? _error;
+  Object? _error;
   late final _lease = widget.lease;
   late final _context = widget.reviewed;
   late final _server = widget.server, _jwt = widget.jwt;
@@ -116,14 +121,12 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
       if (_valid) {
         setState(() {
           _unknown = e.uncertain;
-          _error = e.message;
+          _error = e;
         });
       }
     } catch (_) {
       if (_valid) {
-        setState(
-          () => _error = 'Balance data could not be verified. Return and reload before continuing.',
-        );
+        setState(() => _error = AccountBalanceIssue.balanceWriteVerifyFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -168,7 +171,7 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
       canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_delete ? 'Delete balance' : 'Review balance'),
+          title: Text(_delete ? _l10n.balanceDelete : _l10n.balanceReview),
         ),
         body: SafeArea(
           child: ListView(
@@ -186,29 +189,32 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                           _context.account.name,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        row('Date', DisplayFormat.of(context).date(_date)),
-                        row('Currency', currency),
+                        row(
+                          _l10n.commonDate,
+                          DisplayFormat.of(context).date(_date),
+                        ),
+                        row(_l10n.commonCurrency, currency),
                         if (!_delete)
                           row(
-                            'Previously recorded balance',
+                            _l10n.balancePrevious,
                             old == null
-                                ? 'No recorded balance'
+                                ? _l10n.balanceNotRecorded
                                 : DisplayFormat.of(context)
                                       .money(old, currency, detailed: true),
                             balance: old,
                             money: true,
                           ),
                         row(
-                          _delete ? 'Balance' : 'New balance',
+                          _delete ? _l10n.balanceLabel : _l10n.balanceNew,
                           value == null
-                              ? 'Not available'
+                              ? _l10n.commonNotAvailable
                               : DisplayFormat.of(context)
                                     .money(value, currency, detailed: true),
                           balance: value,
                           money: true,
                         ),
                         if (_original?.comment != null)
-                          row('Notes (preserved)', _original!.comment!),
+                          row(_l10n.balanceNotesPreserved, _original!.comment!),
                       ],
                     ),
                   ),
@@ -216,21 +222,27 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
               const SizedBox(height: 20),
               Text(
                 _delete
-                    ? 'This deletes the recorded balance for this date and changes balance history. Activities are not deleted.'
+                    ? _l10n.balanceDeleteNotice
                     : replace
-                    ? 'This replaces the balance already recorded for this date. It does not add a cash movement.'
-                    : 'Saving sets the balance for this date. It replaces any balance recorded for the same date; it does not add a cash movement.',
+                    ? _l10n.balanceReplaceNotice
+                    : _l10n.balanceSaveNotice,
                 key: const ValueKey('balance-review-information'),
               ),
               if (_busy) const LinearProgressIndicator(),
               Text(
                 !_valid
-                    ? 'Session expired.'
+                    ? _l10n.commonSessionExpired
                     : _completed
-                    ? (_delete ? 'Balance deleted.' : 'Balance saved.')
+                    ? (_delete ? _l10n.balanceDeleted : _l10n.balanceSaved)
                     : _unknown
-                    ? 'The result is uncertain. Return and refresh before continuing.'
-                    : _error ?? 'Review before saving.',
+                    ? _l10n.balanceUncertain
+                    : _error == null
+                    ? _l10n.balanceReviewBeforeSave
+                    : localizedAccountBalanceFailure(
+                        _l10n,
+                        _error,
+                        balance: true,
+                      ),
                 key: const ValueKey('balance-review-status'),
               ),
               const SizedBox(height: 20),
@@ -238,7 +250,9 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                 OutlinedButton(
                   key: const ValueKey('balance-review-back'),
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: Text(_delete ? 'Back to balances' : 'Back to editor'),
+                  child: Text(
+                    _delete ? _l10n.balanceBack : _l10n.commonBackToEditor,
+                  ),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -246,7 +260,9 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                 FilledButton(
                   key: const ValueKey('balance-review-done'),
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(_unknown ? 'Return and refresh' : 'Done'),
+                  child: Text(
+                    _unknown ? _l10n.balanceReturnRefresh : _l10n.commonDone,
+                  ),
                 )
               else if (_valid && !_attempted)
                 FilledButton(
@@ -257,7 +273,9 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                           backgroundColor: Theme.of(context).colorScheme.error,
                         )
                       : null,
-                  child: Text(_delete ? 'Delete balance' : 'Save balance'),
+                  child: Text(
+                    _delete ? _l10n.balanceDelete : _l10n.balanceSave,
+                  ),
                 ),
             ],
           ),

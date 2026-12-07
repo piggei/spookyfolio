@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:convert';
@@ -79,6 +81,8 @@ class _SessionHarnessState extends State<_SessionHarness> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    localizationsDelegates: appLocalizationDelegates,
+
     home: ActivityFeed(
       key: const ValueKey('persistent-feed'),
       serverUrl: 'https://ghostfol.io',

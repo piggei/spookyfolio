@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'request_failure.dart';
 import 'server_client.dart';
 
 class AuthClient {
@@ -18,7 +19,10 @@ class AuthClient {
     required String accessToken,
   }) async {
     if (accessToken.trim().isEmpty) {
-      throw const FormatException('Security token is required');
+      throw const RequestFormatException(
+        RequestFailureKind.missingToken,
+        'Security token is required',
+      );
     }
 
     final infoUri = ServerClient.infoUri(serverUrl);
@@ -51,13 +55,18 @@ class AuthClient {
 
     if (response.statusCode == HttpStatus.forbidden ||
         response.statusCode == HttpStatus.unauthorized) {
-      throw const AuthException('Invalid security token');
+      throw const AuthException(
+        'Invalid security token',
+        kind: RequestFailureKind.invalidToken,
+      );
     }
 
     if (response.statusCode != HttpStatus.created &&
         response.statusCode != HttpStatus.ok) {
       throw AuthException(
         'Authentication failed (HTTP ${response.statusCode})',
+        kind: RequestFailureKind.http,
+        statusCode: response.statusCode,
       );
     }
 
@@ -68,21 +77,30 @@ class AuthClient {
         .toLowerCase();
 
     if (contentType != 'application/json') {
-      throw const FormatException('Invalid authentication content type');
+      throw const RequestFormatException(
+        RequestFailureKind.contentType,
+        'Invalid authentication content type',
+      );
     }
 
     const maxResponseBytes = 65536;
 
     if (response.contentLength != null &&
         response.contentLength! > maxResponseBytes) {
-      throw const FormatException('Authentication response too large');
+      throw const RequestFormatException(
+        RequestFailureKind.responseSize,
+        'Authentication response too large',
+      );
     }
 
     final bytes = <int>[];
 
     await for (final chunk in response.stream) {
       if (bytes.length + chunk.length > maxResponseBytes) {
-        throw const FormatException('Authentication response too large');
+        throw const RequestFormatException(
+          RequestFailureKind.responseSize,
+          'Authentication response too large',
+        );
       }
       bytes.addAll(chunk);
     }
@@ -92,7 +110,10 @@ class AuthClient {
     if (data is! Map<String, dynamic> ||
         data['authToken'] is! String ||
         (data['authToken'] as String).isEmpty) {
-      throw const FormatException('Invalid authentication response');
+      throw const RequestFormatException(
+        RequestFailureKind.invalidResponse,
+        'Invalid authentication response',
+      );
     }
 
     return data['authToken'] as String;
@@ -100,7 +121,9 @@ class AuthClient {
 }
 
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, {this.kind, this.statusCode});
+  final RequestFailureKind? kind;
+  final int? statusCode;
 
   final String message;
 

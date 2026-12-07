@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/holding_context_fixture.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +57,8 @@ void main() {
   testWidgets('cash currency does not request market details', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: HoldingDetailPage(
           financialProfile: const GhostfolioProfile(
             id: 'test-user',
@@ -94,6 +98,8 @@ void main() {
     ];
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: SizedBox(
             width: 350,

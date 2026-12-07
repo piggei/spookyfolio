@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,8 @@ ActivityCreateCoordinator coordinator(
 
 Widget app(ActivitySessionLease lease, ActivityCreateCoordinator coordinator) =>
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityCreateFlow(
         request: request,
         sessionLease: lease,
@@ -138,7 +142,10 @@ void main() {
     lease.invalidate();
 
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: Text('Connection screen'))),
+      const MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: Scaffold(body: Text('Connection screen')),
+      ),
     );
 
     pending.complete({'id': 'created'});

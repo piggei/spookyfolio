@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/main.dart';
@@ -10,6 +11,8 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           theme: ThemeData(brightness: brightness),
           home: ConnectionPage(
             inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
@@ -27,15 +30,21 @@ void main() {
 
       expect(image.image, isA<AssetImage>());
       expect((image.image as AssetImage).assetName, expectedAsset);
-      expect(image.width, 200);
-      expect(image.height, 200);
+      expect(image.width, image.height);
       expect(image.fit, BoxFit.contain);
+      final frame = tester.getRect(
+        find.byKey(const ValueKey('connection-branding-frame')),
+      );
+      expect(frame.width, frame.height);
+      expect(frame.width, lessThan(image.width!));
     });
   }
 
   testWidgets('Identifies Ghostfolio NG', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ConnectionPage(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
         ),
@@ -52,6 +61,8 @@ void main() {
   testWidgets('Identifies standard Ghostfolio', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ConnectionPage(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: false),
         ),

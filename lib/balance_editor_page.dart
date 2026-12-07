@@ -1,3 +1,7 @@
+import 'l10n/generated/app_localizations.dart';
+import 'account_balance_l10n.dart';
+import 'account_balance_failure.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_session_lease.dart';
@@ -31,9 +35,11 @@ class BalanceEditorPage extends StatefulWidget {
 }
 
 class _BalanceEditorPageState extends State<BalanceEditorPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final _date = TextEditingController(), _amount = TextEditingController();
   bool _opening = false;
-  String? _error;
+  Object? _error;
   late final _lease = widget.lease;
   late final _context = widget.contextData;
   late final _server = widget.server, _jwt = widget.jwt;
@@ -85,7 +91,10 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
       );
       request.toJson();
       if (_original != null && request.date != balanceDay(_original.date)) {
-        throw const BalanceFailure('The balance date is fixed while editing.');
+        throw const BalanceFailure(
+          'The balance date is fixed while editing.',
+          issue: AccountBalanceIssue.balanceDateEditing,
+        );
       }
       final fresh = await widget.service.load(
         server: _server,
@@ -99,14 +108,21 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
       if (fresh.managedCash || fresh.account.currency != request.currency) {
         throw const BalanceFailure(
           'Account currency or Cash management changed. Reopen Daily Balances.',
+          issue: AccountBalanceIssue.balanceContextChanged,
         );
       }
       final existing = fresh.onDate(request.date);
       if (_original != null && !sameBalance(existing, _original)) {
-        throw const BalanceFailure('This balance changed. Reopen the editor.');
+        throw const BalanceFailure(
+          'This balance changed. Reopen the editor.',
+          issue: AccountBalanceIssue.balanceChanged,
+        );
       }
       if (existing != null && existing.value == null) {
-        throw const BalanceFailure('The existing balance is unavailable.');
+        throw const BalanceFailure(
+          'The existing balance is unavailable.',
+          issue: AccountBalanceIssue.balanceExistingUnavailable,
+        );
       }
       final result = await Navigator.of(context).push<bool>(
         BalanceReviewRoute(
@@ -129,11 +145,9 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
     } catch (e) {
       if (_valid) {
         setState(
-          () => _error = e is FormatException
-              ? e.message
-              : e is BalanceFailure
-              ? e.message
-              : 'Could not verify the balance. Reload and try again.',
+          () => _error = e is FormatException || e is BalanceFailure
+              ? e
+              : AccountBalanceIssue.balanceVerifyFailed,
         );
       }
     } finally {
@@ -146,7 +160,9 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
     canPop: !_opening,
     child: Scaffold(
       appBar: AppBar(
-        title: Text(_original == null ? 'Create balance' : 'Edit balance'),
+        title: Text(
+          _original == null ? _l10n.balanceCreate : _l10n.balanceEdit,
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -162,11 +178,11 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
               controller: _date,
               enabled: _valid && !_opening && _original == null,
               decoration: InputDecoration(
-                labelText: 'Date',
+                labelText: _l10n.commonDate,
                 hintText: 'YYYY-MM-DD',
                 helperText: _original == null
-                    ? 'A daily balance is an absolute value.'
-                    : 'The date is fixed while editing.',
+                    ? _l10n.balanceDateAbsolute
+                    : _l10n.balanceDateFixed,
               ),
             ),
             const SizedBox(height: 16),
@@ -178,24 +194,27 @@ class _BalanceEditorPageState extends State<BalanceEditorPage> {
                 decimal: true,
                 signed: true,
               ),
-              decoration: const InputDecoration(labelText: 'Balance'),
+              decoration: InputDecoration(labelText: _l10n.balanceLabel),
             ),
             const SizedBox(height: 16),
             Text(
-              'Currency: ${_context.account.currency}',
+              _l10n.balanceCurrencyValue(_context.account.currency),
               key: const ValueKey('balance-editor-currency'),
             ),
             if (_original?.comment != null)
-              Text('Notes will be preserved: ${_original!.comment}'),
-            if (!_valid) const Text('Session expired.'),
+              Text(_l10n.balancePreservedNotesValue(_original!.comment!)),
+            if (!_valid) Text(_l10n.commonSessionExpired),
             if (_opening) const LinearProgressIndicator(),
             if (_error != null)
-              Text(_error!, key: const ValueKey('balance-editor-error')),
+              Text(
+                localizedAccountBalanceFailure(_l10n, _error, balance: true),
+                key: const ValueKey('balance-editor-error'),
+              ),
             const SizedBox(height: 24),
             FilledButton(
               key: const ValueKey('balance-editor-review'),
               onPressed: _valid && !_opening ? _review : null,
-              child: const Text('Review balance'),
+              child: Text(_l10n.balanceReview),
             ),
           ],
         ),

@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -103,6 +105,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateFlow(
           request: activity,
           sessionLease: ActivitySessionLease(),
@@ -142,7 +146,7 @@ void main() {
     expect(find.text('Cash balance confirmation required.'), findsOneWidget);
     expect(find.text('Account: $account'), findsOneWidget);
     expect(find.text('Cash revision: 7'), findsOneWidget);
-    expect(find.text('Negative balance date: 2026-11-28'), findsOneWidget);
+    expect(find.text('Negative balance date: 11/28/2026'), findsOneWidget);
 
     expect(find.byKey(const ValueKey('activity-create-save')), findsNothing);
 

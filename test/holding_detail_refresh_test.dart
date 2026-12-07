@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +128,8 @@ class RefreshHoldings extends PortfolioClient {
 
 Widget app(RefreshHoldings api, {String jwt = 'old', bool cashOnly = false}) =>
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: HoldingDetailPage(
         financialProfile: const GhostfolioProfile(
           id: 'test-user',
@@ -583,7 +587,7 @@ void main() {
       failed.completeError(const PortfolioApiException('Offline'));
       await tester.pumpAndSettle();
       expect(find.byType(RefreshProgressIndicator), findsNothing);
-      expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('Unable to load holding transactions.'), findsOneWidget);
       api.pendingActivities = null;
       api.marker = 'Recovered transaction';
       api.count = 1;
@@ -599,6 +603,8 @@ void main() {
     (tester) async {
       final api = RefreshHoldings();
       Widget standalone(String jwt) => MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: HoldingTransactions(
             serverUrl: 'https://example.test',

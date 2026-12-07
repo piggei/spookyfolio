@@ -1,3 +1,5 @@
+import 'package:spookyfolio/cash_review_models.dart';
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/portfolio_client.dart';
 
 import 'invested_earned_navigation_test.dart' as shell;
@@ -107,7 +109,10 @@ void main() {
         'fee': '0',
         'date': '2026-12-03',
       }),
-      rows: const {'Currency': 'EUR', 'Amount': '100'},
+      rows: const {
+        CashReviewField.currency: 'EUR',
+        CashReviewField.amount: '100',
+      },
       serverUrl: management.server,
       jwt: 'jwt',
       lease: ActivitySessionLease(),
@@ -214,6 +219,8 @@ void main() {
           final navigator = GlobalKey<NavigatorState>();
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: appLocalizationDelegates,
+
               navigatorKey: navigator,
               home: const Scaffold(body: Text('Previous screen')),
             ),
@@ -297,7 +304,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: Text('Root'))),
+      const MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: Scaffold(body: Text('Root')),
+      ),
     );
     await tester.pumpAndSettle();
     expect(await binding.handlePopRoute(), isFalse);
@@ -311,6 +321,8 @@ void main() {
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         navigatorKey: navigator,
         home: const Scaffold(body: Text('Root')),
       ),
@@ -336,6 +348,8 @@ void main() {
         var writes = 0;
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+
             navigatorKey: navigator,
             home: const Scaffold(body: Text('Root')),
           ),

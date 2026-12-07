@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_create_review_page.dart';
@@ -8,6 +9,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateReviewPage(
           payload: const {
             'type': 'BUY',
@@ -69,6 +72,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateReviewPage(
           payload: payload,
           accountName: 'Brokerage',
@@ -131,6 +136,8 @@ void main() {
   testWidgets('FEE review displays description and amount', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateReviewPage(
           payload: {
             'type': 'FEE',
@@ -173,6 +180,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateReviewPage(
           payload: {
             'type': 'INTEREST',
@@ -214,6 +223,8 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateReviewPage(
           payload: {
             'type': 'DIVIDEND',
@@ -250,6 +261,8 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: ActivityCreateReviewPage(
             payload: const {
               'type': 'INTEREST',
@@ -284,6 +297,8 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: ActivityCreateReviewPage(
             payload: const {
               'type': 'FEE',

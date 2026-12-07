@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -169,6 +170,8 @@ Widget authenticatedApp(
   SessionPortfolio api, {
   Key? gateKey,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: SessionGate(
     key: gateKey,
     inspect: (_) async => const ServerInfo(isGhostfolioNg: false),

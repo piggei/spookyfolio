@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -102,6 +104,8 @@ Widget app(
   String jwt = 'jwt',
   String server = 'https://ghostfol.io',
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: DefaultAssetBundle(
     bundle: LocalMapBundle(),
     child: MobileShell(

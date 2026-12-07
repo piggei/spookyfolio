@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -214,6 +216,8 @@ Future<void> mountDetail(WidgetTester tester, BackendState backend) async {
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityDetailPage(
         activityId: activityId,
         serverUrl: 'https://example.test',
@@ -275,6 +279,8 @@ void main() {
     final feedKey = GlobalKey<ActivityFeedState>();
 
     Widget app(ActivitySessionLease lease) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityFeed(
         key: feedKey,
         serverUrl: 'https://example.test',
@@ -352,6 +358,8 @@ void main() {
     final feedKey = GlobalKey<ActivityFeedState>();
 
     Widget app(ActivitySessionLease lease) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityFeed(
         key: feedKey,
         serverUrl: 'https://example.test',
@@ -428,6 +436,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://example.test',
           jwt: 'test-token',
@@ -515,6 +525,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://example.test',
           jwt: 'test-token',
@@ -582,6 +594,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://example.test',
           jwt: 'test-token',
@@ -634,6 +648,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://example.test',
           jwt: 'test-token',
@@ -775,6 +791,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

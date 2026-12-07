@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.4.0, including integrated account management, historical balances, NG Cash, verified financial contexts and read-only NG Portfolio Goals.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.5.0, including integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
 
 ## Main responsibilities
 
@@ -166,9 +166,13 @@ The main Android manifest enables OnBackInvokedCallback. The debug and profile m
 
 The project owner confirmed Android Back behavior on the final integrated debug candidate, including detail routes, editors, reviews and propagation of confirmed mutation results.
 
-## Regional formatting
+## Localization and regional formatting
 
-The shared display formatting layer uses the direct intl dependency for locale-aware monetary values, quantities, percentages and dates. Display rounding does not alter original transaction values or write precision. Existing currency subunits retain their case and meaning.
+`AppLocaleController` persists interface-language and regional-format preferences independently. `MaterialApp` uses the language preference with application and framework localization delegates; `RegionalFormatScope` exposes the formatting preference to `DisplayFormat`. Both settings may follow the device. Unsupported interface languages fall back to English.
+
+Application-owned labels and messages are resolved from the current `AppLocalizations` during rendering. Retained error and review state stores semantic kinds or original data, so visible validation, errors and confirmations can change language without clearing editors, refetching loaded views or resubmitting writes. Known backend taxonomy codes are translated at the presentation boundary; unknown codes, custom names and notes retain their original content.
+
+The shared display formatting layer uses the direct intl dependency for locale-aware monetary values, quantities, percentages and dates, independently of interface language. Display rounding does not alter original transaction values, input controllers or write precision. Existing currency subunits retain their case and meaning. Changing language or regional format does not perform currency conversion.
 
 ## Financial data invariants
 

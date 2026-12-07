@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +16,8 @@ class AssetLookupSheet extends StatefulWidget {
     this.client,
     this.portfolioAssets = const [],
     this.resolveIncompletePortfolioAssets = false,
-    this.title = 'Filter Activity by asset',
+    this.title,
+    this.selectingInstrument = false,
   });
 
   final String serverUrl;
@@ -21,19 +25,21 @@ class AssetLookupSheet extends StatefulWidget {
   final PortfolioClient? client;
   final List<AssetLookupItem> portfolioAssets;
   final bool resolveIncompletePortfolioAssets;
-  final String title;
+  final String? title;
+  final bool selectingInstrument;
 
   @override
   State<AssetLookupSheet> createState() => _AssetLookupSheetState();
 }
 
 class _AssetLookupSheetState extends State<AssetLookupSheet> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   final _controller = TextEditingController();
 
   Timer? _debounce;
   int _generation = 0;
   bool _loading = false;
-  String? _error;
+  ActivityLookupFailure? _error;
   List<AssetLookupItem> _items = [];
   List<AssetLookupItem>? _resolvedCandidates;
 
@@ -95,9 +101,10 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
 
       setState(() {
         _items = [];
-        _error = error is PortfolioApiException
-            ? error.message
-            : 'Unable to search assets.';
+        _error = ActivityLookupFailure(
+          ActivityLookupFailureKind.search,
+          ActivityDisplayFailure.from(error),
+        );
       });
     } finally {
       if (mounted && generation == _generation) {
@@ -153,16 +160,17 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
       setState(() {
         _resolvedCandidates = candidates.length > 1 ? candidates : null;
         _error = candidates.isEmpty
-            ? 'Instrument metadata unavailable. Search manually.'
+            ? const ActivityLookupFailure(ActivityLookupFailureKind.metadata)
             : null;
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
 
       setState(() {
-        _error = error is PortfolioApiException
-            ? error.message
-            : 'Unable to resolve instrument metadata.';
+        _error = ActivityLookupFailure(
+          ActivityLookupFailureKind.resolve,
+          ActivityDisplayFailure.from(error),
+        );
       });
     } finally {
       if (mounted && generation == _generation) {
@@ -191,7 +199,13 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                widget.title ??
+                    (widget.selectingInstrument
+                        ? l10n.activitySelectInstrument
+                        : l10n.activityLookupTitle),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 16),
               TextField(
                 controller: _controller,
@@ -208,10 +222,10 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
                 },
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search by name or symbol',
+                  hintText: l10n.activityLookupSearch,
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
-                    tooltip: 'Clear search',
+                    tooltip: l10n.activityClearSearch,
                     icon: const Icon(Icons.clear),
                     onPressed: () {
                       _controller.clear();
@@ -224,9 +238,7 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
               if (_resolvedCandidates != null) ...[
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text('Multiple matching instruments. Select one.'),
-                    ),
+                    Expanded(child: Text(l10n.activityLookupMultiple)),
                     TextButton(
                       onPressed: () {
                         _debounce?.cancel();
@@ -237,7 +249,7 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
                           _loading = false;
                         });
                       },
-                      child: const Text('Back to portfolio'),
+                      child: Text(l10n.activityBackToPortfolio),
                     ),
                   ],
                 ),
@@ -247,13 +259,13 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
-                    ? Center(child: Text(_error!))
+                    ? Center(child: Text(_error!.message(l10n)))
                     : visibleItems.isEmpty
                     ? Center(
                         child: Text(
                           showingPortfolio
-                              ? 'Search for an asset.'
-                              : 'No matching assets.',
+                              ? l10n.activityLookupPrompt
+                              : l10n.activityLookupEmpty,
                         ),
                       )
                     : ListView.builder(
@@ -274,9 +286,10 @@ class _AssetLookupSheetState extends State<AssetLookupSheet> {
                             ),
                             trailing: item.canFilter
                                 ? Text(item.dataSource!)
-                                : const Tooltip(
-                                    message: 'Asset metadata unavailable',
-                                    child: Icon(Icons.info_outline),
+                                : Tooltip(
+                                    message:
+                                        l10n.activityAssetMetadataUnavailable,
+                                    child: const Icon(Icons.info_outline),
                                   ),
                             onTap: _isComplete(item)
                                 ? () => Navigator.of(context).pop(item)

@@ -11,10 +11,18 @@ import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
 import 'portfolio_targets_models.dart';
 
+enum PortfolioFailureKind {
+  baseCurrencyUnavailable,
+  identityChanged,
+  contextChanged,
+  readSuperseded,
+}
+
 class PortfolioApiException implements Exception {
-  const PortfolioApiException(this.message, {this.statusCode});
+  const PortfolioApiException(this.message, {this.statusCode, this.kind});
   final String message;
   final int? statusCode;
+  final PortfolioFailureKind? kind;
   @override
   String toString() => message;
 }

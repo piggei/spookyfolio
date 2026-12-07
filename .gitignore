@@ -49,3 +49,7 @@ app.*.map.json
 
 # Local Android release artifacts
 /dist/
+
+# Generated application localizations
+/lib/l10n/generated/
+/untranslated_messages.json

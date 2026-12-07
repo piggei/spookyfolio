@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -67,10 +69,41 @@ void main() {
     );
   });
 
+  testWidgets('locale switch retains loaded holding transactions', (
+    tester,
+  ) async {
+    final api = _FakeClient();
+    Widget app(Locale locale) => MaterialApp(
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('it')],
+      localizationsDelegates: appLocalizationDelegates,
+      home: Scaffold(
+        body: HoldingTransactions(
+          serverUrl: 'https://ghostfol.io',
+          jwt: 'test',
+          dataSource: '4534c002',
+          symbol: 'VWCE.MI',
+          client: api,
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(const Locale('en')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 transaction'), findsOneWidget);
+    expect(api.requests, 1);
+    await tester.pumpWidget(app(const Locale('it')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 operazione'), findsOneWidget);
+    expect(find.text('VWCE.MI'), findsOneWidget);
+    expect(api.requests, 1);
+  });
+
   testWidgets('holding transaction list shows server records', (tester) async {
     final api = _FakeClient();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: SingleChildScrollView(
             child: HoldingTransactions(
@@ -86,7 +119,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Transactions'), findsOneWidget);
-    expect(find.text('1 transactions'), findsOneWidget);
+    expect(find.text('1 transaction'), findsOneWidget);
     expect(find.text('VWCE.MI'), findsOneWidget);
     expect(api.requestedSource, '4534c002');
     expect(api.requestedSymbol, 'VWCE.MI');
@@ -94,6 +127,7 @@ void main() {
 }
 
 class _FakeClient extends PortfolioClient {
+  int requests = 0;
   String? requestedSource;
   String? requestedSymbol;
 
@@ -106,6 +140,7 @@ class _FakeClient extends PortfolioClient {
     int skip = 0,
     int take = 20,
   }) async {
+    requests++;
     requestedSource = dataSource;
     requestedSymbol = symbol;
     return ActivityBatch(

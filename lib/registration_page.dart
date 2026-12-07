@@ -1,9 +1,8 @@
-import 'dart:async';
-import 'dart:io';
-
-import 'package:http/http.dart' as http;
+import 'localized_request_failure.dart';
+import 'request_failure.dart';
 
 import 'app_version_title.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -35,7 +34,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   bool _busy = false;
   bool _acknowledged = false;
   RegistrationResult? _created;
-  String? _error;
+  LocalizedRequestFailure? _error;
   bool _stored = false;
 
   Future<void> _create() async {
@@ -65,44 +64,15 @@ class _RegistrationPageState extends State<RegistrationPage> {
       } catch (_) {
         if (!mounted) return;
         setState(
-          () => _error = 'Secure storage failed. Save the token manually before leaving this screen.',
+          () => _error = const LocalizedRequestFailure(
+            RequestFailureKind.storage,
+          ),
         );
       }
     } catch (error) {
       if (!mounted) return;
 
-      String message;
-
-      if (error is RegistrationException) {
-        message = error.message;
-      } else if (error is FormatException) {
-        const knownMessages = {
-          'Invalid registration content type',
-          'Registration response too large',
-          'Invalid registration response',
-        };
-
-        message = knownMessages.contains(error.message)
-            ? error.message
-            : 'The server returned invalid JSON. Account creation '
-                  'may have succeeded; do not retry yet.';
-      } else if (error is TimeoutException) {
-        message =
-            'Registration timed out. Account creation may have '
-            'succeeded; do not retry yet.';
-      } else if (error is HandshakeException) {
-        message = 'TLS certificate or handshake error.';
-      } else if (error is SocketException || error is http.ClientException) {
-        message =
-            'Network error during registration. The outcome '
-            'is uncertain; do not retry yet.';
-      } else {
-        message =
-            'Unexpected registration error '
-            '(${error.runtimeType}). Do not retry yet.';
-      }
-
-      setState(() => _error = message);
+      setState(() => _error = LocalizedRequestFailure.from(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -120,8 +90,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _error =
-            'Could not complete sign-in. Keep a copy of your security token.',
+        () => _error = const LocalizedRequestFailure(RequestFailureKind.signIn),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -143,7 +112,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           title: const AppVersionTitle(),
           leading: created == null
               ? IconButton(
-                  tooltip: 'Back',
+                  tooltip: AppLocalizations.of(context)!.commonBack,
                   onPressed: _busy ? null : widget.onBack,
                   icon: const Icon(Icons.arrow_back),
                 )
@@ -165,29 +134,28 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   const SizedBox(height: 20),
                   Text(
                     created == null
-                        ? 'Create a new account'
-                        : 'Save your security token',
+                        ? AppLocalizations.of(context)!.registrationCreate
+                        : AppLocalizations.of(context)!.registrationSaveToken,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 16),
                   if (created == null) ...[
-                    const Text(
-                      'This creates a new anonymous Ghostfolio Cloud account. '
-                      'No email address is required. Your security token will be '
-                      'your account credential; losing it may prevent access to '
-                      'your portfolio.',
+                    Text(
+                      AppLocalizations.of(context)!.registrationIntroduction,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _busy ? null : _create,
-                      child: const Text('Create account'),
+                      child: Text(
+                        AppLocalizations.of(context)!.registrationCreateAccount,
+                      ),
                     ),
                   ] else ...[
-                    const Text(
-                      'This is your new account credential. Record it in your '
-                      'password manager before continuing. Never share it.',
+                    Text(
+                      AppLocalizations.of(context)!
+                          .registrationCredentialNotice,
                     ),
                     const SizedBox(height: 16),
                     Card(
@@ -202,12 +170,15 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     const SizedBox(height: 12),
                     Text(
                       _stored
-                          ? 'Credentials saved in device secure storage.'
-                          : 'Secure storage not confirmed. Keep a manual copy.',
+                          ? AppLocalizations.of(context)!.registrationStored
+                          : AppLocalizations.of(context)!
+                                .registrationStorageUnconfirmed,
                     ),
                     const SizedBox(height: 16),
                     CheckboxListTile(
-                      title: const Text('I have saved my security token'),
+                      title: Text(
+                        AppLocalizations.of(context)!.registrationAcknowledged,
+                      ),
                       value: _acknowledged,
                       onChanged: _busy
                           ? null
@@ -217,7 +188,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy || !_acknowledged ? null : _continue,
-                      child: const Text('Continue to Spookyfolio'),
+                      child: Text(
+                        AppLocalizations.of(context)!.registrationContinue,
+                      ),
                     ),
                   ],
                   if (_busy) ...[
@@ -227,7 +200,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   if (_error != null) ...[
                     const SizedBox(height: 20),
                     Text(
-                      _error!,
+                      _error!.message(
+                        AppLocalizations.of(context)!,
+                        registration: true,
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,

@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -267,6 +269,8 @@ Widget _app(
   bool isGhostfolioNg = false,
   ActivitySessionLease? sessionLease,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: MobileShell(
     serverUrl: server,
     jwt: jwt,
@@ -1397,7 +1401,12 @@ void main() {
     final api = _FakePortfolioClient()..failProfile = true;
     await tester.pumpWidget(_app(api));
     await tester.pumpAndSettle();
-    expect(find.text('Profile failed'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not load portfolio data. Check the server and connection.',
+      ),
+      findsOneWidget,
+    );
     await _section(tester, 'Settings');
     api.failProfile = false;
     await tester.tap(find.text('Retry'));
@@ -1418,7 +1427,11 @@ void main() {
         await _section(tester, 'Portfolio');
         await _destination(tester, accounts ? 'Accounts' : 'Activity');
         expect(
-          find.text(accounts ? 'Could not load accounts.' : 'Activity failed'),
+          find.text(
+            accounts
+                ? 'Could not load accounts.'
+                : 'Unable to load activities.',
+          ),
           findsOneWidget,
         );
         api.failAccounts = false;

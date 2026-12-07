@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -158,6 +160,8 @@ Widget app(
   ActivityDataChanges? changes,
 }) {
   final application = MaterialApp(
+    localizationsDelegates: appLocalizationDelegates,
+
     home: DefaultAssetBundle(
       bundle: LocalMapBundle(),
       child: MobileShell(

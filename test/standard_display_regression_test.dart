@@ -1,3 +1,4 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
 import 'package:spookyfolio/portfolio_client.dart';
 
 import 'invested_earned_navigation_test.dart' as fixture;
@@ -36,7 +37,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('Ghostfolio reports incomplete portfolio data.'),
+        find.text('Ghostfolio reported incomplete portfolio data.'),
         findsNothing,
       );
       expect(api.snapshot.hasError, isTrue);
@@ -45,8 +46,12 @@ void main() {
       api.failure = true;
       await tester.pumpWidget(fixture.app(api));
       await tester.pumpAndSettle();
-      expect(find.text('Actual portfolio failure'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(Scaffold).first),
+      )!;
+      expect(find.text(l10n.portfolioLoadFailed), findsOneWidget);
+      expect(find.text('Actual portfolio failure'), findsNothing);
+      expect(find.text(l10n.commonRetry), findsOneWidget);
     },
   );
 

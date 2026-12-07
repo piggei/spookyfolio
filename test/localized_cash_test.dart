@@ -1,3 +1,6 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+import 'package:spookyfolio/cash_review_models.dart';
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/cash_models.dart';
 import 'package:spookyfolio/cash_review_page.dart';
 
@@ -34,14 +37,14 @@ void main() {
           MaterialApp(
             locale: locale,
             supportedLocales: [locale],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: appLocalizationDelegates,
             home: CashReviewPage(
               command: command,
               rows: const {
-                'Currency': 'EUR',
-                'Date': '2026-12-02',
-                'Amount': '1234.50000000000000001',
-                'Fee': '1.125',
+                CashReviewField.currency: 'EUR',
+                CashReviewField.date: '2026-12-02',
+                CashReviewField.amount: '1234.50000000000000001',
+                CashReviewField.fee: '1.125',
               },
               serverUrl: 'https://example.test',
               jwt: 'jwt',
@@ -117,7 +120,7 @@ void main() {
               MaterialApp(
                 locale: locale,
                 supportedLocales: [locale],
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                localizationsDelegates: appLocalizationDelegates,
                 theme: ThemeData(
                   colorScheme: ColorScheme.fromSeed(
                     seedColor: const Color(0xff8250df),
@@ -144,9 +147,12 @@ void main() {
                 locale.languageCode == 'it' || locale.languageCode == 'de';
             final text = '$balance${comma ? ',' : '.'}00 EUR';
             final amount = find.text(text);
-            expect(find.text('Cash balance'), findsOneWidget);
+            final l10n = AppLocalizations.of(
+              tester.element(find.byType(CashPage)),
+            )!;
+            expect(find.text(l10n.accountCashBalance), findsOneWidget);
             expect(
-              tester.getRect(find.text('Cash balance')).bottom,
+              tester.getRect(find.text(l10n.accountCashBalance)).bottom,
               lessThanOrEqualTo(tester.getRect(amount).top),
             );
             final colors = Theme.of(tester.element(amount)).colorScheme;
@@ -155,11 +161,13 @@ void main() {
               balance.startsWith('-') ? colors.error : colors.onSurface,
             );
             expect(
-              find.text('Absolute balance: 50${comma ? ',' : '.'}00 EUR'),
+              find.text(
+                l10n.cashAbsoluteBalanceValue('50${comma ? ',' : '.'}00 EUR'),
+              ),
               findsOneWidget,
             );
             final eventAmount = find.text(
-              'Value: -100${comma ? ',' : '.'}00 EUR',
+              l10n.cashValue('-100${comma ? ',' : '.'}00 EUR'),
             );
             expect(eventAmount, findsOneWidget);
             expect(
@@ -167,7 +175,10 @@ void main() {
               FontWeight.normal,
             );
             expect(
-              tester.widget<Text>(find.text('Withdrawal')).style?.fontWeight,
+              tester
+                  .widget<Text>(find.text(l10n.cashWithdrawal))
+                  .style
+                  ?.fontWeight,
               FontWeight.bold,
             );
             final date = locale.languageCode == 'de'
@@ -176,7 +187,7 @@ void main() {
                 ? '12/2/2026'
                 : '02/12/2026';
             expect(find.text(date), findsNWidgets(2));
-            expect(find.textContaining('Fee:'), findsNothing);
+            expect(find.textContaining('${l10n.cashFeeLabel}:'), findsNothing);
             expect(find.textContaining('#1'), findsNothing);
             expect(jsonEncode(backend.data), before);
             expect(backend.writes, isEmpty);

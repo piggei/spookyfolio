@@ -65,6 +65,12 @@ and reported agreement with the NG web application.
 Creating and modifying target profiles remains web-only.
 See [Portfolio Goals](portfolio-goals.md).
 
+## Application localization
+
+Version 0.5.0 adds application localization in 14 languages, including account, activity, balance, Ghostfolio-NG Cash, Goals and allocation workflows. Interface language and regional number/date formatting are independent persisted preferences, available before login and in Settings.
+
+Language changes retain the current session, navigation, loaded data, filters, editor input and confirmation safeguards. The initial connection screen also brings verification results and Continue into view on smaller displays. See the [0.5.0 release notes](releases/0.5.0.md).
+
 ## Subsequent development directions
 
 Beyond the implemented Dashboard and account/Cash functionality, future work may include the following areas. Their detailed scope and ordering remain to be defined:

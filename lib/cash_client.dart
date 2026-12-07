@@ -7,17 +7,35 @@ import 'package:http/http.dart' as http;
 import 'server_client.dart';
 import 'cash_models.dart';
 
+enum CashFailureKind {
+  unknown,
+  http,
+  responseSize,
+  invalidResponse,
+  timeout,
+  network,
+  sessionExpired,
+  invalidContext,
+  accessDenied,
+  historyChanged,
+  currencyChanged,
+  linkedEvent,
+  resultUnverified,
+}
+
 class CashFailure implements Exception {
   const CashFailure(
     this.message, {
     this.status,
     this.details = const {},
     this.uncertain = false,
+    this.kind = CashFailureKind.unknown,
   });
   final String message;
   final int? status;
   final Map<String, dynamic> details;
   final bool uncertain;
+  final CashFailureKind kind;
   @override
   String toString() => message;
 }
@@ -63,6 +81,7 @@ class CashClient {
           if (bytes.length + chunk.length > 2 * 1024 * 1024) {
             throw CashFailure(
               'Cash response exceeds the limit. Reload before continuing.',
+              kind: CashFailureKind.responseSize,
               uncertain: mutating,
             );
           }
@@ -85,6 +104,7 @@ class CashClient {
                 ? data!['message'] as String
                 : 'Cash request failed (HTTP ${response.statusCode}).',
             status: response.statusCode,
+            kind: CashFailureKind.http,
             details: data ?? const {},
             uncertain: mutating && response.statusCode >= 500,
           );
@@ -93,6 +113,7 @@ class CashClient {
         if (data == null) {
           throw CashFailure(
             'Incompatible Cash response. Reload before continuing.',
+            kind: CashFailureKind.invalidResponse,
             uncertain: mutating,
           );
         }
@@ -101,22 +122,26 @@ class CashClient {
     } on TimeoutException {
       throw CashFailure(
         'Cash request timed out. Reload to verify its result.',
+        kind: CashFailureKind.timeout,
         uncertain: mutating,
       );
     } on SocketException {
       throw CashFailure(
         'Cash connection interrupted. Reload to verify its result.',
+        kind: CashFailureKind.network,
         uncertain: mutating,
       );
     } on http.ClientException {
       throw CashFailure(
         'Cash connection failed. Reload to verify its result.',
+        kind: CashFailureKind.network,
         uncertain: mutating,
       );
     } catch (e) {
       if (e is CashFailure) rethrow;
       throw CashFailure(
         'Cash result could not be verified. Reload before continuing.',
+        kind: CashFailureKind.resultUnverified,
         uncertain: mutating,
       );
     } finally {
@@ -143,7 +168,10 @@ class CashClient {
       return s;
     } catch (e) {
       if (e is CashFailure) rethrow;
-      throw const CashFailure('Incompatible Cash response.');
+      throw const CashFailure(
+        'Incompatible Cash response.',
+        kind: CashFailureKind.invalidResponse,
+      );
     }
   }
 }

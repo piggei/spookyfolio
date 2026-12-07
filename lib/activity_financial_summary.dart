@@ -41,13 +41,17 @@ class _Decimal {
   }
 }
 
+enum ActivityFinancialKind { totalCost, netProceeds, netDividend, netInterest }
+
 class ActivityFinancialSummary {
   const ActivityFinancialSummary(
     this.label,
     this.amount,
     this.currency,
-    this.grossValue,
-  );
+    this.grossValue, {
+    this.kind = ActivityFinancialKind.totalCost,
+  });
+  final ActivityFinancialKind kind;
   final String label, amount, currency, grossValue;
   String get display => '$label: $amount $currency';
   static ActivityFinancialSummary? fromPayload(Map<String, dynamic> p) {
@@ -77,6 +81,13 @@ class ActivityFinancialSummary {
         (cost ? gross.plus(charges) : gross.plus(charges.neg())).toString(),
         currency,
         gross.toString(),
+        kind: cost
+            ? ActivityFinancialKind.totalCost
+            : type == 'SELL'
+            ? ActivityFinancialKind.netProceeds
+            : type == 'DIVIDEND'
+            ? ActivityFinancialKind.netDividend
+            : ActivityFinancialKind.netInterest,
       );
     } on FormatException {
       return null;

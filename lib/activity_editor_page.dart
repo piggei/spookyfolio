@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_session_lease.dart';
@@ -53,6 +56,7 @@ class ActivityEditorPage extends StatefulWidget {
 }
 
 class _ActivityEditorPageState extends State<ActivityEditorPage> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   static const _types = activityEditorSupportedTypes;
   final _form = GlobalKey<FormState>();
   final _date = TextEditingController();
@@ -67,10 +71,12 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   String? _accountId;
   List<PortfolioAccount> _loadedAccounts = const [];
   AssetLookupItem? _asset;
-  String? _error;
+  ActivityValidationException? _error;
   ActivityEditorResult? _navigationResult;
   bool _updateAccountBalance = false;
   bool _cashTouched = false;
+  bool _validationShown = false;
+  Locale? _validationLocale;
 
   bool get _editing => widget.initialActivity != null;
 
@@ -151,7 +157,8 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
           (_cashTouched ||
               _editing &&
                   widget.initialActivity!.updateAccountBalance == true)) {
-        throw const FormatException(
+        throw const ActivityValidationException(
+          ActivityValidationKind.cashLink,
           'This Cash link is not valid for the selected account or date. Activate Cash on the destination, or explicitly disable the link.',
         );
       }
@@ -167,18 +174,20 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         : false;
   }
 
-  String? get _cashDescription {
+  ActivityCashDescription? get _cashDescription {
     if (!widget.isGhostfolioNg) return null;
-    if (_editing && !_cashTouched) return 'Keep existing Cash link';
+    if (_editing && !_cashTouched) return ActivityCashDescription.keepExisting;
     if (!_editing && !_cashTouched) {
       final settings = _cashAccount?.cashManagement;
       if (_accountId == null ||
           settings != null &&
               (settings.openingDate == null ||
                   settings.defaultUpdateCash == null)) {
-        return 'Account default (not verified)';
+        return ActivityCashDescription.defaultUnverified;
       }
-      return 'Account default (${_cashEligible && _cashSelected ? 'Yes' : 'No'})';
+      return _cashEligible && _cashSelected
+          ? ActivityCashDescription.defaultYes
+          : ActivityCashDescription.defaultNo;
     }
     return null;
   }
@@ -240,6 +249,20 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (_validationLocale != null &&
+        locale != _validationLocale &&
+        _validationShown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _form.currentState?.validate();
+      });
+    }
+    _validationLocale = locale;
+  }
+
+  @override
   void dispose() {
     for (final controller in [
       _date,
@@ -297,7 +320,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         client: widget.client,
         portfolioAssets: _portfolioAssets,
         resolveIncompletePortfolioAssets: true,
-        title: 'Select instrument',
+        selectingInstrument: true,
       ),
     );
     if (!mounted ||
@@ -371,25 +394,32 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         border: const OutlineInputBorder(),
       ),
       validator: (value) => required && (value == null || value.trim().isEmpty)
-          ? 'Required'
+          ? l10n.commonRequired
           : null,
     ),
   );
 
   Future<void> _preview() async {
     if (_unsupportedActivityType) return;
+    _validationShown = true;
     if (!(_form.currentState?.validate() ?? false)) return;
 
     if (_editing && widget.sessionLease?.isValid != true) {
       setState(() {
-        _error = 'Activity write session is unavailable.';
+        _error = const ActivityValidationException(
+          ActivityValidationKind.sessionUnavailable,
+          'Activity write session is unavailable.',
+        );
       });
       return;
     }
     try {
       final asset = _asset;
       if (!_manual && (asset == null || !asset.canFilter)) {
-        throw const FormatException('Select a financial instrument');
+        throw const ActivityValidationException(
+          ActivityValidationKind.instrumentRequired,
+          'Select a financial instrument',
+        );
       }
       final request = ActivityWriteRequest(
         type: _type,
@@ -401,7 +431,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         unitPrice: _unitPrice.text.trim(),
         fee: _fee.text.trim(),
         updateAccountBalance: _cashPayload,
-        cashUpdateDescription: _cashDescription,
+        cashDescription: _cashDescription,
         tax: !widget.isGhostfolioNg || _tax.text.trim().isEmpty
             ? null
             : _tax.text.trim(),
@@ -444,9 +474,6 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
       }
 
       if (_editing) {
-        if (_accountId != null && accountName == null) {
-          accountName = 'Original account (unavailable)';
-        }
         final original = widget.initialActivity!;
         final lease = widget.sessionLease!;
 
@@ -472,6 +499,8 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   widget.activityService ??
                   ActivityManagementService(reader: widget.client),
               accountName: accountName,
+              originalAccountUnavailable:
+                  _accountId != null && accountName == null,
               capabilities: capabilities,
             ),
           ),
@@ -523,26 +552,33 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         Navigator.of(context).pop(ActivityEditorResult.created);
       }
     } on FormatException catch (error) {
-      setState(() => _error = error.message);
+      setState(
+        () => _error = error is ActivityValidationException
+            ? error
+            : const ActivityValidationException(
+                ActivityValidationKind.draft,
+                'Invalid activity draft',
+              ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_editing ? 'Edit activity' : 'New activity')),
+    appBar: AppBar(
+      title: Text(_editing ? l10n.activityEdit : l10n.activityNew),
+    ),
     body: SafeArea(
       child: FutureBuilder<PortfolioAccountsCatalog>(
         future: _accounts,
         builder: (context, snapshot) {
           if (_unsupportedActivityType) {
-            return const Center(
-              child: Text('Editing is not supported for this activity type.'),
-            );
+            return Center(child: Text(l10n.activityEditUnsupported));
           }
           if (!snapshot.hasData) {
             return Center(
               child: snapshot.hasError
-                  ? const Text('Accounts unavailable')
+                  ? Text(l10n.activityAccountsUnavailable)
                   : const CircularProgressIndicator(),
             );
           }
@@ -565,9 +601,16 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 DropdownButtonFormField<String>(
                   key: ValueKey('activity-type-$_type'),
                   initialValue: _type,
-                  decoration: const InputDecoration(labelText: 'Activity type'),
+                  decoration: InputDecoration(
+                    labelText: l10n.activityTypeField,
+                  ),
                   items: _types
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      .map(
+                        (t) => DropdownMenuItem(
+                          value: t,
+                          child: Text(localizeActivityType(l10n, t)),
+                        ),
+                      )
                       .toList(),
                   onChanged: _editing
                       ? null
@@ -579,16 +622,16 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 DropdownButtonFormField<String?>(
                   key: ValueKey('activity-account-$selected'),
                   initialValue: selected,
-                  decoration: const InputDecoration(labelText: 'Account'),
+                  decoration: InputDecoration(labelText: l10n.activityAccount),
                   items: [
-                    const DropdownMenuItem<String?>(
+                    DropdownMenuItem<String?>(
                       value: null,
-                      child: Text('No account'),
+                      child: Text(l10n.activityNoAccount),
                     ),
                     if (originalAccountMissing)
                       DropdownMenuItem<String?>(
                         value: _accountId,
-                        child: const Text('Original account (unavailable)'),
+                        child: Text(l10n.activityOriginalAccountUnavailable),
                       ),
                     ...accounts.map(
                       (a) => DropdownMenuItem<String?>(
@@ -603,13 +646,13 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 ),
                 const SizedBox(height: 12),
                 _field(
-                  'Date (YYYY-MM-DD)',
+                  l10n.activityDateInput,
                   _date,
                   key: const ValueKey('activity-date'),
                   onChanged: (_) => _updateBalanceAvailability(() {}),
                 ),
                 if (_manual)
-                  _field('Description', _name)
+                  _field(l10n.activityDescription, _name)
                 else
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -618,7 +661,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                       icon: const Icon(Icons.search),
                       label: Text(
                         _asset == null
-                            ? 'Select instrument'
+                            ? l10n.activitySelectInstrument
                             : '${_asset!.name ?? _asset!.symbol} · ${_asset!.symbol}',
                       ),
                     ),
@@ -627,14 +670,14 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     _effectiveCurrency.isEmpty
-                        ? 'Currency: Not available'
-                        : 'Currency: $_effectiveCurrency',
+                        ? l10n.activityCurrencyValue(l10n.commonNotAvailable)
+                        : l10n.activityCurrencyValue(_effectiveCurrency),
                     key: const ValueKey('activity-currency'),
                   ),
                 ),
                 if (!_manual) ...[
                   _field(
-                    'Quantity',
+                    l10n.financialQuantity,
                     _quantity,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -642,15 +685,15 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   ),
                   _field(
                     _type == 'DIVIDEND'
-                        ? 'Gross dividend per unit'
-                        : 'Unit price',
+                        ? l10n.activityGrossDividendPerUnit
+                        : l10n.activityUnitPrice,
                     _unitPrice,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                   ),
                   _field(
-                    'Fee',
+                    l10n.activityFee,
                     _fee,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -658,7 +701,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   ),
                 ] else
                   _field(
-                    'Amount',
+                    l10n.activityAmount,
                     _type == 'FEE' ? _fee : _unitPrice,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -669,14 +712,14 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                     key: const ValueKey('activity-update-cash-balance'),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Update Cash Balance'),
+                    title: Text(l10n.activityUpdateCash),
                     subtitle: Text(
                       _editing &&
                               widget.isGhostfolioNg &&
                               widget.initialActivity!.updateAccountBalance ==
                                   null
-                          ? 'Link status unavailable. Unchanged unless explicitly selected.'
-                          : 'Apply this activity to the account cash balance.',
+                          ? l10n.activityCashLinkUnavailable
+                          : l10n.activityApplyCash,
                     ),
                     tristate:
                         widget.isGhostfolioNg &&
@@ -698,7 +741,7 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                   ),
                 if (widget.isGhostfolioNg)
                   _field(
-                    'Tax (optional)',
+                    l10n.activityOptionalTax,
                     _tax,
                     required: false,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -706,14 +749,14 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                     ),
                   ),
                 _field(
-                  'Notes (optional)',
+                  l10n.activityOptionalNotes,
                   _notes,
                   required: false,
                   maxLines: 3,
                 ),
                 if (_error != null)
                   Text(
-                    _error!,
+                    localizeActivityValidation(l10n, _error!),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -721,7 +764,9 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _preview,
-                  child: Text(_editing ? 'Review changes' : 'Review activity'),
+                  child: Text(
+                    _editing ? l10n.activityReviewChanges : l10n.activityReview,
+                  ),
                 ),
               ],
             ),

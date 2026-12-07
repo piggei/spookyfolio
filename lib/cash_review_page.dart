@@ -1,3 +1,6 @@
+import 'l10n/generated/app_localizations.dart';
+import 'cash_l10n.dart';
+import 'cash_review_models.dart';
 import 'display_format.dart';
 import 'account_balance_color.dart';
 
@@ -37,7 +40,7 @@ class CashReviewPage extends StatefulWidget {
     this.destructive = false,
   });
   final CashCommand command;
-  final Map<String, String> rows;
+  final Map<CashReviewField, Object?> rows;
   final String serverUrl, jwt;
   final ActivitySessionLease lease;
   final CashService service;
@@ -48,31 +51,46 @@ class CashReviewPage extends StatefulWidget {
 }
 
 class CashReviewPageState extends State<CashReviewPage> {
-  String _displayRow(String key, String value) {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
+  String _displayRow(CashReviewField key, Object? value) {
+    if (value is CashReviewNotice) {
+      return localizedCashReviewNotice(_l10n, value);
+    }
+    if (value is bool) return value ? _l10n.commonYes : _l10n.commonNo;
+    if (key == CashReviewField.classification) {
+      return localizedCashClassification(_l10n, value as String?);
+    }
+    if (value == null) return _l10n.commonNone;
+    final text = value.toString();
+    if (key == CashReviewField.operation || key == CashReviewField.type) {
+      return localizedCashOperation(_l10n, text);
+    }
     final format = DisplayFormat.of(context);
-    if (key == 'Date' && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(value)) {
-      return format.date(value);
+    if (key == CashReviewField.date &&
+        RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(text)) {
+      return format.date(text);
     }
     if (const {
-      'Balance',
-      'Amount',
-      'Fee',
-      'Source amount',
-      'Target amount',
-      'Absolute balance',
+      CashReviewField.balance,
+      CashReviewField.amount,
+      CashReviewField.fee,
+      CashReviewField.sourceAmount,
+      CashReviewField.targetAmount,
+      CashReviewField.absoluteBalance,
     }.contains(key)) {
       final match = RegExp(r'^([+-]?[0-9]+(?:\.[0-9]+)?) ([A-Za-z]{3})$')
-          .firstMatch(value);
+          .firstMatch(text);
       if (match != null) {
         return format.money(match[1], match[2], detailed: true);
       }
-      final currency = widget.rows['Currency'];
-      if (currency != null &&
-          RegExp(r'^[+-]?[0-9]+(?:\.[0-9]+)?$').hasMatch(value)) {
-        return format.money(value, currency, detailed: true);
+      final currency = widget.rows[CashReviewField.currency];
+      if (currency is String &&
+          RegExp(r'^[+-]?[0-9]+(?:\.[0-9]+)?$').hasMatch(text)) {
+        return format.money(text, currency, detailed: true);
       }
     }
-    return value;
+    return text;
   }
 
   bool _busy = false,
@@ -81,7 +99,7 @@ class CashReviewPageState extends State<CashReviewPage> {
       _unknown = false,
       _confirm = false,
       _confirmationAttempted = false;
-  String? _error;
+  Object? _error;
   late final ActivitySessionLease _lease = widget.lease;
   late final String _server = widget.serverUrl, _jwt = widget.jwt;
   late final CashCommand _command = widget.command;
@@ -153,15 +171,17 @@ class CashReviewPageState extends State<CashReviewPage> {
             validDate;
         setState(() {
           _unknown = e.uncertain;
-          _error = e.message;
+          _error = e;
           _confirm = challenge;
         });
       }
     } catch (_) {
       if (_valid) {
         setState(
-          () => _error =
-              'Cash data could not be verified. Reload and review again.',
+          () => _error = const CashFailure(
+            'Cash data could not be verified. Reload and review again.',
+            kind: CashFailureKind.resultUnverified,
+          ),
         );
       }
     } finally {
@@ -178,13 +198,13 @@ class CashReviewPageState extends State<CashReviewPage> {
       action = FilledButton(
         key: const ValueKey('cash-review-done'),
         onPressed: () => Navigator.of(context).pop(true),
-        child: Text(_unknown ? 'Return and refresh' : 'Done'),
+        child: Text(_unknown ? _l10n.cashReturnRefresh : _l10n.commonDone),
       );
     } else if (_confirm) {
       action = FilledButton(
         key: const ValueKey('cash-review-confirm-negative'),
         onPressed: _busy ? null : () => _submit(confirm: true),
-        child: const Text('Confirm negative Cash balance'),
+        child: Text(_l10n.cashConfirmNegative),
       );
     } else if (!_attempted) {
       action = FilledButton(
@@ -195,7 +215,7 @@ class CashReviewPageState extends State<CashReviewPage> {
                 backgroundColor: Theme.of(context).colorScheme.error,
               )
             : null,
-        child: Text(widget.command.label),
+        child: Text(localizedCashCommand(_l10n, widget.command)),
       );
     } else {
       action = null;
@@ -204,7 +224,9 @@ class CashReviewPageState extends State<CashReviewPage> {
       canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.destructive ? 'Delete Cash event' : 'Review Cash'),
+          title: Text(
+            widget.destructive ? _l10n.cashDeleteEvent : _l10n.cashReviewTitle,
+          ),
         ),
         body: SafeArea(
           child: ListView(
@@ -223,17 +245,24 @@ class CashReviewPageState extends State<CashReviewPage> {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Row(
                               children: [
-                                Expanded(child: Text(row.key)),
+                                Expanded(
+                                  child: Text(
+                                    localizedCashReviewField(_l10n, row.key),
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
                                 Flexible(
                                   child: Text(
                                     _displayRow(row.key, row.value),
                                     textAlign: TextAlign.end,
-                                    style: row.key == 'Balance'
+                                    style: row.key == CashReviewField.balance
                                         ? TextStyle(
                                             color: accountBalanceColor(
                                               context,
-                                              row.value.split(' ').first,
+                                              row.value
+                                                  .toString()
+                                                  .split(' ')
+                                                  .first,
                                             ),
                                           )
                                         : null,
@@ -246,33 +275,31 @@ class CashReviewPageState extends State<CashReviewPage> {
                     ),
                   ),
                 ),
-              if (widget.destructive)
-                const Text(
-                  'This manual event will be permanently deleted. Balances will be rebuilt by the server.',
-                ),
+              if (widget.destructive) Text(_l10n.cashDeleteNotice),
               const SizedBox(height: 20),
               if (_busy) const LinearProgressIndicator(),
               Text(
                 !_valid
-                    ? 'Session expired.'
+                    ? _l10n.commonSessionExpired
                     : _completed
-                    ? 'Cash operation completed.'
+                    ? _l10n.cashCompleted
                     : _unknown
-                    ? 'The result is uncertain. Return and refresh before continuing.'
-                    : _error ?? 'Review before saving.',
+                    ? _l10n.cashResultUncertain
+                    : _error == null
+                    ? _l10n.cashReviewPrompt
+                    : localizedCashFailure(_l10n, _error),
                 key: const ValueKey('cash-review-status'),
               ),
-              if (_confirm)
-                const Text(
-                  'Confirm only if you accept the negative Cash balance at the reviewed revisions.',
-                ),
+              if (_confirm) Text(_l10n.cashNegativeNotice),
               const SizedBox(height: 20),
               if (!_busy && !_completed && !_unknown) ...[
                 OutlinedButton(
                   key: const ValueKey('cash-review-back'),
                   onPressed: () => Navigator.of(context).pop(false),
                   child: Text(
-                    widget.destructive ? 'Back to Cash' : 'Back to editor',
+                    widget.destructive
+                        ? _l10n.cashBack
+                        : _l10n.commonBackToEditor,
                   ),
                 ),
                 const SizedBox(height: 8),

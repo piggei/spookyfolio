@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_models.dart';
@@ -49,6 +50,8 @@ void main() {
       final api = _Api();
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: MobileShell(
             serverUrl: 'https://ghostfol.io',
             jwt: 'jwt',
@@ -94,6 +97,8 @@ void main() {
       ValueListenableBuilder<ThemeMode>(
         valueListenable: selected,
         builder: (context, mode, _) => MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           themeMode: mode,
           theme: ThemeData.light(),
           darkTheme: ThemeData.dark(),

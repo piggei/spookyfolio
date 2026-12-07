@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +99,8 @@ class EdgeClient extends PortfolioClient {
 }
 
 Widget edgeApp(EdgeClient api) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: Scaffold(
     body: ActivityFeed(
       key: const ValueKey('edge-filter-feed'),

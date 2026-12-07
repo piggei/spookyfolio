@@ -1,3 +1,6 @@
+import 'package:spookyfolio/l10n/generated/app_localizations.dart';
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +69,8 @@ Future<void> mountFlow(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityDeleteFlow(
         activityId: activityId,
         serverUrl: 'https://example.test',
@@ -90,6 +95,8 @@ void main() {
     String? result;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -138,6 +145,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -213,6 +222,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -244,6 +255,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -269,7 +282,13 @@ void main() {
       find.byKey(const ValueKey('activity-delete-preview')),
       findsOneWidget,
     );
-    expect(find.text('DEPOSIT'), findsWidgets);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(ActivityDeleteFlow)))!
+            .cashDeposit,
+      ),
+      findsWidgets,
+    );
     expect(find.text('100.5'), findsOneWidget);
     expect(find.text('100.50 USD'), findsOneWidget);
     expect(find.text('Cash Account'), findsOneWidget);
@@ -347,7 +366,9 @@ void main() {
 
     expect(service.calls, 1);
     expect(
-      find.text('The server returned an unexpected activity identity.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-delete-done')), findsNothing);
@@ -454,7 +475,9 @@ void main() {
 
     expect(service.calls, 1);
     expect(
-      find.text('Request timed out. Check the activity list.'),
+      find.text(
+        'The result is uncertain. Check the activity list before trying again.',
+      ),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('activity-delete-confirm')), findsNothing);
@@ -471,6 +494,8 @@ void main() {
     final key = GlobalKey<ActivityDeleteFlowState>();
 
     Widget app(ActivitySessionLease lease) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityDeleteFlow(
         key: key,
         activityId: activityId,

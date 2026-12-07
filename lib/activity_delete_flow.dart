@@ -1,3 +1,5 @@
+import 'l10n/generated/app_localizations.dart';
+import 'localized_activity.dart';
 import 'display_format.dart';
 import 'activity_financial_summary.dart';
 
@@ -47,9 +49,10 @@ class ActivityDeleteFlow extends StatefulWidget {
 }
 
 class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
+  AppLocalizations get l10n => AppLocalizations.of(context)!;
   ActivityDeleteStatus _status = ActivityDeleteStatus.ready;
   CashWriteConfirmation? _challenge;
-  String? _error;
+  ActivityDisplayFailure? _error;
   bool _attempted = false;
   bool _confirmationAttempted = false;
   bool _busy = false;
@@ -149,7 +152,7 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
       if (result['id'] != widget.activityId) {
         setState(() {
           _status = ActivityDeleteStatus.outcomeUnknown;
-          _error = 'The server returned an unexpected activity identity.';
+          _error = const ActivityDisplayFailure(identityMismatch: true);
         });
         return;
       }
@@ -159,7 +162,7 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
       if (_current(revision, lease)) {
         setState(() {
           _status = ActivityDeleteStatus.outcomeUnknown;
-          _error = error.message;
+          _error = ActivityDisplayFailure.from(error);
         });
       }
     } on ActivityWriteException catch (error) {
@@ -183,13 +186,13 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
 
       setState(() {
         _status = ActivityDeleteStatus.failed;
-        _error = error.message;
+        _error = ActivityDisplayFailure.from(error);
       });
     } catch (_) {
       if (_current(revision, lease)) {
         setState(() {
           _status = ActivityDeleteStatus.failed;
-          _error = 'Activity could not be deleted.';
+          _error = const ActivityDisplayFailure();
         });
       }
     } finally {
@@ -253,41 +256,61 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              activity.name ?? activity.symbol ?? activity.type,
+              activity.name ??
+                  activity.symbol ??
+                  localizeActivityType(l10n, activity.type),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
-            _previewRow('Type', activity.type),
-            _previewRow('Date', dateText),
-            _previewRow('Symbol', activity.symbol ?? 'Not specified'),
-            _previewRow('Currency', currency ?? 'Not specified'),
+            _previewRow(
+              l10n.activityType,
+              localizeActivityType(l10n, activity.type),
+            ),
+            _previewRow(l10n.commonDate, dateText),
+            _previewRow(
+              l10n.holdingSymbol,
+              activity.symbol ?? l10n.commonNotSpecified,
+            ),
+            _previewRow(
+              l10n.commonCurrency,
+              currency ?? l10n.commonNotSpecified,
+            ),
             if (activity.quantity != null)
-              _previewRow('Quantity', _number(context, activity.quantity!)),
+              _previewRow(
+                l10n.financialQuantity,
+                _number(context, activity.quantity!),
+              ),
             if (activity.unitPrice != null)
               _previewRow(
-                'Unit price',
+                l10n.activityUnitPrice,
                 DisplayFormat.of(context).price(activity.unitPrice, currency),
               ),
             if (activity.value != null)
               _previewRow(
-                'Activity value',
+                l10n.activityValue,
                 _money(context, activity.value!, currency),
               ),
             if (activity.fee != null)
-              _previewRow('Fees', _money(context, activity.fee!, currency)),
+              _previewRow(
+                l10n.financialFees,
+                _money(context, activity.fee!, currency),
+              ),
             if (activity.tax != null)
-              _previewRow('Tax', _money(context, activity.tax!, currency)),
+              _previewRow(
+                l10n.activityTax,
+                _money(context, activity.tax!, currency),
+              ),
             if (financial != null)
               _previewRow(
-                financial.label,
+                localizeActivityFinancialKind(l10n, financial.kind),
                 DisplayFormat.of(
                   context,
                 ).money(financial.amount, financial.currency, detailed: true),
               ),
             if (activity.accountName != null)
-              _previewRow('Account', activity.accountName!),
+              _previewRow(l10n.activityAccount, activity.accountName!),
             if (activity.comment != null && activity.comment!.trim().isNotEmpty)
-              _previewRow('Notes', activity.comment!),
+              _previewRow(l10n.commonNotes, activity.comment!),
           ],
         ),
       ),
@@ -301,23 +324,22 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
         : _status;
 
     final message = switch (status) {
-      ActivityDeleteStatus.ready =>
-        'This activity will be permanently deleted.',
-      ActivityDeleteStatus.deleting => 'Deleting activity. Please wait.',
-      ActivityDeleteStatus.completed => 'Activity deleted successfully.',
-      ActivityDeleteStatus.failed => _error ?? 'Activity deletion failed.',
+      ActivityDeleteStatus.ready => l10n.activityDeleteWarning,
+      ActivityDeleteStatus.deleting => l10n.activityDeleting,
+      ActivityDeleteStatus.completed => l10n.activityDeletedSuccess,
+      ActivityDeleteStatus.failed =>
+        _error?.message(l10n, fallback: l10n.activityDeleteFailed) ??
+            l10n.activityDeleteFailed,
       ActivityDeleteStatus.cashConfirmationRequired =>
-        'This deletion requires confirmation of a negative Cash balance.',
-      ActivityDeleteStatus.outcomeUnknown =>
-        _error ?? 'The result is uncertain. Check the activity list.',
-      ActivityDeleteStatus.sessionExpired =>
-        'Session expired. Return to the connection screen.',
+        l10n.activityDeleteNegativeCash,
+      ActivityDeleteStatus.outcomeUnknown => l10n.activityOutcomeUnknown,
+      ActivityDeleteStatus.sessionExpired => l10n.commonSessionExpiredReturn,
     };
 
     return PopScope<String>(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Delete activity')),
+        appBar: AppBar(title: Text(l10n.activityDelete)),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(20),
@@ -333,7 +355,7 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
                 OutlinedButton(
                   key: const ValueKey('activity-delete-back'),
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  child: const Text('Back to activity'),
+                  child: Text(l10n.activityBackToActivity),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -344,19 +366,19 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
                     backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: _busy ? null : delete,
-                  child: const Text('Delete activity permanently'),
+                  child: Text(l10n.activityDeletePermanently),
                 ),
               if (status == ActivityDeleteStatus.cashConfirmationRequired)
                 FilledButton(
                   key: const ValueKey('activity-delete-confirm-cash'),
                   onPressed: _busy ? null : confirmCash,
-                  child: const Text('Confirm negative Cash balance'),
+                  child: Text(l10n.activityConfirmNegativeCash),
                 ),
               if (status == ActivityDeleteStatus.completed)
                 FilledButton(
                   key: const ValueKey('activity-delete-done'),
                   onPressed: () => Navigator.of(context).pop('deleted'),
-                  child: const Text('Done'),
+                  child: Text(l10n.commonDone),
                 ),
             ],
           ),

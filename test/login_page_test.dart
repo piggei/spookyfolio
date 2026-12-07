@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/login_page.dart';
@@ -10,6 +11,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: LoginPage(
           serverUrl: 'https://ghostfol.io',
           edition: 'Ghostfolio',
@@ -59,6 +62,8 @@ void main() {
     tester,
   ) async {
     Widget page(String url) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: LoginPage(
         serverUrl: url,
         edition: 'Ghostfolio',

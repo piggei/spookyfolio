@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +39,9 @@ Future<void> mount(WidgetTester t, Widget w) async {
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.resetPhysicalSize);
   addTearDown(t.view.resetDevicePixelRatio);
-  await t.pumpWidget(MaterialApp(home: w));
+  await t.pumpWidget(
+    MaterialApp(localizationsDelegates: appLocalizationDelegates, home: w),
+  );
   await t.pumpAndSettle();
 }
 

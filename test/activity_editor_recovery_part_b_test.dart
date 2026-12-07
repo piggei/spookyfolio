@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,8 @@ Widget editor(
   String? initialAccountId,
   ValueChanged<ActivityWriteRequest>? onDraftReady,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: ActivityEditorPage(
     serverUrl: 'https://ghostfol.io',
     jwt: 'test',
