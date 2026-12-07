@@ -26,6 +26,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test Android build numbering and promotion
+        run: |
+          python3 scripts/test_reserve_android_build.py -v
+          python3 scripts/test_android_promotion.py -v
+
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

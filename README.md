@@ -114,6 +114,8 @@ Please search existing issues and discussions first, and redact private server a
 
 ## Build and test
 
+For independent builds from source:
+
 ```bash
 flutter pub get
 flutter analyze
@@ -121,7 +123,12 @@ flutter test --concurrency=1
 flutter build apk --debug
 ```
 
-For an Android device connected over ADB:
+Maintainers of the official repository use `./scripts/build-android.sh debug`
+for centrally numbered Android APKs instead of the raw Flutter build command.
+See the [Android release workflow](docs/android-release.md) for controlled
+build numbering, local build settings and promotion of qualified APKs.
+
+For an independently built debug APK on an Android device connected over ADB:
 
 ```bash
 adb install -r build/app/outputs/flutter-apk/app-debug.apk

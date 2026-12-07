@@ -6,10 +6,16 @@ The Android release workflow is manually dispatched from GitHub Actions.
 
 Inputs:
 
-- `mode=qualify`: validate and build a signed universal APK.
-- `mode=publish`: build the same artifact and publish it as a GitHub Release.
+- `mode=qualify`: reserve a new Android build number, test, build and verify a
+  signed universal APK. Leave both qualification inputs empty.
+- `mode=publish`: promote a previously qualified artifact without compiling,
+  testing the source again, signing again, or reserving another build number.
 - `ref`: an existing remote branch or tag.
-- `confirm_publication`: must be explicitly set to `true` for publishing.
+- `qualification_run_id`: the successful qualification run ID (publish only).
+- `qualified_apk_sha256`: the SHA-256 of the APK tested on the device
+  (publish only).
+- `confirm_publication`: `false` for qualification; explicitly `true` for
+  publishing.
 
 Both modes require the selected commit to be reachable from `origin/main`.
 Publishing additionally requires an existing tag matching the version in
@@ -62,8 +68,11 @@ Restrict deployment branches to `main`.
 Require reviewer approval before publishing a GitHub Release.
 Restrict deployment branches to `main`.
 
-The publish job has `contents: write`; preflight and build jobs have only
-`contents: read`.
+The reservation job has `contents: write` to advance the counter; the
+publication job has `contents: write` and `actions: read` to retrieve the
+selected artifact. Preflight and signing/build jobs have only `contents: read`.
+Signing secrets remain restricted to `android-signing` and are not required for
+publication.
 
 ## Artifacts
 
@@ -76,7 +85,83 @@ The build produces a universal APK for:
 The artifact contains the APK, its SHA-256 checksum, a release manifest,
 and release notes.
 
-Qualification artifacts are retained for 14 days.
+Qualification artifacts are retained for 14 days. The artifact name is
+`spookyfolio-qualified-RUN_ID-RUN_ATTEMPT`. The job summary records the run ID,
+attempt and manifest including the allocated build number and APK SHA-256.
+
+Publication selects the artifact by its immutable ID from the successful
+qualification attempt of this workflow on `main`. It validates the manifest,
+package ID, version, commit, versionCode, signature, native architectures,
+checksum and explicitly supplied device-tested APK SHA-256. It also checks that
+the build number exceeds those of already published universal APKs. Expired,
+missing or mismatched artifacts are rejected. The workflow never falls back to
+rebuilding an APK during publication.
+
+## Android build numbering
+
+The semantic application version is read from `pubspec.yaml`. The `+39` build
+suffix is a legacy fallback for uncontrolled Flutter builds; it is no longer
+the authoritative number for maintained Android APKs. Do not edit that suffix
+for each build.
+
+All controlled local debug/release compilations and signed CI qualifications
+reserve a monotonically increasing Android `versionCode` from the same
+append-only Git branch, `build-state/android`. It contains only `last-build.txt`
+and its reservation history. It must never be merged into `main`, deleted,
+reset, or force-pushed. Protect the exact branch against deletion and
+non-fast-forward updates. Do not require pull requests or source-code CI checks
+for counter updates: both authenticated maintainers and the reservation job
+must be allowed to perform fast-forward pushes. Keep a backup of this state.
+
+Initialize the counter exactly once, after confirming the largest previously
+issued versionCode. For the 0.5.0 transition that value is 39. From the trusted
+pipeline source checkout, after explicit approval and with Git authentication
+configured:
+
+```bash
+git remote -v
+python3 scripts/reserve-android-build.py --initialize 39
+```
+
+The initial commit records the last used number, not the next one. If the
+branch exists or an initialization outcome is ambiguous, inspect it; do not
+reinitialize it. If the counter is missing, controlled builds fail closed. Do
+not restore an older counter value. The next reservation after 39 is 40.
+
+A number is consumed as soon as the reservation succeeds. Failed builds or
+failed qualification checks may therefore leave gaps. Every new controlled
+APK build requires a new number, even with identical source or a different
+build mode. Analysis, tests alone, reinstalling an APK and publication do not
+reserve numbers. CI qualification retries must rerun all jobs, or start a new
+workflow dispatch, to ensure a new number is allocated.
+
+### Maintainer builds on Linux / WSL
+
+Use the controlled script rather than raw `flutter build apk`:
+
+```bash
+./scripts/build-android.sh debug
+```
+
+For a locally signed release, supply the existing signing environment variables
+and use `./scripts/build-android.sh release`. The required NDK version is
+`28.2.13676358` with the current Flutter SDK; build tools are `36.0.0`.
+Authenticate Git with the official repository before building. The build
+script uses the shared counter; if GitHub is unavailable or the reservation
+cannot be confirmed, it stops without compiling.
+
+The default Gradle heap is 1536 MiB, with one worker, no parallel execution,
+no persistent daemon, and in-process Kotlin compilation. On a larger machine,
+set `SPOOKYFOLIO_GRADLE_HEAP_MB` for the individual build as appropriate.
+Output is preserved in `dist/VERSION-BUILD-MODE/` with the allocated number,
+APK checksum and local metadata. Debug APKs use the `.debug` application ID;
+locally signed release builds are marked local-only and cannot be promoted by
+this workflow.
+
+Independent contributors without write access to the project's counter may
+still build from source using Flutter's ordinary commands. These unmanaged
+builds use the fallback or an independently chosen versionCode and are not
+part of the project's centrally numbered artifact sequence.
 
 ## Development builds and published releases
 
@@ -97,16 +182,29 @@ Before public publication, the source must be committed, integrated, tagged and 
 3. Dispatch `Spookyfolio Android Release` with `mode=qualify`,
    `confirm_publication=false`, and the tag.
 4. Download and install the qualified artifact for device testing.
-5. After approval, dispatch the workflow with `mode=publish`,
-   `confirm_publication=true`, and the same tag.
+5. Compute the SHA-256 of the actual installed/tested APK. After approval,
+   dispatch `mode=publish`, `confirm_publication=true`, with the same tag,
+   the qualification run ID and the tested APK SHA-256. The number in the
+   artifact manifest is reused without a new reservation.
 6. Approve the `android-production` environment deployment.
-7. Verify the GitHub Release assets and SHA-256 checksum.
+7. Verify the GitHub Release assets and confirm the published APK SHA-256 is
+   identical to the device-tested SHA-256.
+
+The qualification and publication dispatches use the same release workflow
+on `main`, but run different jobs. Only qualification executes reservation,
+Flutter analysis, tests and signing. Publication performs reference and
+artifact verification, then uploads the original qualified files.
 
 The workflow refuses an existing GitHub Release and never overwrites one.
 
 ## Recovery
 
 If signing or verification fails, the workflow stops before publication.
+If a qualification artifact expires, qualify again with a fresh build number
+and test the new APK before authorizing promotion. If the counter is damaged
+or unavailable, stop and inspect its Git history and all previously allocated
+numbers before any recovery; never assume that the last public versionCode is
+the highest allocated number.
 Keep the original keystore and its password backed up independently of GitHub.
 Losing the private key prevents signing compatible updates for installations
 signed with the existing certificate.
