@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "qualify: build only; publish: create GitHub Release"
+        description: "qualify: build and sign; publish: promote a qualified APK"
         required: true
         type: choice
         options:
@@ -12,8 +12,16 @@ on:
           - publish
         default: qualify
       ref:
-        description: "Existing remote branch or tag to qualify"
+        description: "Existing remote branch or version tag"
         required: true
+        type: string
+      qualification_run_id:
+        description: "Successful qualification run ID (publish only)"
+        required: false
+        type: string
+      qualified_apk_sha256:
+        description: "SHA-256 of the APK tested on the device (publish only)"
+        required: false
         type: string
       confirm_publication:
         description: "Explicitly authorize publication"
@@ -33,13 +41,10 @@ jobs:
     name: Validate release reference
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-
     outputs:
       commit: ${{ steps.resolve.outputs.commit }}
       version: ${{ steps.resolve.outputs.version }}
-      build_number: ${{ steps.resolve.outputs.build_number }}
       tag: ${{ steps.resolve.outputs.tag }}
-
     steps:
       - name: Checkout workflow revision
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -54,6 +59,8 @@ jobs:
           REQUESTED_REF: ${{ inputs.ref }}
           MODE: ${{ inputs.mode }}
           CONFIRM_PUBLICATION: ${{ inputs.confirm_publication }}
+          QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
+          QUALIFIED_APK_SHA256: ${{ inputs.qualified_apk_sha256 }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -66,11 +73,22 @@ jobs:
 
           REF="$REQUESTED_REF"
 
-          if [ "$MODE" = "publish" ] &&
-             [ "$CONFIRM_PUBLICATION" != "true" ]; then
-            echo "Publishing requires explicit confirmation"
-            exit 1
-          fi
+          case "$MODE" in
+            qualify)
+              [ "$CONFIRM_PUBLICATION" = false ]
+              [ -z "$QUALIFICATION_RUN_ID" ]
+              [ -z "$QUALIFIED_APK_SHA256" ]
+              ;;
+            publish)
+              [ "$CONFIRM_PUBLICATION" = true ] || {
+                echo "Publishing requires explicit confirmation"
+                exit 1
+              }
+              [[ "$QUALIFICATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+              [[ "$QUALIFIED_APK_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+              ;;
+            *) exit 1 ;;
+          esac
 
           [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || {
             echo "Invalid reference syntax"
@@ -109,14 +127,9 @@ jobs:
           }
 
           SPEC=$(git show "$SHA:pubspec.yaml")
-
           VERSION=$(printf '%s\n' "$SPEC" |
-            sed -n 's/^version: \([0-9][0-9.]*\)+[0-9][0-9]*$/\1/p')
-
-          BUILD_NUMBER=$(printf '%s\n' "$SPEC" |
-            sed -n 's/^version: [0-9.]*+\([0-9][0-9]*\)$/\1/p')
-
-          [[ -n "$VERSION" && -n "$BUILD_NUMBER" ]] || {
+            sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?$/\1/p')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo "Unable to resolve application version"
             exit 1
           }
@@ -135,7 +148,6 @@ jobs:
             }
 
             TAG_SHA=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
-
             [ "$TAG_SHA" = "$SHA" ] || {
               echo "Tag commit mismatch"
               exit 1
@@ -149,41 +161,74 @@ jobs:
               "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
 
             case "$HTTP_CODE" in
-              404)
-                echo "OK: release does not exist"
-                ;;
-              200)
-                echo "Release already exists"
-                exit 1
-                ;;
-              *)
-                echo "GitHub API check failed: HTTP $HTTP_CODE"
-                exit 1
-                ;;
+              404) echo "OK: release does not exist" ;;
+              200) echo "Release already exists"; exit 1 ;;
+              *) echo "GitHub API check failed: HTTP $HTTP_CODE"; exit 1 ;;
             esac
           fi
 
           {
             echo "commit=$SHA"
             echo "version=$VERSION"
-            echo "build_number=$BUILD_NUMBER"
             echo "tag=$TAG"
           } >> "$GITHUB_OUTPUT"
 
           echo "Validated commit: $SHA"
-          echo "Version: $VERSION+$BUILD_NUMBER"
+          echo "Version: $VERSION"
           echo "Mode: $MODE"
+
+  reserve:
+    name: Reserve Android build number
+    if: inputs.mode == 'qualify' && github.ref == 'refs/heads/main'
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.allocate.outputs.build_number }}
+      run_attempt: ${{ steps.allocate.outputs.run_attempt }}
+    steps:
+      - name: Checkout trusted allocator
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+
+      - name: Reserve one build number
+        id: allocate
+        shell: bash
+        run: |
+          set -euo pipefail
+          number=$(python3 scripts/reserve-android-build.py)
+          [[ "$number" =~ ^[1-9][0-9]{0,9}$ ]]
+          (( number > 39 && number <= 2100000000 ))
+          {
+            echo "build_number=$number"
+            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_OUTPUT"
+          echo "Reserved Android build $number"
 
   build:
     name: Qualify and sign universal APK
-    needs: preflight
+    if: inputs.mode == 'qualify'
+    needs: [preflight, reserve]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-
     environment:
       name: android-signing
-
     steps:
+      - name: Require reservation for this attempt
+        env:
+          RESERVED_ATTEMPT: ${{ needs.reserve.outputs.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ "$RESERVED_ATTEMPT" = "$GITHUB_RUN_ATTEMPT" ] || {
+            echo "Re-run all jobs or start a fresh qualification to allocate a new build number"
+            exit 1
+          }
+
       - name: Checkout exact commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -207,21 +252,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-
           [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT" ] || {
             echo "Android SDK directory not found"
             exit 1
           }
 
           SDKMANAGER=$(command -v sdkmanager || true)
-
           if [ -z "$SDKMANAGER" ]; then
             SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
               -type f -name sdkmanager -print -quit 2>/dev/null || true)
           fi
-
           [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ] || {
             echo "Android SDK manager not found"
             exit 1
@@ -233,7 +274,6 @@ jobs:
 
           test -x "$SDK_ROOT/build-tools/36.0.0/aapt"
           test -x "$SDK_ROOT/build-tools/36.0.0/apksigner"
-
           echo "Android SDK packages verified"
 
       - name: Install dependencies
@@ -259,7 +299,7 @@ jobs:
           SPOOKYFOLIO_KEY_PASSWORD: ${{ secrets.SPOOKYFOLIO_KEY_PASSWORD }}
           EXPECTED_CERT: "4123c8817e23238caf8cda29d0477cdee68f27c86cedffa9910df503313b16c9"
           VERSION: ${{ needs.preflight.outputs.version }}
-          BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+          BUILD_NUMBER: ${{ needs.reserve.outputs.build_number }}
           COMMIT_SHA: ${{ needs.preflight.outputs.commit }}
         shell: bash
         run: |
@@ -284,7 +324,6 @@ jobs:
             base64 --decode > "$KEYSTORE"
 
           test -s "$KEYSTORE"
-
           export SPOOKYFOLIO_KEYSTORE_PATH="$KEYSTORE"
 
           GRADLE_OPTS="-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs=-Xmx3g" \
@@ -305,90 +344,110 @@ jobs:
       - name: Upload verified release artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: spookyfolio-android-${{ needs.preflight.outputs.version }}-${{ needs.preflight.outputs.build_number }}
+          name: spookyfolio-qualified-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
 
-  publish:
-    name: Publish GitHub Release
-    if: inputs.mode == 'publish'
-    needs:
-      - preflight
-      - build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+      - name: Record qualification identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            printf '### Qualified APK\n\nRun ID: `%s`\n\nAttempt: `%s`\n\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf '```text\n'
+            cat dist/release-manifest.txt
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
 
+  publish:
+    name: Promote qualified APK and publish GitHub Release
+    if: inputs.mode == 'publish'
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment:
       name: android-production
-
     permissions:
+      actions: read
       contents: write
-
     steps:
-      - name: Checkout qualified commit
+      - name: Checkout trusted promotion tools
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ needs.preflight.outputs.commit }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Validate qualification run and select artifact
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
+        shell: bash
+        run: python3 scripts/android-promotion.py select
+
+      - name: Download qualified artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.select.outputs.artifact_id }}
+          path: dist
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.qualification_run_id }}
+
+      - name: Set up Java
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android verification tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [ -n "$sdk" ] && [ -d "$sdk" ]
+          manager=$(command -v sdkmanager || true)
+          if [ -z "$manager" ]; then
+            manager=$(find "$sdk/cmdline-tools" -type f -name sdkmanager -print -quit)
+          fi
+          [ -x "$manager" ]
+          "$manager" --sdk_root="$sdk" --install "build-tools;36.0.0"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+
+      - name: Verify the exact tested APK and its release metadata
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
+          QUALIFIED_APK_SHA256: ${{ inputs.qualified_apk_sha256 }}
+        shell: bash
+        run: python3 scripts/android-promotion.py verify
 
       - name: Revalidate remote release tag
         env:
           TAG: ${{ needs.preflight.outputs.tag }}
           EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
+        shell: bash
         run: |
           set -euo pipefail
-
           TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG^{}" |
             awk 'NR == 1 {print $1}')
-
           if [ -z "$TAG_COMMIT" ]; then
             TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" |
               awk 'NR == 1 {print $1}')
           fi
-
           [ -n "$TAG_COMMIT" ] || {
             echo "Remote release tag no longer exists"
             exit 1
           }
-
           [ "$TAG_COMMIT" = "$EXPECTED_COMMIT" ] || {
             echo "Remote release tag points to a different commit"
             exit 1
           }
-
-      - name: Download qualified artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: spookyfolio-android-${{ needs.preflight.outputs.version }}-${{ needs.preflight.outputs.build_number }}
-          path: dist
-
-      - name: Verify artifact integrity
-        env:
-          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
-          EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
-          EXPECTED_BUILD: ${{ needs.preflight.outputs.build_number }}
-          EXPECTED_CERT: "4123c8817e23238caf8cda29d0477cdee68f27c86cedffa9910df503313b16c9"
-        run: |
-          set -euo pipefail
-
-          cd dist
-
-          APK=$(sed -n 's/^apk=//p' release-manifest.txt)
-          SHA=$(sed -n 's/^apkSha256=//p' release-manifest.txt)
-          COMMIT=$(sed -n 's/^commit=//p' release-manifest.txt)
-          VERSION=$(sed -n 's/^version=//p' release-manifest.txt)
-          BUILD=$(sed -n 's/^versionCode=//p' release-manifest.txt)
-          CERT=$(sed -n 's/^certificateSha256=//p' release-manifest.txt)
-
-          [ "$COMMIT" = "$EXPECTED_COMMIT" ]
-          [ "$VERSION" = "$EXPECTED_VERSION" ]
-          [ "$BUILD" = "$EXPECTED_BUILD" ]
-          [ "$CERT" = "$EXPECTED_CERT" ]
-          [ -s "$APK" ]
-
-          printf '%s  %s\n' "$SHA" "$APK" | sha256sum --check
 
       - name: Create GitHub Release
         env:
@@ -396,12 +455,13 @@ jobs:
           TAG: ${{ needs.preflight.outputs.tag }}
           VERSION: ${{ needs.preflight.outputs.version }}
           REPOSITORY: ${{ github.repository }}
+          APK: ${{ steps.verify.outputs.apk }}
+        shell: bash
         run: |
           set -euo pipefail
-
           gh release create "$TAG" \
-            dist/*.apk \
-            dist/*.sha256 \
+            "dist/$APK" \
+            "dist/$APK.sha256" \
             dist/release-manifest.txt \
             --repo "$REPOSITORY" \
             --verify-tag \
