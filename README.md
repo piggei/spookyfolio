@@ -1,5 +1,7 @@
 # Spookyfolio
 
+<img src="docs/images/spookyfolio-banner.webp" alt="Spookyfolio — mobile companion for Ghostfolio, with portfolio charts, holdings, activity, accounts and direct Android downloads" width="100%">
+
 Spookyfolio is a native Flutter mobile client for [Ghostfolio](https://github.com/ghostfolio/ghostfolio), designed to connect directly to the REST API rather than embed the web interface.
 
 The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-NG through native REST integration. Standard Ghostfolio capabilities are kept separate from Ghostfolio-NG-specific extensions.
