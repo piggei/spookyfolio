@@ -8,6 +8,14 @@ Activity creation is supported, including explicit save confirmation and backend
 
 > **Status:** version `0.4.0+38` release candidate. The integrated Goals development candidate passed all 1,464 automated Flutter tests, including 168 new tests, static analysis and formatting checks. The project owner accepted the ARM64 debug candidate on standard Ghostfolio and Ghostfolio-NG, including financial comparisons with the NG web application. Signed universal APK qualification and upgrade acceptance remain separate release requirements. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
+## Download and installation
+
+Spookyfolio for Android is distributed directly through [GitHub Releases](https://github.com/piggei/spookyfolio/releases).
+
+**Spookyfolio is not available on Google Play and will not be published there.**
+
+For APK installation, ADB installation, updates and building from source, see the [Installation Guide](INSTALLATION.md).
+
 ## Implemented features
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
@@ -75,6 +83,8 @@ Build outputs and local SDK paths are not committed. Android builds use the Grad
 Spookyfolio uses the configured Ghostfolio server URL and its authentication endpoints. Do not commit security tokens, API keys, local environment files, signing keys, or personal portfolio data. Before reporting a bug, redact server addresses and financial data when needed.
 
 ## Documentation
+
+- [Installation Guide](INSTALLATION.md): APK downloads, installation methods, updates and building from source.
 
 - [Changelog](CHANGELOG.md): development builds and their validation status.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
