@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/main.dart';
@@ -10,6 +11,8 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           theme: ThemeData(brightness: brightness),
           home: ConnectionPage(
             inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
@@ -36,6 +39,8 @@ void main() {
   testWidgets('Identifies Ghostfolio NG', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ConnectionPage(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
         ),
@@ -52,6 +57,8 @@ void main() {
   testWidgets('Identifies standard Ghostfolio', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ConnectionPage(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: false),
         ),

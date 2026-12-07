@@ -1,3 +1,4 @@
+import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
 import 'dart:math' as math;
@@ -108,15 +109,23 @@ class _InteractiveInvestedEarnedChartState
           spacing: 18,
           runSpacing: 8,
           children: [
-            legend('Invested Capital', scheme.primary, Icons.circle),
-            legend('Portfolio Value', scheme.tertiary, Icons.square),
+            legend(
+              AppLocalizations.of(context)!.chartInvestedCapital,
+              scheme.primary,
+              Icons.circle,
+            ),
+            legend(
+              AppLocalizations.of(context)!.portfolioValue,
+              scheme.tertiary,
+              Icons.square,
+            ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
           validCurrency
               ? 'Base currency: $currency'
-              : 'Base currency unavailable',
+              : AppLocalizations.of(context)!.chartBaseCurrencyUnavailable,
         ),
         if (_evolution.hasErrors)
           const Text('The server reports incomplete historical data.'),

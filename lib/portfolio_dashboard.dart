@@ -1,4 +1,5 @@
 import 'display_format.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'dart:math' as math;
 
@@ -95,7 +96,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
               OutlinedButton.icon(
                 onPressed: () => setState(_reload),
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(AppLocalizations.of(context)!.commonRetry),
               ),
             ],
           );
@@ -109,7 +110,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Portfolio overview',
+              AppLocalizations.of(context)!.portfolioOverview,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
@@ -126,7 +127,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
               runSpacing: 8,
               children: [
                 _Metric(
-                  label: 'Portfolio value',
+                  label: AppLocalizations.of(context)!.portfolioValue,
                   value: _money(
                     context,
                     data.history?.portfolioValue,
@@ -135,15 +136,15 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 ),
                 if (summary.netWorth != null)
                   _Metric(
-                    label: 'Net worth',
+                    label: AppLocalizations.of(context)!.portfolioNetWorth,
                     value: _money(context, summary.netWorth, currency),
                   ),
                 _Metric(
-                  label: 'Invested',
+                  label: AppLocalizations.of(context)!.portfolioInvested,
                   value: _money(context, summary.investedValue, currency),
                 ),
                 _Metric(
-                  label: 'Change incl. FX',
+                  label: AppLocalizations.of(context)!.portfolioChangeFx,
                   value: _money(
                     context,
                     data.history?.changeWithCurrencyEffect,
@@ -152,22 +153,23 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
                 ),
                 if (summary.netPerformance != null)
                   _Metric(
-                    label: 'Net performance',
+                    label: AppLocalizations.of(context)!
+                        .portfolioNetPerformance,
                     value: _money(context, summary.netPerformance, currency),
                   ),
                 _Metric(
-                  label: 'Return',
+                  label: AppLocalizations.of(context)!.portfolioReturn,
                   value: _percentage(context, summary.netPerformancePercentage),
                 ),
                 _Metric(
-                  label: 'Cash',
+                  label: AppLocalizations.of(context)!.portfolioCash,
                   value: _money(context, summary.cash, currency),
                 ),
               ],
             ),
             const SizedBox(height: 20),
             Text(
-              'Portfolio history',
+              AppLocalizations.of(context)!.portfolioHistory,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -225,7 +227,7 @@ class _PortfolioDashboardState extends State<PortfolioDashboard> {
             OutlinedButton.icon(
               onPressed: () => setState(_reload),
               icon: const Icon(Icons.refresh),
-              label: const Text('Refresh data'),
+              label: Text(AppLocalizations.of(context)!.portfolioRefresh),
             ),
           ],
         );

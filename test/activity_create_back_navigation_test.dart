@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -29,6 +31,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -138,6 +142,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

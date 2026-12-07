@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +104,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: SessionGate(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
           sessionStore: store,
@@ -175,6 +179,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: SessionGate(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
           sessionStore: store,

@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +161,8 @@ class ContextApi extends PortfolioClient {
 }
 
 Widget app(ContextApi api, {String jwt = 'session'}) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: DefaultAssetBundle(
     bundle: LocalMapBundle(),
     child: MobileShell(

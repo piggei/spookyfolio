@@ -1,3 +1,4 @@
+import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
 import 'dart:math' as math;
@@ -40,7 +41,7 @@ class HoldingsPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
-          'Holdings (${sorted.length})',
+          AppLocalizations.of(context)!.holdingsCount(sorted.length),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 12),
@@ -108,7 +109,10 @@ class HoldingsPage extends StatelessWidget {
           ),
         if (sorted.isNotEmpty) ...[
           const SizedBox(height: 22),
-          Text('Allocation', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            AppLocalizations.of(context)!.holdingAllocation,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
           AllocationDonut(holdings: sorted),
         ],
@@ -205,7 +209,7 @@ class AllocationDonut extends StatelessWidget {
     return Column(
       children: [
         Semantics(
-          label: 'Portfolio allocation chart',
+          label: AppLocalizations.of(context)!.chartPortfolioAllocation,
           child: SizedBox(
             width: 214,
             height: 214,

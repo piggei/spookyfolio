@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +84,8 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+
             home: ActivityEditorPage(
               serverUrl: 'https://example.test',
               jwt: 'jwt',

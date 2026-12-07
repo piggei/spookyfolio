@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -75,7 +77,7 @@ Widget app(
   final child = MaterialApp(
     locale: locale,
     supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    localizationsDelegates: appLocalizationDelegates,
     theme: ThemeData(brightness: brightness),
     home: AccountDetailPage(
       account: fixture.account,

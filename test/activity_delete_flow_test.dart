@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +68,8 @@ Future<void> mountFlow(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityDeleteFlow(
         activityId: activityId,
         serverUrl: 'https://example.test',
@@ -90,6 +94,8 @@ void main() {
     String? result;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -138,6 +144,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -213,6 +221,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -244,6 +254,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityDeleteFlow(
           activityId: activityId,
           serverUrl: 'https://example.test',
@@ -471,6 +483,8 @@ void main() {
     final key = GlobalKey<ActivityDeleteFlowState>();
 
     Widget app(ActivitySessionLease lease) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityDeleteFlow(
         key: key,
         activityId: activityId,

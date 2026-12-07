@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import 'app_version_title.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -143,7 +144,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
           title: const AppVersionTitle(),
           leading: created == null
               ? IconButton(
-                  tooltip: 'Back',
+                  tooltip: AppLocalizations.of(context)!.commonBack,
                   onPressed: _busy ? null : widget.onBack,
                   icon: const Icon(Icons.arrow_back),
                 )
@@ -165,8 +166,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   const SizedBox(height: 20),
                   Text(
                     created == null
-                        ? 'Create a new account'
-                        : 'Save your security token',
+                        ? AppLocalizations.of(context)!.registrationCreate
+                        : AppLocalizations.of(context)!.registrationSaveToken,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
@@ -182,12 +183,14 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     const SizedBox(height: 24),
                     FilledButton(
                       onPressed: _busy ? null : _create,
-                      child: const Text('Create account'),
+                      child: Text(
+                        AppLocalizations.of(context)!.registrationCreateAccount,
+                      ),
                     ),
                   ] else ...[
-                    const Text(
-                      'This is your new account credential. Record it in your '
-                      'password manager before continuing. Never share it.',
+                    Text(
+                      AppLocalizations.of(context)!
+                          .registrationCredentialNotice,
                     ),
                     const SizedBox(height: 16),
                     Card(
@@ -202,12 +205,15 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     const SizedBox(height: 12),
                     Text(
                       _stored
-                          ? 'Credentials saved in device secure storage.'
-                          : 'Secure storage not confirmed. Keep a manual copy.',
+                          ? AppLocalizations.of(context)!.registrationStored
+                          : AppLocalizations.of(context)!
+                                .registrationStorageUnconfirmed,
                     ),
                     const SizedBox(height: 16),
                     CheckboxListTile(
-                      title: const Text('I have saved my security token'),
+                      title: Text(
+                        AppLocalizations.of(context)!.registrationAcknowledged,
+                      ),
                       value: _acknowledged,
                       onChanged: _busy
                           ? null
@@ -217,7 +223,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy || !_acknowledged ? null : _continue,
-                      child: const Text('Continue to Spookyfolio'),
+                      child: Text(
+                        AppLocalizations.of(context)!.registrationContinue,
+                      ),
                     ),
                   ],
                   if (_busy) ...[

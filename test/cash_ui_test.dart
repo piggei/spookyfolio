@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -144,7 +146,9 @@ Future<void> mount(WidgetTester tester, Widget widget) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(home: widget));
+  await tester.pumpWidget(
+    MaterialApp(localizationsDelegates: appLocalizationDelegates, home: widget),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -218,7 +222,7 @@ void main() {
         MaterialApp(
           locale: locale,
           supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: appLocalizationDelegates,
           home: Scaffold(
             body: CashPage(
               serverUrl: 'https://example.test',
@@ -653,6 +657,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         builder: (c, child) => MediaQuery(
           data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(1.5)),
           child: child!,

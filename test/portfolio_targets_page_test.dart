@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +55,8 @@ Widget host(
   Brightness brightness = Brightness.light,
   double scale = 1,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   theme: ThemeData(
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(

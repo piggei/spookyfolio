@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/activity_update_flow.dart';
 import 'package:spookyfolio/activity_backend_capabilities.dart';
 import 'package:spookyfolio/activity_write_client.dart';
@@ -42,6 +43,8 @@ Future<void> mount(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityEditorPage(
         serverUrl: 'https://example.test',
         jwt: 'jwt',
@@ -231,6 +234,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: ActivityUpdateFlow(
             activityId: account,
             sourceAccountId: account,

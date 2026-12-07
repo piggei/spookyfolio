@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +79,8 @@ Future<void> mountFlow(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityUpdateFlow(
         activityId: activityId,
         request: request,

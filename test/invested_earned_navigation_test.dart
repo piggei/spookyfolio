@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +112,8 @@ Widget app(
   double scale = 1,
   Brightness brightness = Brightness.light,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   theme: ThemeData(brightness: brightness),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),

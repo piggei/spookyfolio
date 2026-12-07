@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -62,6 +64,8 @@ Widget _app({
   required _FakeService service,
   bool completeContext = true,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: ActivityCreateFlow(
     request: _request,
     sessionLease: lease,

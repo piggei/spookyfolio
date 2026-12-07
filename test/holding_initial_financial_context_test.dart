@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +71,8 @@ Widget page(
   bool cash = false,
   bool verified = true,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: HoldingDetailPage(
     holding: cash ? f.cash : f.position,
     baseCurrency: 'EUR',

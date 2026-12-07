@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +113,8 @@ Widget app({
   reader.currentProfile = profile(permitted: permitted);
 
   return MaterialApp(
+    localizationsDelegates: appLocalizationDelegates,
+
     home: ActivityDetailPage(
       activityId: activityId,
       serverUrl: 'https://example.test',
@@ -182,6 +186,8 @@ Widget guardApp(
   );
 
   return MaterialApp(
+    localizationsDelegates: appLocalizationDelegates,
+
     home: ActivityDetailPage(
       activityId: activityId,
       serverUrl: 'https://example.test',
@@ -295,6 +301,8 @@ void main() {
           final service = GuardManagement();
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: appLocalizationDelegates,
+
               home: ActivityEditorPage(
                 serverUrl: 'https://example.test',
                 jwt: 'test-token',

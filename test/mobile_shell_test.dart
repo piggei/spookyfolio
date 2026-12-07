@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:async';
@@ -267,6 +269,8 @@ Widget _app(
   bool isGhostfolioNg = false,
   ActivitySessionLease? sessionLease,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: MobileShell(
     serverUrl: server,
     jwt: jwt,

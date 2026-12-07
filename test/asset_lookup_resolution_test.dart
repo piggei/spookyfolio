@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -127,6 +129,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -156,6 +160,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -180,6 +186,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -215,6 +223,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -239,6 +249,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -265,6 +277,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           client: client,
           assets: const [incomplete],
@@ -291,6 +305,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -329,6 +345,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,
@@ -362,6 +380,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ResolutionHarness(
           key: key,
           client: client,

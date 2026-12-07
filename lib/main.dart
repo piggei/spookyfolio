@@ -1,5 +1,9 @@
+import 'app_localization_delegates.dart';
 import 'activity_data_changes.dart';
-import 'display_format.dart';
+import 'app_locale_controller.dart';
+import 'regional_format_scope.dart';
+import 'locale_preferences.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'mobile_shell.dart';
 import 'portfolio_client.dart';
 import 'app_version_title.dart';
@@ -34,49 +38,53 @@ class SpookyfolioApp extends StatefulWidget {
 
 class _SpookyfolioAppState extends State<SpookyfolioApp> {
   final _theme = AppThemeController();
+  final _locale = AppLocaleController();
 
   @override
   void initState() {
     super.initState();
     _theme.load();
+    _locale.load();
   }
 
   @override
   void dispose() {
     _theme.dispose();
+    _locale.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _theme,
-    builder: (context, _) => MaterialApp(
-      title: 'Spookyfolio',
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: [
-        for (final language in kMaterialSupportedLanguages) Locale(language),
-      ],
-      localeListResolutionCallback: DisplayFormat.resolveLocale,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8250DF),
-          brightness: Brightness.light,
+    animation: Listenable.merge([_theme, _locale]),
+    builder: (context, _) => RegionalFormatScope(
+      controller: _locale,
+      child: MaterialApp(
+        title: 'Spookyfolio',
+        locale: _locale.locale,
+        localizationsDelegates: appLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF8250DF),
+            brightness: Brightness.light,
+          ),
         ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF8250DF),
-          brightness: Brightness.dark,
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF8250DF),
+            brightness: Brightness.dark,
+          ),
         ),
-      ),
-      themeMode: _theme.mode,
-      home: SessionGate(
-        inspect: widget.inspect ?? ServerClient().inspect,
         themeMode: _theme.mode,
-        onThemeChanged: _theme.setMode,
+        home: SessionGate(
+          inspect: widget.inspect ?? ServerClient().inspect,
+          themeMode: _theme.mode,
+          onThemeChanged: _theme.setMode,
+        ),
       ),
     ),
   );
@@ -165,11 +173,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Connect to your Ghostfolio server',
+                Text(
+                  AppLocalizations.of(context)!.connectionIntro,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
+                const LocalePreferences(),
                 SwitchListTile(
                   title: const Text('Ghostfolio Cloud'),
                   subtitle: const Text('https://ghostfol.io'),
@@ -191,24 +200,29 @@ class _ConnectionPageState extends State<ConnectionPage> {
                     onChanged: (_) => setState(() {}),
                     keyboardType: TextInputType.url,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Server URL',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!
+                          .connectionServerUrl,
                       hintText: 'https://portfolio.example.com',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   if (_address.text.trim().toLowerCase().startsWith('http://'))
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        'LAN HTTP is not encrypted. Use only on a trusted network; authentication tokens are sent in cleartext.',
+                        AppLocalizations.of(context)!.connectionHttpWarning,
                       ),
                     ),
                 ],
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _loading ? null : _connect,
-                  child: Text(_loading ? 'Connecting...' : 'Check connection'),
+                  child: Text(
+                    _loading
+                        ? AppLocalizations.of(context)!.connectionConnecting
+                        : AppLocalizations.of(context)!.connectionCheck,
+                  ),
                 ),
                 if (_loading) ...[
                   const SizedBox(height: 16),
@@ -220,7 +234,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
                     child: ListTile(
                       leading: const Icon(Icons.check_circle_outline),
                       title: Text(_server!.edition),
-                      subtitle: const Text('Server identified successfully'),
+                      subtitle: Text(
+                        AppLocalizations.of(context)!.connectionIdentified,
+                      ),
                     ),
                   ),
                 ],
@@ -229,7 +245,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
                   FilledButton(
                     onPressed: () =>
                         widget.onConnected!(_selectedAddress, _server!),
-                    child: const Text('Continue to sign in'),
+                    child: Text(
+                      AppLocalizations.of(context)!.connectionContinue,
+                    ),
                   ),
                 ],
                 if (_error != null) ...[

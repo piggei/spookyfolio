@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_create_route.dart';
@@ -10,6 +11,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         navigatorKey: navigatorKey,
         home: const Scaffold(body: Text('Editor')),
       ),
@@ -39,6 +42,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         navigatorKey: navigatorKey,
         home: const Scaffold(body: Text('Editor')),
       ),
@@ -71,6 +76,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         navigatorKey: navigatorKey,
         home: const Scaffold(body: Text('Editor')),
       ),

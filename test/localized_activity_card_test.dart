@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_feed.dart';
@@ -27,7 +28,7 @@ void main() {
               debugShowCheckedModeBanner: false,
               locale: locale,
               supportedLocales: [locale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              localizationsDelegates: appLocalizationDelegates,
               theme: ThemeData(fontFamily: 'Roboto'),
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
@@ -114,7 +115,7 @@ void main() {
             MaterialApp(
               locale: locale,
               supportedLocales: [locale],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              localizationsDelegates: appLocalizationDelegates,
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: ActivityCard(activity: activity),
@@ -214,7 +215,7 @@ void main() {
           builder: (context, value, child) => MaterialApp(
             locale: value,
             supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: appLocalizationDelegates,
             home: Scaffold(body: ActivityCard(activity: activity)),
           ),
         ),

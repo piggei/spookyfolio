@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -91,6 +93,8 @@ ActivityBatch summary(double fee) => ActivityBatch(
   count: 1,
 );
 Widget app(RefreshAccounts api, {String jwt = 'old'}) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: AccountDetailPage(
     account: fixture.account,
     baseCurrency: 'EUR',

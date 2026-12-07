@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/ui_layout_checks.dart' show revealReviewControl;
 
 import 'dart:convert';
@@ -110,6 +112,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test-jwt',
@@ -221,6 +225,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test-jwt',
@@ -317,6 +323,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test-jwt',
@@ -439,6 +447,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test-jwt',

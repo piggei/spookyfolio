@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_feed.dart';
@@ -63,6 +64,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test',
@@ -101,6 +104,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'test',
@@ -148,6 +153,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           key: feedKey,
           serverUrl: 'https://ghostfol.io',
@@ -177,6 +184,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           key: feedKey,
           serverUrl: 'https://ghostfol.io',

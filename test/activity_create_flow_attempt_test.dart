@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,8 @@ Widget _app({
   required ActivitySessionLease lease,
   required ActivityCreateCoordinator coordinator,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: ActivityCreateFlow(
     request: _request,
     sessionLease: lease,

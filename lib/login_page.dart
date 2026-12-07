@@ -1,4 +1,5 @@
 import 'app_version_title.dart';
+import 'l10n/generated/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -85,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
           leading: widget.onBack == null
               ? null
               : IconButton(
-                  tooltip: 'Back',
+                  tooltip: AppLocalizations.of(context)!.commonBack,
                   onPressed: _busy ? null : widget.onBack,
                   icon: const Icon(Icons.arrow_back),
                 ),
@@ -109,8 +110,8 @@ class _LoginPageState extends State<LoginPage> {
                   Text(widget.serverUrl, textAlign: TextAlign.center),
                   if (widget.serverUrl.toLowerCase().startsWith('http://')) ...[
                     const SizedBox(height: 12),
-                    const Text(
-                      'LAN HTTP is not encrypted. Use only on a trusted network; authentication tokens are sent in cleartext.',
+                    Text(
+                      AppLocalizations.of(context)!.connectionHttpWarning,
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -122,10 +123,12 @@ class _LoginPageState extends State<LoginPage> {
                     enableSuggestions: false,
                     keyboardType: TextInputType.visiblePassword,
                     decoration: InputDecoration(
-                      labelText: 'Ghostfolio security token',
+                      labelText: AppLocalizations.of(context)!.authToken,
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: _show ? 'Hide token' : 'Show token',
+                        tooltip: _show
+                            ? AppLocalizations.of(context)!.authHideToken
+                            : AppLocalizations.of(context)!.authShowToken,
                         icon: Icon(
                           _show ? Icons.visibility_off : Icons.visibility,
                         ),
@@ -137,13 +140,19 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: _busy ? null : _signIn,
-                    child: Text(_busy ? 'Signing in...' : 'Sign in'),
+                    child: Text(
+                      _busy
+                          ? AppLocalizations.of(context)!.authSigningIn
+                          : AppLocalizations.of(context)!.authSignIn,
+                    ),
                   ),
                   if (widget.onRegister != null) ...[
                     const SizedBox(height: 16),
                     OutlinedButton(
                       onPressed: _busy ? null : widget.onRegister,
-                      child: const Text('Create a Ghostfolio Cloud account'),
+                      child: Text(
+                        AppLocalizations.of(context)!.authCreateCloud,
+                      ),
                     ),
                   ],
                   if (_busy) ...[
@@ -161,9 +170,8 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  const Text(
-                    'Your security token is stored in the device secure storage. '
-                    'It will be used to renew your session after restarting the app.',
+                  Text(
+                    AppLocalizations.of(context)!.authStorageNotice,
                     textAlign: TextAlign.center,
                   ),
                 ],

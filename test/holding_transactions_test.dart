@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +73,8 @@ void main() {
     final api = _FakeClient();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: SingleChildScrollView(
             child: HoldingTransactions(

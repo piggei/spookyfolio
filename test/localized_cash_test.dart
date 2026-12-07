@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/cash_models.dart';
 import 'package:spookyfolio/cash_review_page.dart';
 
@@ -34,7 +35,7 @@ void main() {
           MaterialApp(
             locale: locale,
             supportedLocales: [locale],
-            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            localizationsDelegates: appLocalizationDelegates,
             home: CashReviewPage(
               command: command,
               rows: const {
@@ -117,7 +118,7 @@ void main() {
               MaterialApp(
                 locale: locale,
                 supportedLocales: [locale],
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                localizationsDelegates: appLocalizationDelegates,
                 theme: ThemeData(
                   colorScheme: ColorScheme.fromSeed(
                     seedColor: const Color(0xff8250df),

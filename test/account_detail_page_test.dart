@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'account_detail_refresh_test.dart' show pull;
@@ -144,6 +146,8 @@ class FakeAccountClient extends PortfolioClient {
 }
 
 Widget detailApp(FakeAccountClient api) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   home: AccountDetailPage(
     account: account,
     baseCurrency: 'EUR',
@@ -393,6 +397,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: AccountsPage(
           serverUrl: serverUrl,
           jwt: 'jwt-test',
@@ -599,6 +605,8 @@ void main() {
     final api = _DelayedAccountClient(oldResponse, newResponse);
 
     Widget app(String jwt) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: AccountDetailPage(
         account: account,
         baseCurrency: 'EUR',
@@ -669,6 +677,8 @@ void main() {
     final api = _SwitchingAccountClient();
 
     Widget app(PortfolioAccount selected) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: AccountDetailPage(
         account: selected,
         baseCurrency: 'EUR',
@@ -721,6 +731,8 @@ void main() {
     final api = _SwitchingActivityClient();
 
     Widget app(PortfolioAccount selected) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: AccountDetailPage(
         account: selected,
         baseCurrency: 'EUR',
@@ -773,6 +785,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: AccountDetailPage(
             account: catalogAccount,
             baseCurrency: 'EUR',
@@ -809,6 +823,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: AccountDetailPage(
             account: catalogAccount,
             baseCurrency: 'EUR',
@@ -829,6 +845,8 @@ void main() {
     // If the catalog lacks allocation, retain the detail fallback.
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: AccountDetailPage(
           account: const PortfolioAccount(
             id: accountId,

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'activity_write_models.dart';
+import 'regional_format_scope.dart';
 
 /// Presentation only. Never use these strings in requests or input controllers.
 class DisplayFormat {
@@ -31,10 +32,23 @@ class DisplayFormat {
 
   final Locale locale;
   static bool _datesReady = false;
-  static DisplayFormat of(BuildContext context) => DisplayFormat(
-    Localizations.maybeLocaleOf(context) ??
-        WidgetsBinding.instance.platformDispatcher.locale,
-  );
+  static DisplayFormat of(BuildContext context) {
+    final controller = RegionalFormatScope.maybeOf(context);
+    if (controller == null) {
+      return DisplayFormat(
+        Localizations.maybeLocaleOf(context) ??
+            WidgetsBinding.instance.platformDispatcher.locale,
+      );
+    }
+    return DisplayFormat(
+      controller.regionalLocale ??
+          resolveLocale(
+            WidgetsBinding.instance.platformDispatcher.locales,
+            const <Locale>[],
+          ),
+    );
+  }
+
   String get name => Intl.canonicalizedLocale(locale.toString());
   String get decimalSeparator => _numbers.symbols.DECIMAL_SEP;
   NumberFormat get _numbers => NumberFormat.decimalPattern(name);

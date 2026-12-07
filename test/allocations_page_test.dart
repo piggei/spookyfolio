@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -31,6 +33,8 @@ Future<void> showContent(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -636,6 +640,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+
             theme: ThemeData(
               useMaterial3: true,
               fontFamily: 'PreviewRoboto',

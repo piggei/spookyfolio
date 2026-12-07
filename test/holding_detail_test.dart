@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/holding_detail_data.dart';
@@ -45,6 +46,8 @@ void main() {
     ];
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: SingleChildScrollView(
             child: AllocationDonut(holdings: holdings),
@@ -66,6 +69,8 @@ void main() {
     ];
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: SingleChildScrollView(
             child: AllocationDonut(holdings: holdings),

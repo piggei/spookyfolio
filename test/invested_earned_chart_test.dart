@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/invested_earned_chart.dart';
@@ -23,6 +24,8 @@ Widget app(
   double textScale = 1,
   Object? revision,
 }) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+
   theme: ThemeData(brightness: brightness),
   home: MediaQuery(
     data: MediaQueryData(textScaler: TextScaler.linear(textScale)),

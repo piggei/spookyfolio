@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateFlow(
           request: _request,
           sessionLease: lease,
@@ -63,6 +67,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateFlow(
           request: _request,
           sessionLease: lease,
@@ -96,6 +102,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityCreateFlow(
           request: _request,
           sessionLease: lease,
@@ -111,7 +119,10 @@ void main() {
     final observed = state.observeOperation(operation);
 
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: Text('New session'))),
+      const MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: Scaffold(body: Text('New session')),
+      ),
     );
 
     pending.complete({'id': 'created'});
@@ -130,6 +141,8 @@ void main() {
     final oldOperation = oldCoordinator.submit();
 
     Widget app(ActivityCreateCoordinator coordinator) => MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+
       home: ActivityCreateFlow(
         request: _request,
         sessionLease: lease,

@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'support/holding_context_fixture.dart';
 
 import 'package:spookyfolio/portfolio_client.dart';
@@ -17,6 +19,8 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: Scaffold(
             body: AlignedPriceRows(
               prices: {'Market price': 12.345678, 'Minimum price': null},
@@ -83,7 +87,7 @@ void main() {
                 debugShowCheckedModeBanner: false,
                 locale: locale,
                 supportedLocales: [locale],
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                localizationsDelegates: appLocalizationDelegates,
                 theme: ThemeData(fontFamily: 'Roboto'),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context)

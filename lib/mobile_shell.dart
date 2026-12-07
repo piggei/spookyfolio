@@ -1,5 +1,7 @@
 import 'activity_data_changes.dart';
 import 'display_format.dart';
+import 'locale_preferences.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'financial_read_context.dart';
 import 'balance_management_service.dart';
 import 'cash_service.dart';
@@ -771,7 +773,7 @@ class _MobileShellState extends State<MobileShell>
                 )
               : null,
           onPressed: () => setState(() => _navigation.selectSection(section)),
-          child: Text(section.label),
+          child: Text(section.localizedLabel(context)),
         ),
     ],
     builder: (context, controller, child) => IconButton(
@@ -1145,9 +1147,15 @@ class _MobileShellState extends State<MobileShell>
     key: const ValueKey('settings-page'),
     padding: const EdgeInsets.all(20),
     children: [
-      Text('Settings', style: Theme.of(context).textTheme.headlineSmall),
+      Text(
+        AppLocalizations.of(context)!.settingsTitle,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
       const SizedBox(height: 18),
-      Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        AppLocalizations.of(context)!.settingsAppearance,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       const SizedBox(height: 8),
       Wrap(
         spacing: 6,
@@ -1157,9 +1165,9 @@ class _MobileShellState extends State<MobileShell>
             ChoiceChip(
               key: ValueKey('theme-${choice.name}'),
               label: Text(switch (choice) {
-                ThemeMode.system => 'System',
-                ThemeMode.light => 'Light',
-                ThemeMode.dark => 'Dark',
+                ThemeMode.system => AppLocalizations.of(context)!.themeSystem,
+                ThemeMode.light => AppLocalizations.of(context)!.themeLight,
+                ThemeMode.dark => AppLocalizations.of(context)!.themeDark,
               }),
               selected: widget.themeMode == choice,
               onSelected: widget.onThemeChanged == null
@@ -1170,8 +1178,11 @@ class _MobileShellState extends State<MobileShell>
                       } catch (_) {
                         if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not save theme preference'),
+                          SnackBar(
+                            content: Text(
+                              AppLocalizations.of(context)!
+                                  .settingsThemeSaveFailed,
+                            ),
                           ),
                         );
                       }
@@ -1179,17 +1190,28 @@ class _MobileShellState extends State<MobileShell>
             ),
         ],
       ),
+      const LocalePreferences(),
       const Divider(),
-      ListTile(title: const Text('Server'), subtitle: Text(widget.serverUrl)),
-      ListTile(title: const Text('Edition'), subtitle: Text(widget.edition)),
       ListTile(
-        title: const Text('Base currency'),
-        subtitle: Text(data.profile.baseCurrency ?? 'Not specified'),
+        title: Text(AppLocalizations.of(context)!.settingsServer),
+        subtitle: Text(widget.serverUrl),
       ),
       ListTile(
-        title: const Text('Performance method'),
+        title: Text(AppLocalizations.of(context)!.settingsEdition),
+        subtitle: Text(widget.edition),
+      ),
+      ListTile(
+        title: Text(AppLocalizations.of(context)!.settingsBaseCurrency),
         subtitle: Text(
-          data.profile.performanceCalculationType ?? 'Not specified',
+          data.profile.baseCurrency ??
+              AppLocalizations.of(context)!.commonNotSpecified,
+        ),
+      ),
+      ListTile(
+        title: Text(AppLocalizations.of(context)!.settingsPerformance),
+        subtitle: Text(
+          data.profile.performanceCalculationType ??
+              AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
       const Divider(),
@@ -1197,7 +1219,7 @@ class _MobileShellState extends State<MobileShell>
       OutlinedButton.icon(
         onPressed: () async => widget.onSignOut(),
         icon: const Icon(Icons.logout),
-        label: const Text('Sign out'),
+        label: Text(AppLocalizations.of(context)!.settingsSignOut),
       ),
     ],
   );
@@ -1240,6 +1262,24 @@ enum _Destination {
   about('About', Icons.info_outline);
 
   const _Destination(this.label, this.icon);
+
+  String localizedLabel(BuildContext context) => switch (this) {
+    _Destination.overview => AppLocalizations.of(context)!.navigationOverview,
+    _Destination.allocations => AppLocalizations.of(
+      context,
+    )!.navigationAllocations,
+    _Destination.goals => AppLocalizations.of(context)!.navigationGoals,
+    _Destination.investedEarned => AppLocalizations.of(
+      context,
+    )!.navigationInvestedEarned,
+    _Destination.holdings => AppLocalizations.of(context)!.navigationHoldings,
+    _Destination.accounts => AppLocalizations.of(context)!.navigationAccounts,
+    _Destination.activity => AppLocalizations.of(context)!.navigationActivity,
+    _Destination.preferences => AppLocalizations.of(
+      context,
+    )!.navigationPreferences,
+    _Destination.about => AppLocalizations.of(context)!.navigationAbout,
+  };
   final String label;
   final IconData icon;
 }
@@ -1261,6 +1301,12 @@ enum _Section {
   ]);
 
   const _Section(this.label, this.icon, this.destinations);
+
+  String localizedLabel(BuildContext context) => switch (this) {
+    _Section.dashboard => AppLocalizations.of(context)!.navigationDashboard,
+    _Section.portfolio => AppLocalizations.of(context)!.navigationPortfolio,
+    _Section.settings => AppLocalizations.of(context)!.settingsTitle,
+  };
   final String label;
   final IconData icon;
   final List<_Destination> destinations;
@@ -1406,7 +1452,7 @@ class _SectionPagesState extends State<_SectionPages>
               NavigationDestination(
                 key: ValueKey('destination-${destination.name}'),
                 icon: Icon(destination.icon),
-                label: destination.label,
+                label: destination.localizedLabel(context),
               ),
           ],
         ),

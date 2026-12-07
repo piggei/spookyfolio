@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +73,7 @@ Widget detailApp(
 }) => MaterialApp(
   locale: locale,
   supportedLocales: const [Locale('en', 'US'), Locale('it', 'IT')],
-  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  localizationsDelegates: appLocalizationDelegates,
   home: ActivityDetailPage(
     activityId: id,
     serverUrl: 'https://ghostfol.io',

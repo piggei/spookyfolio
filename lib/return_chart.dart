@@ -1,3 +1,4 @@
+import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
 import 'dart:math' as math;
@@ -57,7 +58,9 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
     final points = _points
         .where((p) => p.returnWithCurrencyEffect != null)
         .toList();
-    if (points.length < 2) return const Text('Not enough historical data');
+    if (points.length < 2) {
+      return Text(AppLocalizations.of(context)!.chartInsufficientHistory);
+    }
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected == null || _selected! >= points.length
         ? null
@@ -107,7 +110,7 @@ class _InteractiveReturnChartState extends State<InteractiveReturnChart> {
         const SizedBox(height: 4),
         if (selected == null)
           Text(
-            'Touch the chart to inspect a value',
+            AppLocalizations.of(context)!.chartInspectValue,
             style: Theme.of(context).textTheme.labelSmall,
             textAlign: TextAlign.center,
           )

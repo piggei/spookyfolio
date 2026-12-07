@@ -1,3 +1,5 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
+
 import 'dart:async';
 
 import 'package:spookyfolio/activity_feed.dart';
@@ -115,6 +117,8 @@ void main() {
           ActivityDataScope(
             changes: clock,
             child: MaterialApp(
+              localizationsDelegates: appLocalizationDelegates,
+
               home: AccountDetailPage(
                 account: account,
                 baseCurrency: 'EUR',
@@ -172,6 +176,8 @@ void main() {
           ActivityDataScope(
             changes: clock,
             child: MaterialApp(
+              localizationsDelegates: appLocalizationDelegates,
+
               home: HoldingDetailPage(
                 financialProfile: const GhostfolioProfile(
                   id: 'owner',
@@ -253,6 +259,8 @@ void main() {
         ActivityDataScope(
           changes: clock,
           child: MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+
             home: ActivityFeed(
               serverUrl: 'https://example.test',
               jwt: 'jwt',
@@ -306,6 +314,8 @@ void main() {
         ActivityDataScope(
           changes: clock,
           child: MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+
             home: HoldingDetailPage(
               financialProfile: const GhostfolioProfile(
                 id: 'owner',

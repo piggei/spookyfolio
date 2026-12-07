@@ -1,3 +1,4 @@
+import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_feed.dart';
@@ -73,6 +74,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: Scaffold(
           body: ListView(
             children: [
@@ -96,6 +99,8 @@ void main() {
     final client = FakeActivitiesClient();
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'jwt',
@@ -108,6 +113,8 @@ void main() {
     expect(client.requests, 0);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+
         home: ActivityFeed(
           serverUrl: 'https://ghostfol.io',
           jwt: 'jwt',
@@ -140,6 +147,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: Scaffold(
             body: ActivityFeed(
               serverUrl: 'https://ghostfol.io',
@@ -186,6 +195,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationDelegates,
+
           home: Scaffold(
             body: ActivityFeed(
               serverUrl: 'https://ghostfol.io',
