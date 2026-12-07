@@ -1,0 +1,61 @@
+name: Translation improvement
+description: Report incorrect or missing translations or regional formatting issues.
+title: "[Localization]: "
+labels: ["localization"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues and discussions before submitting.
+        Do not include access tokens, authentication responses, private server addresses, signing keys or personal financial data in text, logs or screenshots.
+        For security vulnerabilities, contact the maintainer privately instead of posting details here.
+  - type: input
+    id: app-version
+    attributes:
+      label: "Spookyfolio version and build"
+      description: "Find the version and build number in the app header or About screen."
+      placeholder: "e.g. 0.4.0 - 38"
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: "Language and locale"
+      description: "Provide the language and region if relevant (for example, Portuguese - Brazil)."
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: "Screen or context"
+      description: "Where does the issue appear? Include the navigation path if possible."
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: "Current text or formatting"
+      description: "Copy the visible text or describe the missing translation, truncation or formatting problem."
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: "Suggested correction"
+      description: "Provide a proposed translation or expected formatting if you know it."
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: "Additional context"
+      description: "Optional redacted screenshots, grammatical context, plural forms or regional examples."
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and discussions and removed sensitive information.
+          required: true

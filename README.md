@@ -89,6 +89,16 @@ A bottom Material 3 `NavigationBar` shows icons and labels for the active sectio
 
 Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, and NG Goals adds a fifteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
+## Community & Discussions
+
+Join the [Spookyfolio community](https://github.com/piggei/spookyfolio/discussions) to ask questions, share experiences, suggest ideas or discuss translations.
+
+- [Welcome to Spookyfolio](https://github.com/piggei/spookyfolio/discussions/22): introduce yourself and share your feedback.
+- [Open an issue](https://github.com/piggei/spookyfolio/issues/new/choose): report a reproducible bug, request a specific feature or suggest a translation improvement.
+- [Contributing guidelines](CONTRIBUTING.md): learn how to contribute safely.
+
+Please search existing issues and discussions first, and redact private server addresses, credentials and personal financial information before sharing screenshots or diagnostic information.
+
 ## Development prerequisites
 
 - Flutter SDK compatible with the constraints in `pubspec.yaml`.
