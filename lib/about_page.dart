@@ -69,7 +69,7 @@ class SpookyfolioAboutPage extends StatelessWidget {
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snapshot) => Text(
                   snapshot.hasData
-                      ? 'v${snapshot.data!.version} - ${AppLocalizations.of(context)!.aboutBuild(snapshot.data!.buildNumber)}'
+                      ? 'v${snapshot.data!.version} - ${AppLocalizations.of(context)!.aboutBuild(snapshot.data!.buildNumber)}${snapshot.data!.packageName.endsWith('.debug') ? ' (Debug)' : ''}'
                       : AppLocalizations.of(context)!.aboutVersionUnavailable,
                   textAlign: TextAlign.center,
                 ),
