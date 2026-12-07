@@ -20,6 +20,34 @@ Download the APK manually or use [Obtainium](https://github.com/ImranR98/Obtaini
 
 For APK installation, Obtainium, ADB, updates and building from source, see the [Installation Guide](INSTALLATION.md).
 
+## Screenshots
+
+Spookyfolio 0.4.0 with a demonstration portfolio in dark and light mode.
+Select any screenshot to view it at full resolution.
+
+<table>
+  <tr>
+    <th>Portfolio Overview</th>
+    <th>Allocations</th>
+    <th>Holdings</th>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/images/screenshots/overview-dark.webp"><img src="docs/images/screenshots/overview-dark.webp" alt="Portfolio overview in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/allocations-dark.webp"><img src="docs/images/screenshots/allocations-dark.webp" alt="Portfolio allocations in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/holdings-dark.webp"><img src="docs/images/screenshots/holdings-dark.webp" alt="Holdings in dark mode" width="230"></a></td>
+  </tr>
+  <tr>
+    <th>Holdings</th>
+    <th>Activity</th>
+    <th>Accounts</th>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/images/screenshots/holdings-light.webp"><img src="docs/images/screenshots/holdings-light.webp" alt="Holdings in light mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/activity-light.webp"><img src="docs/images/screenshots/activity-light.webp" alt="Activity in light mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/accounts-light.webp"><img src="docs/images/screenshots/accounts-light.webp" alt="Accounts in light mode" width="230"></a></td>
+  </tr>
+</table>
+
 ## Implemented features
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
