@@ -14,7 +14,11 @@ Spookyfolio for Android is distributed directly through [GitHub Releases](https:
 
 **Spookyfolio is not available on Google Play and will not be published there.**
 
-For APK installation, ADB installation, updates and building from source, see the [Installation Guide](INSTALLATION.md).
+[<img src="docs/images/badge_github.svg" alt="Download from GitHub Releases" height="48">](https://github.com/piggei/spookyfolio/releases) [<img src="docs/images/badge_obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522io.github.piggei.spookyfolio%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fpiggei%252Fspookyfolio%2522%252C%2522author%2522%253A%2522piggei%2522%252C%2522name%2522%253A%2522Spookyfolio%2522%257D)
+
+Download the APK manually or use [Obtainium](https://github.com/ImranR98/Obtainium) to track and install updates directly from the same GitHub releases. The Obtainium badge imports the Spookyfolio configuration after your confirmation.
+
+For APK installation, Obtainium, ADB, updates and building from source, see the [Installation Guide](INSTALLATION.md).
 
 ## Implemented features
 
@@ -84,8 +88,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 
 ## Documentation
 
-- [Installation Guide](INSTALLATION.md): APK downloads, installation methods, updates and building from source.
-
+- [Installation Guide](INSTALLATION.md): APK downloads, Obtainium, installation methods, updates and building from source.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
 - [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
