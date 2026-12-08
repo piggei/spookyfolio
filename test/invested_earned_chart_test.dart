@@ -117,7 +117,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('evolution-selected-date')))
             .data,
-        '1/1/2026 00:00',
+        '1/1/2026',
       );
       final rect = tester.getRect(
         find.byKey(const ValueKey('invested-earned-plot')),
@@ -187,7 +187,7 @@ void main() {
       tester
           .widget<Text>(find.byKey(const ValueKey('evolution-selected-date')))
           .data,
-      '1/1/2026 00:00',
+      '1/1/2026',
     );
   });
 
