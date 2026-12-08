@@ -259,8 +259,10 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
-    final stroke = math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
+    final radius =
+        math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
+    final stroke =
+        math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
     final rect = Rect.fromCircle(center: center, radius: radius);
     double angle = -math.pi / 2;
     final paint = Paint()

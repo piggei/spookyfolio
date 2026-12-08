@@ -345,10 +345,7 @@ class _AllocationChartState extends State<AllocationChart> {
               child: Text(AppLocalizations.of(context)!.allocationNoData),
             ),
           if (data.isAvailable && data.buckets.isNotEmpty)
-            _DonutChart(
-              data: data,
-              colorFor: _colorFor,
-            ),
+            _DonutChart(data: data, colorFor: _colorFor),
           for (final bucket in shown) _entry(bucket),
           if (data.buckets.length > 5)
             TextButton(
@@ -369,9 +366,11 @@ class _AllocationChartState extends State<AllocationChart> {
 Map<String, Color> _allocateBucketColors(List<AllocationBucket> buckets) =>
     ChartStyle.assignColors(
       buckets
-          .where((bucket) =>
-              bucket.id != unknownAllocation &&
-              (bucket.value == null || bucket.value! >= 0))
+          .where(
+            (bucket) =>
+                bucket.id != unknownAllocation &&
+                (bucket.value == null || bucket.value! >= 0),
+          )
           .map((bucket) => bucket.id),
     );
 
@@ -443,8 +442,10 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
-    final stroke = math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
+    final radius =
+        math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
+    final stroke =
+        math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
     final rect = Rect.fromCircle(center: center, radius: radius);
     final paint = Paint()
       ..style = PaintingStyle.stroke

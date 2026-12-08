@@ -217,12 +217,12 @@ class _AllocationsContentState extends State<AllocationsContent> {
         !hasMeaningfulData(breakdown)
         ? const SizedBox.shrink()
         : AllocationChart(
-          key: ValueKey('allocation-chart-$id'),
-          id: id,
-          title: title,
-          data: breakdown,
-          currency: baseCurrency,
-        );
+            key: ValueKey('allocation-chart-$id'),
+            id: id,
+            title: title,
+            data: breakdown,
+            currency: baseCurrency,
+          );
     final list = ListView(
       key: const PageStorageKey('allocations-page'),
       physics: widget.onRefresh == null
@@ -318,11 +318,15 @@ class _AllocationsContentState extends State<AllocationsContent> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (showMap)
-                  AllocationWorldMap(data: data.worldMap, currency: baseCurrency),
+                  AllocationWorldMap(
+                    data: data.worldMap,
+                    currency: baseCurrency,
+                  ),
                 if (showMap && showRegions) const SizedBox(height: 12),
                 if (showRegions) ...[
                   Text(
-                    AppLocalizations.of(context)!.allocationsRegionalClassification,
+                    AppLocalizations.of(context)!
+                        .allocationsRegionalClassification,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
@@ -337,7 +341,8 @@ class _AllocationsContentState extends State<AllocationsContent> {
                         ),
                       ),
                     ),
-                  if (data.regions.hasUnavailableValues && data.regions.isAvailable)
+                  if (data.regions.hasUnavailableValues &&
+                      data.regions.isAvailable)
                     Text(
                       AppLocalizations.of(context)!
                           .allocationsRegionalValuesMissing,
