@@ -192,6 +192,7 @@ class _InteractiveInvestedEarnedChartState
               ),
             ],
           ),
+          const SizedBox(height: 12),
           Text(
             AppLocalizations.of(context)!
                 .chartSelectedInvested(money(selected.investedCapital)),
