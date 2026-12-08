@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.2
+
+### Charts and application interface
+
+- Unify line chart widths, grid widths and selection cursors.
+- Display the selected monetary history date without a time, beside a shorter interaction prompt.
+- Match allocation donut geometry and transparent separators to Holdings.
+- Share chart styling and collision-aware palette assignment.
+- Use one transparent mascot on the About page in both themes.
+
+### Allocations and localization
+
+- Hide breakdowns without meaningful classified numeric data while retaining useful partial distributions and acquisition-error disclosures.
+- Evaluate geographic map and regional classification availability independently.
+- Retain an explicitly reported zero net-worth proportion and hide missing proportions.
+- Standardize classification capitalization and shorten the chart prompt in all 14 supported languages.
+
+### Development validation
+
+- All 38 targeted tests and all 1,551 Flutter tests passed before formatting-only corrections.
+- Formatting passed for all 260 Dart files and static analysis reported no issues after those corrections.
+- Android device acceptance and signed qualification remain separate release steps.
+- See the [0.5.2 release notes](docs/releases/0.5.2.md).
+
 ## 0.5.1
 
 ### Application interface
