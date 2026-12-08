@@ -91,7 +91,7 @@
   "registrationIntroduction": "此操作将创建一个新的匿名 Ghostfolio Cloud 账户，无需电子邮件地址。安全令牌将作为账户的访问凭据；丢失令牌可能导致无法访问投资组合。",
   "chartNoMonetaryHistory": "此期间没有历史金额数据",
   "chartNoReturnHistory": "此期间没有历史收益率数据",
-  "chartSelectDate": "点击或拖动图表以选择日期",
+  "chartSelectDate": "点击图表",
   "commonNotAvailable": "不可用",
   "chartIncompleteHistory": "服务器报告历史数据不完整。",
   "portfolioUpdateFailed": "无法更新投资组合数据。",
