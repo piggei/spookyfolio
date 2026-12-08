@@ -8,7 +8,10 @@
 - Display the selected monetary history date without a time, beside a shorter interaction prompt.
 - Match allocation donut geometry and transparent separators to Holdings.
 - Share chart styling and collision-aware palette assignment.
-- Use one transparent mascot on the About page in both themes.
+- Use one transparent mascot on the About and connection pages in both themes, fitted without cropping.
+- Update the native Android splash artwork with transparent, version-specific resources and preserve the launcher icon.
+- Separate the monetary history selection header from the amounts with additional vertical spacing.
+- Remove the redundant manual refresh action from transaction details while retaining error recovery and context reloads.
 
 ### Allocations and localization
 
@@ -21,7 +24,9 @@
 
 - All 38 targeted tests and all 1,551 Flutter tests passed before formatting-only corrections.
 - Formatting passed for all 260 Dart files and static analysis reported no issues after those corrections.
-- Android device acceptance and signed qualification remain separate release steps.
+- Subsequent branding and chart refinements passed 22 targeted tests; the connection layout correction was accepted on a real device.
+- The transaction detail refresh removal passed all 10 targeted tests, formatting and static analysis.
+- Final debug acceptance and signed APK qualification remain separate release steps.
 - See the [0.5.2 release notes](docs/releases/0.5.2.md).
 
 ## 0.5.1
