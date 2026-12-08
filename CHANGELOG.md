@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.5.2
+
+### Charts and application interface
+
+- Unify line chart widths, grid widths and selection cursors.
+- Display the selected monetary history date without a time, beside a shorter interaction prompt.
+- Match allocation donut geometry and transparent separators to Holdings.
+- Share chart styling and collision-aware palette assignment.
+- Use one transparent mascot on the About and connection pages in both themes, fitted without cropping.
+- Update the native Android splash artwork with transparent, version-specific resources and preserve the launcher icon.
+- Separate the monetary history selection header from the amounts with additional vertical spacing.
+- Remove the redundant manual refresh action from transaction details while retaining error recovery and context reloads.
+
+### Allocations and localization
+
+- Hide breakdowns without meaningful classified numeric data while retaining useful partial distributions and acquisition-error disclosures.
+- Evaluate geographic map and regional classification availability independently.
+- Retain an explicitly reported zero net-worth proportion and hide missing proportions.
+- Standardize classification capitalization and shorten the chart prompt in all 14 supported languages.
+
+### Experimental iOS support
+
+- Add unsigned iOS release builds for experimental sideloading.
+- Provide separate debug packages for compatible iOS simulators.
+- Introduce an independent macOS qualification workflow.
+- Verify source commit, version, artifact identity and package checksums
+  before coordinated Android and iOS publication.
+- Preserve the existing Android signing and build-number infrastructure.
+- Document experimental iOS installation and current limitations.
+
+### Development validation
+
+- All 38 targeted tests and all 1,551 Flutter tests passed before formatting-only corrections.
+- Formatting passed for all 260 Dart files and static analysis reported no issues after those corrections.
+- Subsequent branding and chart refinements passed 22 targeted tests; the connection layout correction was accepted on a real device.
+- The transaction detail refresh removal passed all 10 targeted tests, formatting and static analysis.
+- Final debug acceptance and signed APK qualification remain separate release steps.
+- Experimental iOS builds and simulator builds compiled successfully.
+- Connection to Ghostfolio and portfolio navigation were tested on Revyl.
+- Unsigned IPA packaging and structural verification passed.
+- Both release workflows passed actionlint and ShellCheck.
+- All ten synthetic iOS artifact verification tests passed.
+- Final tagged release qualification and physical iOS installation
+  remain separate validation steps.
+- See the [0.5.2 release notes](docs/releases/0.5.2.md).
+
 ## 0.5.1
 
 ### Application interface

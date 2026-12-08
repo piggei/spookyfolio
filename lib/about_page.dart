@@ -36,11 +36,6 @@ class SpookyfolioAboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final icon = dark
-        ? 'assets/branding/splash_dark.png'
-        : 'assets/branding/splash_light.png';
-
     final content = SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -51,7 +46,7 @@ class SpookyfolioAboutPage extends StatelessWidget {
             children: [
               Center(
                 child: Image.asset(
-                  icon,
+                  'assets/branding/about_logo.png',
                   key: const ValueKey('about-logo'),
                   height: 264,
                   width: 264,

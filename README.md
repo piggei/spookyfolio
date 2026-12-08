@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.5.1`, with localization in 14 languages, simplified version display and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published APKs. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** source version `0.5.2`, with consistent chart styling, adaptive allocation visibility, localization in 14 languages and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Download and installation
 
@@ -21,6 +21,28 @@ Spookyfolio for Android is distributed directly through [GitHub Releases](https:
 Download the APK manually or use [Obtainium](https://github.com/ImranR98/Obtainium) to track and install updates directly from the same GitHub releases. The Obtainium badge imports the Spookyfolio configuration after your confirmation.
 
 For APK installation, Obtainium, ADB, updates and building from source, see the [Installation Guide](INSTALLATION.md).
+
+### Experimental iOS support
+
+Spookyfolio can also be built for iPhone, iPad and compatible iOS
+simulators. Android remains the primary supported platform.
+
+When provided, GitHub Releases include:
+
+- An unsigned IPA for experimental installation using third-party
+  sideloading tools such as Sideloadly or AltStore Classic.
+- A debug simulator package for compatible cloud or local iOS simulators.
+
+The experimental iOS implementation has been successfully built and
+functionally tested on Revyl, including connection to Ghostfolio and
+portfolio navigation.
+
+Physical iOS device installation and credential persistence have not
+yet been qualified. Spookyfolio is not distributed through the Apple
+App Store or TestFlight.
+
+See the [iOS installation instructions](INSTALLATION.md#experimental-ios-installation)
+for requirements and limitations.
 
 ## Screenshots
 
@@ -110,7 +132,7 @@ Please search existing issues and discussions first, and redact private server a
 
 - Flutter SDK compatible with the constraints in `pubspec.yaml`.
 - Android SDK and a configured Android toolchain for Android builds.
-- Xcode on macOS for iOS builds (iOS has not been qualified as part of the Android development milestones).
+- Xcode on macOS for experimental iOS builds. Maintainers can also use the dedicated GitHub Actions workflow.
 
 ## Build and test
 
@@ -127,6 +149,8 @@ Maintainers of the official repository use `./scripts/build-android.sh debug`
 for centrally numbered Android APKs instead of the raw Flutter build command.
 See the [Android release workflow](docs/android-release.md) for controlled
 build numbering, local build settings and promotion of qualified APKs.
+See the [iOS release workflow](docs/ios-release.md) for experimental
+iOS qualification and coordinated release publication.
 
 For an independently built debug APK on an Android device connected over ADB:
 
@@ -142,8 +166,10 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 
 ## Documentation
 
-- [Installation Guide](INSTALLATION.md): APK downloads, Obtainium, installation methods, updates and building from source.
+- [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
+- [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.5.2](docs/releases/0.5.2.md): chart consistency, adaptive allocation visibility and About page improvements.
 - [Release notes for 0.5.1](docs/releases/0.5.1.md): version display and Android release infrastructure.
 - [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.

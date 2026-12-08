@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
@@ -205,7 +206,7 @@ class _ChartPainter extends CustomPainter {
 
     final gridPaint = Paint()
       ..color = gridColor.withValues(alpha: 0.65)
-      ..strokeWidth = 0.7;
+      ..strokeWidth = ChartStyle.gridWidth;
     for (var tick = 0; tick <= 4; tick++) {
       final value = low + (high - low) * tick / 4;
       final yy = y(value);
@@ -222,7 +223,7 @@ class _ChartPainter extends CustomPainter {
       Offset(size.width - _right, zeroY),
       Paint()
         ..color = labelColor.withValues(alpha: 0.65)
-        ..strokeWidth = 1,
+        ..strokeWidth = ChartStyle.cursorWidth,
     );
 
     final line = Path()..moveTo(x(0), y(values.first));
@@ -233,7 +234,7 @@ class _ChartPainter extends CustomPainter {
       line,
       Paint()
         ..color = lineColor
-        ..strokeWidth = 1.8
+        ..strokeWidth = ChartStyle.lineWidth
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke,
@@ -284,7 +285,7 @@ class _ChartPainter extends CustomPainter {
         Offset(xx, _top + plotH),
         Paint()
           ..color = labelColor.withValues(alpha: 0.5)
-          ..strokeWidth = 1,
+          ..strokeWidth = ChartStyle.cursorWidth,
       );
       canvas.drawCircle(Offset(xx, yy), 5, Paint()..color = lineColor);
       canvas.drawCircle(Offset(xx, yy), 2, Paint()..color = gridColor);

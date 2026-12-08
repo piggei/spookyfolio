@@ -91,7 +91,7 @@
   "registrationIntroduction": "新しい匿名のGhostfolio Cloudアカウントを作成します。メールアドレスは不要です。セキュリティトークンがアカウントの認証情報になります。紛失するとポートフォリオにアクセスできなくなる可能性があります。",
   "chartNoMonetaryHistory": "この期間の過去の金額データはありません",
   "chartNoReturnHistory": "この期間の過去のリターンデータはありません",
-  "chartSelectDate": "グラフをタップまたはドラッグして日付を選択",
+  "chartSelectDate": "グラフをタップ",
   "commonNotAvailable": "利用不可",
   "chartIncompleteHistory": "サーバーから不完全な履歴データが報告されました。",
   "portfolioUpdateFailed": "ポートフォリオデータを更新できませんでした。",

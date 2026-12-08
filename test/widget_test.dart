@@ -6,7 +6,7 @@ import 'package:spookyfolio/server_info.dart';
 
 void main() {
   for (final brightness in [Brightness.light, Brightness.dark]) {
-    testWidgets('Connection branding follows $brightness theme', (
+    testWidgets('Connection uses transparent branding in $brightness theme', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -24,9 +24,7 @@ void main() {
         find.byKey(const ValueKey('connection-branding')),
       );
 
-      final expectedAsset = brightness == Brightness.dark
-          ? 'assets/branding/splash_dark.png'
-          : 'assets/branding/splash_light.png';
+      const expectedAsset = 'assets/branding/about_logo.png';
 
       expect(image.image, isA<AssetImage>());
       expect((image.image as AssetImage).assetName, expectedAsset);
@@ -36,7 +34,20 @@ void main() {
         find.byKey(const ValueKey('connection-branding-frame')),
       );
       expect(frame.width, frame.height);
-      expect(frame.width, lessThan(image.width!));
+      final imageRect = tester.getRect(
+        find.byKey(const ValueKey('connection-branding')),
+      );
+      expect(frame.width, image.width);
+      expect(frame.height, image.height);
+      expect(imageRect, frame);
+      expect(frame.size, const Size(128, 128));
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('connection-branding')),
+          matching: find.byType(OverflowBox),
+        ),
+        findsNothing,
+      );
     });
   }
 

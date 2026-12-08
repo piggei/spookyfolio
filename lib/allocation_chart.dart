@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 
 import 'display_format.dart';
@@ -155,6 +156,14 @@ class AllocationChart extends StatefulWidget {
 
 class _AllocationChartState extends State<AllocationChart> {
   bool _showAll = false;
+  Map<String, Color> _colors = const {};
+
+  Color _colorFor(AllocationBucket bucket) {
+    final scheme = Theme.of(context).colorScheme;
+    if (bucket.id == unknownAllocation) return scheme.outline;
+    if (bucket.value != null && bucket.value! < 0) return scheme.error;
+    return _colors[bucket.id] ?? _bucketColor(scheme, bucket);
+  }
 
   Future<void> _inspect(AllocationBucket bucket, {bool nested = false}) =>
       showModalBottomSheet<void>(
@@ -209,7 +218,7 @@ class _AllocationChartState extends State<AllocationChart> {
       );
 
   Widget _entry(AllocationBucket bucket, {bool nested = false}) {
-    final color = _bucketColor(Theme.of(context).colorScheme, bucket);
+    final color = _colorFor(bucket);
     final description =
         '${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: widget.id, subclass: nested)}, ${allocationValue(bucket.value, widget.data.unit, widget.currency, context: context)}';
     return Padding(
@@ -299,6 +308,7 @@ class _AllocationChartState extends State<AllocationChart> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
+    _colors = _allocateBucketColors(data.buckets);
     final shown = _showAll ? data.buckets : data.buckets.take(5);
     return AllocationPanel(
       id: widget.id,
@@ -335,11 +345,7 @@ class _AllocationChartState extends State<AllocationChart> {
               child: Text(AppLocalizations.of(context)!.allocationNoData),
             ),
           if (data.isAvailable && data.buckets.isNotEmpty)
-            _DonutChart(
-              data: data,
-              colorFor: (bucket) =>
-                  _bucketColor(Theme.of(context).colorScheme, bucket),
-            ),
+            _DonutChart(data: data, colorFor: _colorFor),
           for (final bucket in shown) _entry(bucket),
           if (data.buckets.length > 5)
             TextButton(
@@ -357,25 +363,21 @@ class _AllocationChartState extends State<AllocationChart> {
   }
 }
 
+Map<String, Color> _allocateBucketColors(List<AllocationBucket> buckets) =>
+    ChartStyle.assignColors(
+      buckets
+          .where(
+            (bucket) =>
+                bucket.id != unknownAllocation &&
+                (bucket.value == null || bucket.value! >= 0),
+          )
+          .map((bucket) => bucket.id),
+    );
+
 Color _bucketColor(ColorScheme scheme, AllocationBucket bucket) {
   if (bucket.id == unknownAllocation) return scheme.outline;
   if (bucket.value != null && bucket.value! < 0) return scheme.error;
-  var hash = 0;
-  for (final code in bucket.id.codeUnits) {
-    hash = (hash * 31 + code) & 0x7fffffff;
-  }
-  // Match the distinct, high-contrast hues already used by Holdings.
-  const palette = <Color>[
-    Color(0xFF8B5CF6),
-    Color(0xFFF59E0B),
-    Color(0xFF0891B2),
-    Color(0xFFE87986),
-    Color(0xFF65A30D),
-    Color(0xFF2563EB),
-    Color(0xFFD946EF),
-    Color(0xFFB45309),
-  ];
-  return palette[hash % palette.length];
+  return ChartStyle.palette[ChartStyle.colorIndex(bucket.id)];
 }
 
 class _DonutChart extends StatelessWidget {
@@ -408,7 +410,7 @@ class _DonutChart extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: SizedBox.square(
-          dimension: 174,
+          dimension: ChartStyle.donutSize,
           child: Semantics(
             label: AppLocalizations.of(context)!.allocationDonutSemantics,
             image: true,
@@ -418,9 +420,6 @@ class _DonutChart extends StatelessWidget {
                 parts: parts,
                 total: total,
                 colors: parts.map(colorFor).toList(),
-                trackColor: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerHighest,
               ),
             ),
           ),
@@ -435,29 +434,35 @@ class _DonutPainter extends CustomPainter {
     required this.parts,
     required this.total,
     required this.colors,
-    required this.trackColor,
   });
   final List<AllocationBucket> parts;
   final double total;
   final List<Color> colors;
-  final Color trackColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = math.min(size.width, size.height) * .39;
-    final stroke = math.min(size.width, size.height) * .16;
+    final radius =
+        math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
+    final stroke =
+        math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
     final rect = Rect.fromCircle(center: center, radius: radius);
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.butt;
-    canvas.drawArc(rect, 0, 2 * math.pi, false, paint..color = trackColor);
     var start = -math.pi / 2;
     for (var i = 0; i < parts.length; i++) {
       final sweep = 2 * math.pi * (parts[i].value! / total);
       if (!sweep.isFinite || sweep <= 0) continue;
-      canvas.drawArc(rect, start, sweep, false, paint..color = colors[i]);
+      final gap = ChartStyle.donutGap(sweep);
+      canvas.drawArc(
+        rect,
+        start + gap / 2,
+        sweep - gap,
+        false,
+        paint..color = colors[i],
+      );
       start += sweep;
     }
   }
@@ -465,7 +470,6 @@ class _DonutPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DonutPainter old) =>
       old.total != total ||
-      old.trackColor != trackColor ||
       !listEquals(old.parts, parts) ||
       !listEquals(old.colors, colors);
 }

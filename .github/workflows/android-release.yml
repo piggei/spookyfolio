@@ -24,6 +24,10 @@ on:
         description: "SHA-256 of the APK tested on the device (verify/publish)"
         required: false
         type: string
+      ios_qualification_run_id:
+        description: "Optional successful iOS qualification run ID"
+        required: false
+        type: string
       confirm_publication:
         description: "Explicitly authorize publication"
         required: true
@@ -59,6 +63,7 @@ jobs:
         env:
           REQUESTED_REF: ${{ inputs.ref }}
           MODE: ${{ inputs.mode }}
+          IOS_QUALIFICATION_RUN_ID: ${{ inputs.ios_qualification_run_id }}
           CONFIRM_PUBLICATION: ${{ inputs.confirm_publication }}
           QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
           QUALIFIED_APK_SHA256: ${{ inputs.qualified_apk_sha256 }}
@@ -73,6 +78,11 @@ jobs:
           fi
 
           REF="$REQUESTED_REF"
+
+          if [ -n "$IOS_QUALIFICATION_RUN_ID" ]; then
+            [ "$MODE" != "qualify" ]
+            [[ "$IOS_QUALIFICATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          fi
 
           case "$MODE" in
             qualify)
@@ -365,9 +375,12 @@ jobs:
         run: |
           set -euo pipefail
           {
+            # shellcheck disable=SC2016
             printf '### Qualified APK\n\nRun ID: `%s`\n\nAttempt: `%s`\n\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            # shellcheck disable=SC2016
             printf '```text\n'
             cat dist/release-manifest.txt
+            # shellcheck disable=SC2016
             printf '```\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -448,10 +461,54 @@ jobs:
           set -euo pipefail
           {
             echo "### Qualified APK verification"
+            # shellcheck disable=SC2016
             printf '\\nAPK: `%s`\\n' "$APK"
+            # shellcheck disable=SC2016
             printf '\\nSHA-256: `%s`\\n' "$APPROVED_SHA"
+            # shellcheck disable=SC2016
             printf '\\nQualification run: `%s`\\n' "$SOURCE_RUN"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Select qualified iOS artifacts
+        if: inputs.ios_qualification_run_id != ''
+        id: ios_select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IOS_QUALIFICATION_RUN_ID: ${{ inputs.ios_qualification_run_id }}
+        run: python3 scripts/ios-promotion.py select
+
+      - name: Download qualified iOS device artifact
+        if: inputs.ios_qualification_run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.ios_select.outputs.device_artifact_id }}
+          path: dist-ios-device
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.ios_qualification_run_id }}
+
+      - name: Download qualified iOS simulator artifact
+        if: inputs.ios_qualification_run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ steps.ios_select.outputs.simulator_artifact_id }}
+          path: dist-ios-simulator
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.ios_qualification_run_id }}
+
+      - name: Verify qualified iOS packages
+        if: inputs.ios_qualification_run_id != ''
+        id: ios_verify
+        env:
+          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
+          EXPECTED_TAG: ${{ needs.preflight.outputs.tag }}
+          IOS_QUALIFICATION_RUN_ID: ${{ inputs.ios_qualification_run_id }}
+          IOS_RUN_ATTEMPT: ${{ steps.ios_select.outputs.run_attempt }}
+        run: python3 scripts/ios-promotion.py verify
 
       - name: Revalidate remote release tag
         if: inputs.mode == 'publish'
@@ -484,14 +541,110 @@ jobs:
           VERSION: ${{ needs.preflight.outputs.version }}
           REPOSITORY: ${{ github.repository }}
           APK: ${{ steps.verify.outputs.apk }}
+          IOS_RUN: ${{ inputs.ios_qualification_run_id }}
+          IOS_DEVICE: ${{ steps.ios_verify.outputs.device }}
+          IOS_SIMULATOR: ${{ steps.ios_verify.outputs.simulator }}
+          EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
         shell: bash
         run: |
           set -euo pipefail
+          ASSETS=(
+            "dist/$APK"
+            "dist/$APK.sha256"
+            dist/release-manifest.txt
+          )
+
+          if [ -z "$IOS_RUN" ]; then
+            gh release create "$TAG" \
+              "${ASSETS[@]}" \
+              --repo "$REPOSITORY" \
+              --verify-tag \
+              --title "Spookyfolio $VERSION" \
+              --notes-file dist/release-notes.md
+
+            exit 0
+          fi
+
+          test -n "$IOS_DEVICE"
+          test -n "$IOS_SIMULATOR"
+
+          ASSETS+=(
+            "dist-ios-release/$IOS_DEVICE"
+            "dist-ios-release/$IOS_SIMULATOR"
+            dist-ios-release/ios-SHA256SUMS.txt
+            dist-ios-release/ios-release-manifest.json
+          )
+
+          for ASSET in "${ASSETS[@]}"; do
+            test -f "$ASSET"
+            test -s "$ASSET"
+          done
+
+          cp dist/release-notes.md "$RUNNER_TEMP/release-notes.md"
+
+          {
+            printf '\n---\n\n'
+            echo '## Experimental iOS support'
+            echo
+            echo '- Unsigned IPA for third-party sideloading.'
+            echo '- Debug simulator package for compatible iOS simulators.'
+            echo '- Physical iOS device installation is not yet qualified.'
+            echo '- Apple App Store distribution is not provided.'
+            echo '- See INSTALLATION.md for installation guidance.'
+          } >> "$RUNNER_TEMP/release-notes.md"
+
           gh release create "$TAG" \
-            "dist/$APK" \
-            "dist/$APK.sha256" \
-            dist/release-manifest.txt \
+            "${ASSETS[@]}" \
             --repo "$REPOSITORY" \
             --verify-tag \
+            --draft \
             --title "Spookyfolio $VERSION" \
-            --notes-file dist/release-notes.md
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+          gh release view "$TAG" \
+            --repo "$REPOSITORY" \
+            --json isDraft,assets \
+            > "$RUNNER_TEMP/draft-release.json"
+
+          python3 - "$RUNNER_TEMP/draft-release.json" "${ASSETS[@]}" <<'PYVERIFY'
+          import json
+          from pathlib import Path
+          import sys
+
+          release = json.loads(
+              Path(sys.argv[1]).read_text()
+          )
+
+          assert release["isDraft"] is True
+
+          assets = release["assets"]
+
+          expected = {
+              Path(p).name: Path(p).stat().st_size
+              for p in sys.argv[2:]
+          }
+
+          actual = {
+              asset["name"]: asset["size"]
+              for asset in assets
+          }
+
+          assert len(assets) == len(expected)
+          assert actual == expected
+
+          print("Draft release asset names and sizes verified.")
+          PYVERIFY
+
+          TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG^{}" |
+            awk 'NR == 1 {print $1}')
+
+          if [ -z "$TAG_COMMIT" ]; then
+            TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" |
+              awk 'NR == 1 {print $1}')
+          fi
+
+          test "$TAG_COMMIT" = "$EXPECTED_COMMIT"
+
+          gh release edit "$TAG" \
+            --repo "$REPOSITORY" \
+            --draft=false

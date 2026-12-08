@@ -188,29 +188,19 @@ class _ConnectionPageState extends State<ConnectionPage> {
                     child: SizedBox.square(
                       key: const ValueKey('connection-branding-frame'),
                       dimension: 128,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          minWidth: 224,
-                          maxWidth: 224,
-                          minHeight: 224,
-                          maxHeight: 224,
-                          child: Image.asset(
-                            Theme.of(context).brightness == Brightness.dark
-                                ? 'assets/branding/splash_dark.png'
-                                : 'assets/branding/splash_light.png',
-                            key: const ValueKey('connection-branding'),
-                            width: 224,
-                            height: 224,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Center(
-                                  child: Icon(
-                                    Icons.account_balance_wallet_outlined,
-                                    size: 88,
-                                  ),
-                                ),
-                          ),
-                        ),
+                      child: Image.asset(
+                        'assets/branding/about_logo.png',
+                        key: const ValueKey('connection-branding'),
+                        width: 128,
+                        height: 128,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Center(
+                              child: Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 88,
+                              ),
+                            ),
                       ),
                     ),
                   ),

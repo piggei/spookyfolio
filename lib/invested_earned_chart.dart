@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
@@ -179,11 +180,19 @@ class _InteractiveInvestedEarnedChartState
             ],
           ),
           const SizedBox(height: 12),
-          Text(AppLocalizations.of(context)!.chartSelectDate),
-          Text(
-            '${DisplayFormat.of(context).date(selected!.date)} ${DisplayFormat.of(context).time(selected.date)}',
-            key: const ValueKey('evolution-selected-date'),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(AppLocalizations.of(context)!.chartSelectDate),
+              Text(
+                DisplayFormat.of(context).date(selected!.date),
+                key: const ValueKey('evolution-selected-date'),
+              ),
+            ],
           ),
+          const SizedBox(height: 12),
           Text(
             AppLocalizations.of(context)!
                 .chartSelectedInvested(money(selected.investedCapital)),
@@ -247,7 +256,7 @@ class _MonetaryPainter extends CustomPainter {
 
     final grid = Paint()
       ..color = gridColor
-      ..strokeWidth = 1;
+      ..strokeWidth = ChartStyle.gridWidth;
     for (var i = 0; i <= 4; i++) {
       final yy = _inset + plotHeight * i / 4;
       canvas.drawLine(
@@ -259,7 +268,9 @@ class _MonetaryPainter extends CustomPainter {
     canvas.drawLine(
       Offset(x(selected), _inset),
       Offset(x(selected), size.height - _inset),
-      grid,
+      Paint()
+        ..color = gridColor
+        ..strokeWidth = ChartStyle.cursorWidth,
     );
 
     void series(
@@ -269,7 +280,8 @@ class _MonetaryPainter extends CustomPainter {
     }) {
       final paint = Paint()
         ..color = color
-        ..strokeWidth = 1.8;
+        ..strokeWidth = ChartStyle.lineWidth
+        ..strokeCap = StrokeCap.round;
       Offset? previous;
       for (var i = 0; i < points.length; i++) {
         final value = amount(points[i]);

@@ -17,6 +17,8 @@ Inputs:
 - `qualification_run_id`: the successful qualification run ID (verify/publish).
 - `qualified_apk_sha256`: the SHA-256 of the APK tested on the device
   (verify/publish).
+- `ios_qualification_run_id`: optional successful iOS qualification run ID,
+  accepted in verification and publication modes only.
 - `confirm_publication`: `false` for qualification and verification; explicitly `true` for
   publishing.
 
@@ -199,6 +201,40 @@ Flutter analysis, tests and signing. Publication performs reference and
 artifact verification, then uploads the original qualified files.
 
 The workflow refuses an existing GitHub Release and never overwrites one.
+
+## Coordinated Android and iOS publication
+
+The experimental iOS workflow operates independently of Android
+qualification. See [iOS release qualification](ios-release.md).
+
+To publish both platforms:
+
+1. Qualify Android using the normal release procedure.
+2. Qualify iOS using the same existing version tag.
+3. Test the exact qualified Android APK on a physical device.
+4. Test the iOS simulator package on a compatible simulator.
+5. Dispatch verification with the Android qualification run ID,
+   tested APK SHA-256 and iOS qualification run ID.
+6. After verification and explicit authorization, dispatch publication
+   with the same inputs and the existing release tag.
+
+The promotion workflow checks both iOS packages against the Android
+release source commit and semantic version.
+
+For coordinated publication, all seven release assets are uploaded
+to a draft release. The workflow verifies asset names and sizes and
+revalidates the remote tag before publishing the draft.
+
+A failed upload may leave an unpublished draft. Inspect its assets
+and provenance before retrying. Do not automatically delete, overwrite
+or publish an incomplete draft.
+
+Omitting the optional iOS run ID retains the existing Android-only
+publication behavior. Providing an invalid iOS run ID causes the
+operation to fail instead of silently publishing Android alone.
+
+Android build numbering, APK signature verification and device-tested
+APK approval remain mandatory and unchanged.
 
 ## Verification without publication
 

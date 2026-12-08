@@ -510,11 +510,6 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
               icon: const Icon(Icons.edit_outlined),
               onPressed: _editLoading ? null : _editActivity,
             ),
-          IconButton(
-            tooltip: l10n.activityRefresh,
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
-          ),
         ],
       ),
       body: SafeArea(
