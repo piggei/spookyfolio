@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 
 import 'display_format.dart';
@@ -365,52 +366,19 @@ class _AllocationChartState extends State<AllocationChart> {
   }
 }
 
-const _allocationPalette = <Color>[
-  Color(0xFF8B5CF6),
-  Color(0xFFF59E0B),
-  Color(0xFF0891B2),
-  Color(0xFFE87986),
-  Color(0xFF65A30D),
-  Color(0xFF2563EB),
-  Color(0xFFD946EF),
-  Color(0xFFB45309),
-];
-
-int _bucketColorIndex(String id) {
-  var hash = 0;
-  for (final code in id.codeUnits) {
-    hash = (hash * 31 + code) & 0x7fffffff;
-  }
-  return hash % _allocationPalette.length;
-}
-
-Map<String, Color> _allocateBucketColors(List<AllocationBucket> buckets) {
-  final ids = buckets
-      .where((bucket) =>
-          bucket.id != unknownAllocation &&
-          (bucket.value == null || bucket.value! >= 0))
-      .map((bucket) => bucket.id)
-      .toSet()
-      .toList()
-    ..sort();
-  final occupied = <int>{};
-  final assigned = <String, Color>{};
-  for (final id in ids) {
-    var index = _bucketColorIndex(id);
-    while (occupied.contains(index) &&
-        occupied.length < _allocationPalette.length) {
-      index = (index + 1) % _allocationPalette.length;
-    }
-    occupied.add(index);
-    assigned[id] = _allocationPalette[index];
-  }
-  return assigned;
-}
+Map<String, Color> _allocateBucketColors(List<AllocationBucket> buckets) =>
+    ChartStyle.assignColors(
+      buckets
+          .where((bucket) =>
+              bucket.id != unknownAllocation &&
+              (bucket.value == null || bucket.value! >= 0))
+          .map((bucket) => bucket.id),
+    );
 
 Color _bucketColor(ColorScheme scheme, AllocationBucket bucket) {
   if (bucket.id == unknownAllocation) return scheme.outline;
   if (bucket.value != null && bucket.value! < 0) return scheme.error;
-  return _allocationPalette[_bucketColorIndex(bucket.id)];
+  return ChartStyle.palette[ChartStyle.colorIndex(bucket.id)];
 }
 
 class _DonutChart extends StatelessWidget {
@@ -443,7 +411,7 @@ class _DonutChart extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: SizedBox.square(
-          dimension: 214,
+          dimension: ChartStyle.donutSize,
           child: Semantics(
             label: AppLocalizations.of(context)!.allocationDonutSemantics,
             image: true,
@@ -475,8 +443,8 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = math.min(size.width, size.height) * .40;
-    final stroke = math.min(size.width, size.height) * .15;
+    final radius = math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
+    final stroke = math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
     final rect = Rect.fromCircle(center: center, radius: radius);
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -486,7 +454,7 @@ class _DonutPainter extends CustomPainter {
     for (var i = 0; i < parts.length; i++) {
       final sweep = 2 * math.pi * (parts[i].value! / total);
       if (!sweep.isFinite || sweep <= 0) continue;
-      final gap = math.min(0.012, sweep * 0.20);
+      final gap = ChartStyle.donutGap(sweep);
       canvas.drawArc(
         rect,
         start + gap / 2,
