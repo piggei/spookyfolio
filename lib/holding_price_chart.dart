@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'display_format.dart';
 import 'l10n/generated/app_localizations.dart';
 
@@ -228,7 +229,7 @@ class _PricePainter extends CustomPainter {
 
     final gridPaint = Paint()
       ..color = gridColor
-      ..strokeWidth = 0.7;
+      ..strokeWidth = ChartStyle.gridWidth;
     for (var i = 0; i <= 4; i++) {
       final value = low + (high - low) * i / 4;
       final yy = y(value);
@@ -266,7 +267,7 @@ class _PricePainter extends CustomPainter {
         path,
         Paint()
           ..color = color
-          ..strokeWidth = 1.8
+          ..strokeWidth = ChartStyle.lineWidth
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
@@ -282,7 +283,7 @@ class _PricePainter extends CustomPainter {
         Offset(xx, top + height),
         Paint()
           ..color = labelColor.withValues(alpha: 0.65)
-          ..strokeWidth = 1,
+          ..strokeWidth = ChartStyle.cursorWidth,
       );
       for (final (value, color) in [
         (points[selectedIndex!].marketPrice, marketColor),
