@@ -80,15 +80,66 @@ jobs:
           echo "=== APPLICATION SIZE ==="
           du -sh "$APP"
 
+          echo "=== VERIFY DEVICE PLATFORM ==="
+          PLATFORM_INFO="$(xcrun vtool -show-build "$APP/Runner")"
+          printf '%s\n' "$PLATFORM_INFO"
+          printf '%s\n' "$PLATFORM_INFO" | grep -Eq 'platform[[:space:]]+IOS[[:space:]]*$'
+
+          echo "=== PACKAGE UNSIGNED IPA ==="
+
           mkdir -p artifacts
+          STAGING="$(mktemp -d)"
+          trap 'rm -rf "$STAGING"' EXIT
 
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$APP" \
-            artifacts/spookyfolio-ios-unsigned.zip
+          mkdir -p "$STAGING/Payload"
 
-          shasum -a 256 \
-            artifacts/spookyfolio-ios-unsigned.zip \
-            > artifacts/SHA256SUMS.txt
+          ditto "$APP" "$STAGING/Payload/Runner.app"
+
+          IPA="$PWD/artifacts/spookyfolio-ios-unsigned.ipa"
+
+          (
+            cd "$STAGING"
+            zip -qry "$IPA" Payload
+          )
+
+          echo "=== VERIFY IPA ARCHIVE ==="
+
+          unzip -tq "$IPA"
+
+          python3 - "$IPA" <<'PYIPA'
+          import sys
+          import zipfile
+          import plistlib
+
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              required = {
+                  "Payload/Runner.app/Runner",
+                  "Payload/Runner.app/Info.plist",
+              }
+
+              assert required <= names
+              assert all(name.startswith("Payload/") for name in names)
+
+              info = plistlib.loads(
+                  archive.read("Payload/Runner.app/Info.plist")
+              )
+
+              assert info["CFBundleIdentifier"] == "io.github.piggei.spookyfolio"
+              assert info["CFBundleExecutable"] == "Runner"
+
+              print("Bundle:", info["CFBundleIdentifier"])
+              print("Version:", info["CFBundleShortVersionString"])
+              print("Build:", info["CFBundleVersion"])
+              print("Minimum iOS:", info.get("MinimumOSVersion"))
+              print("IPA structure verified.")
+          PYIPA
+
+          (
+            cd artifacts
+            shasum -a 256 spookyfolio-ios-unsigned.ipa \
+              > SHA256SUMS.txt
+          )
 
           ls -lh artifacts/
 
