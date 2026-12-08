@@ -4,23 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "qualify: build and sign; publish: promote a qualified APK"
+        description: "qualify: build; verify: check APK; publish: promote APK"
         required: true
         type: choice
         options:
           - qualify
+          - verify
           - publish
         default: qualify
       ref:
-        description: "Existing remote branch or version tag"
+        description: "Remote branch, version tag, or commit SHA (verify only)"
         required: true
         type: string
       qualification_run_id:
-        description: "Successful qualification run ID (publish only)"
+        description: "Successful qualification run ID (verify/publish)"
         required: false
         type: string
       qualified_apk_sha256:
-        description: "SHA-256 of the APK tested on the device (publish only)"
+        description: "SHA-256 of the APK tested on the device (verify/publish)"
         required: false
         type: string
       confirm_publication:
@@ -79,6 +80,11 @@ jobs:
               [ -z "$QUALIFICATION_RUN_ID" ]
               [ -z "$QUALIFIED_APK_SHA256" ]
               ;;
+            verify)
+              [ "$CONFIRM_PUBLICATION" = false ]
+              [[ "$QUALIFICATION_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+              [[ "$QUALIFIED_APK_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+              ;;
             publish)
               [ "$CONFIRM_PUBLICATION" = true ] || {
                 echo "Publishing requires explicit confirmation"
@@ -102,7 +108,12 @@ jobs:
 
           git fetch origin main --tags
 
-          if git show-ref --verify --quiet "refs/tags/$REF"; then
+          if [ "$MODE" = "verify" ] &&
+             [[ "$REF" =~ ^[0-9a-f]{40}$ ]]; then
+            SHA=$(git rev-parse --verify "$REF^{commit}")
+            [ "$SHA" = "$REF" ]
+            IS_TAG=false
+          elif git show-ref --verify --quiet "refs/tags/$REF"; then
             SHA=$(git rev-parse --verify "refs/tags/$REF^{commit}")
             IS_TAG=true
           else
@@ -361,8 +372,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: Promote qualified APK and publish GitHub Release
-    if: inputs.mode == 'publish'
+    name: Verify or promote qualified APK
+    if: inputs.mode == 'verify' || inputs.mode == 'publish'
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -427,7 +438,23 @@ jobs:
         shell: bash
         run: python3 scripts/android-promotion.py verify
 
+      - name: Record verification result
+        env:
+          APK: ${{ steps.verify.outputs.apk }}
+          APPROVED_SHA: ${{ inputs.qualified_apk_sha256 }}
+          SOURCE_RUN: ${{ inputs.qualification_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Qualified APK verification"
+            printf '\\nAPK: `%s`\\n' "$APK"
+            printf '\\nSHA-256: `%s`\\n' "$APPROVED_SHA"
+            printf '\\nQualification run: `%s`\\n' "$SOURCE_RUN"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Revalidate remote release tag
+        if: inputs.mode == 'publish'
         env:
           TAG: ${{ needs.preflight.outputs.tag }}
           EXPECTED_COMMIT: ${{ needs.preflight.outputs.commit }}
@@ -450,6 +477,7 @@ jobs:
           }
 
       - name: Create GitHub Release
+        if: inputs.mode == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.preflight.outputs.tag }}

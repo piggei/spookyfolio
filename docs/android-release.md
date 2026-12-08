@@ -8,16 +8,19 @@ Inputs:
 
 - `mode=qualify`: reserve a new Android build number, test, build and verify a
   signed universal APK. Leave both qualification inputs empty.
+- `mode=verify`: retrieve and verify a previously qualified artifact
+  without compilation, build number reservation or publication.
 - `mode=publish`: promote a previously qualified artifact without compiling,
   testing the source again, signing again, or reserving another build number.
-- `ref`: an existing remote branch or tag.
-- `qualification_run_id`: the successful qualification run ID (publish only).
+- `ref`: an existing remote branch or tag; `verify` also accepts an
+  exact 40-character commit SHA reachable from `main`.
+- `qualification_run_id`: the successful qualification run ID (verify/publish).
 - `qualified_apk_sha256`: the SHA-256 of the APK tested on the device
-  (publish only).
-- `confirm_publication`: `false` for qualification; explicitly `true` for
+  (verify/publish).
+- `confirm_publication`: `false` for qualification and verification; explicitly `true` for
   publishing.
 
-Both modes require the selected commit to be reachable from `origin/main`.
+All modes require the selected commit to be reachable from `origin/main`.
 Publishing additionally requires an existing tag matching the version in
 `pubspec.yaml`, in the form `vX.Y.Z`.
 
@@ -196,6 +199,20 @@ Flutter analysis, tests and signing. Publication performs reference and
 artifact verification, then uploads the original qualified files.
 
 The workflow refuses an existing GitHub Release and never overwrites one.
+
+## Verification without publication
+
+Dispatch the workflow with `mode=verify`, `confirm_publication=false`,
+the original qualification run ID, the tested APK SHA-256, and the original
+source commit SHA or an unchanged source reference.
+
+Verification shares artifact selection, download, signature inspection,
+manifest validation and checksum checks with publication. It skips release
+tag validation and GitHub Release creation. The production environment gate
+is retained, but no release is created and no build number is reserved.
+
+This mode is also suitable for testing the promotion infrastructure against
+a qualification artifact whose semantic version already has a public release.
 
 ## Recovery
 
