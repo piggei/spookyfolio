@@ -266,7 +266,7 @@ class _PricePainter extends CustomPainter {
         path,
         Paint()
           ..color = color
-          ..strokeWidth = 2.3
+          ..strokeWidth = 1.8
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
