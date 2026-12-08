@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   build-ios:
-    name: Build unsigned iOS application
+    name: Build iOS device and simulator applications
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -97,6 +97,63 @@ jobs:
         with:
           name: spookyfolio-ios-unsigned-${{ github.sha }}
           path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Build iOS simulator application
+        run: flutter build ios --simulator --debug --no-pub
+
+      - name: Inspect simulator project changes
+        if: always()
+        run: |
+          git status --short
+          git diff -- ios/ pubspec.lock
+
+      - name: Verify and package simulator application
+        run: |
+          set -euo pipefail
+
+          APP="build/ios/iphonesimulator/Runner.app"
+
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Runner"
+
+          echo "=== SIMULATOR APPLICATION METADATA ==="
+          plutil -p "$APP/Info.plist"
+
+          echo "=== EXECUTABLE ARCHITECTURE ==="
+          file "$APP/Runner"
+          lipo -archs "$APP/Runner"
+
+          echo "=== MACH-O PLATFORM ==="
+          PLATFORM_INFO="$(xcrun vtool -show-build "$APP/Runner")"
+          printf '%s\n' "$PLATFORM_INFO"
+          printf '%s\n' "$PLATFORM_INFO" | grep -q IOSSIMULATOR
+
+          echo "=== APPLICATION SIZE ==="
+          du -sh "$APP"
+
+          mkdir -p simulator-artifacts
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP" \
+            simulator-artifacts/spookyfolio-ios-simulator.zip
+
+          (
+            cd simulator-artifacts
+            shasum -a 256 spookyfolio-ios-simulator.zip \
+              > SHA256SUMS.txt
+          )
+
+          ls -lh simulator-artifacts/
+
+      - name: Upload iOS simulator artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: spookyfolio-ios-simulator-${{ github.sha }}
+          path: simulator-artifacts/
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
