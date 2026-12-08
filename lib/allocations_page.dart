@@ -202,8 +202,21 @@ class _AllocationsContentState extends State<AllocationsContent> {
     final snapshot = widget.snapshot;
     final baseCurrency = widget.baseCurrency;
     final accountName = widget.accountName;
+    bool hasMeaningfulData(AllocationBreakdown breakdown) =>
+        breakdown.isAvailable &&
+        breakdown.buckets.any(
+          (bucket) =>
+              bucket.id != unknownAllocation &&
+              bucket.value != null &&
+              bucket.value!.isFinite &&
+              bucket.value != 0,
+        );
+    final showMap = hasMeaningfulData(data.worldMap);
+    final showRegions = hasMeaningfulData(data.regions);
     Widget chart(String id, String title, AllocationBreakdown breakdown) =>
-        AllocationChart(
+        !hasMeaningfulData(breakdown)
+        ? const SizedBox.shrink()
+        : AllocationChart(
           key: ValueKey('allocation-chart-$id'),
           id: id,
           title: title,
@@ -241,31 +254,27 @@ class _AllocationsContentState extends State<AllocationsContent> {
             child: Text(AppLocalizations.of(context)!.allocationsNoHoldings),
           ),
         const SizedBox(height: 16),
-        AllocationPanel(
-          id: 'net-worth',
-          title: AppLocalizations.of(context)!.allocationsNetWorthProportion,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                allocationValue(
-                  data.proportionOfNetWorth,
-                  AllocationUnit.fraction,
-                  null,
-                  context: context,
-                ),
-                key: const ValueKey('net-worth-proportion'),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              if (data.proportionOfNetWorth == null) ...[
-                const SizedBox(height: 6),
+        if (data.proportionOfNetWorth != null &&
+            data.proportionOfNetWorth!.isFinite)
+          AllocationPanel(
+            id: 'net-worth',
+            title: AppLocalizations.of(context)!.allocationsNetWorthProportion,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  AppLocalizations.of(context)!.allocationsProportionMissing,
+                  allocationValue(
+                    data.proportionOfNetWorth,
+                    AllocationUnit.fraction,
+                    null,
+                    context: context,
+                  ),
+                  key: const ValueKey('net-worth-proportion'),
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
               ],
-            ],
+            ),
           ),
-        ),
         chart(
           'platform',
           AppLocalizations.of(context)!.allocationsByPlatform,
@@ -301,49 +310,49 @@ class _AllocationsContentState extends State<AllocationsContent> {
           AppLocalizations.of(context)!.allocationsByMarket,
           data.byMarket,
         ),
-        AllocationPanel(
-          id: 'regions',
-          title: AppLocalizations.of(context)!.allocationsRegionsMap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AllocationWorldMap(data: data.worldMap, currency: baseCurrency),
-              const SizedBox(height: 12),
-              Text(
-                AppLocalizations.of(context)!.allocationsRegionalClassification,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              if (data.regions.total != null)
-                Text(
-                  AppLocalizations.of(context)!.allocationsRegionalTotal(
-                    allocationValue(
-                      data.regions.total,
-                      unit,
-                      baseCurrency,
-                      context: context,
+        if (showMap || showRegions)
+          AllocationPanel(
+            id: 'regions',
+            title: AppLocalizations.of(context)!.allocationsRegionsMap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showMap)
+                  AllocationWorldMap(data: data.worldMap, currency: baseCurrency),
+                if (showMap && showRegions) const SizedBox(height: 12),
+                if (showRegions) ...[
+                  Text(
+                    AppLocalizations.of(context)!.allocationsRegionalClassification,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  if (data.regions.total != null)
+                    Text(
+                      AppLocalizations.of(context)!.allocationsRegionalTotal(
+                        allocationValue(
+                          data.regions.total,
+                          unit,
+                          baseCurrency,
+                          context: context,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              if (data.regions.hasUnavailableValues && data.regions.isAvailable)
-                Text(
-                  AppLocalizations.of(context)!
-                      .allocationsRegionalValuesMissing,
-                ),
-              for (final bucket in data.regions.buckets)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    '${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: 'market')}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
-                  ),
-                ),
-              if (!data.regions.isAvailable)
-                Text(
-                  AppLocalizations.of(context)!.allocationsRegionsUnavailable,
-                ),
-            ],
+                  if (data.regions.hasUnavailableValues && data.regions.isAvailable)
+                    Text(
+                      AppLocalizations.of(context)!
+                          .allocationsRegionalValuesMissing,
+                    ),
+                  for (final bucket in data.regions.buckets)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '${allocationLabel(bucket, l10n: AppLocalizations.of(context)!, category: 'market')}: ${allocationValue(bucket.value, unit, baseCurrency, context: context)}',
+                      ),
+                    ),
+                ],
+              ],
+            ),
           ),
-        ),
         chart(
           'country',
           AppLocalizations.of(context)!.allocationsByCountry,
@@ -359,7 +368,13 @@ class _AllocationsContentState extends State<AllocationsContent> {
           AppLocalizations.of(context)!.allocationsByEtfProvider,
           data.byEtfProvider,
         ),
-        _EtfHoldings(data: data.byEtfHolding, currency: baseCurrency),
+        if (data.byEtfHolding.holdings.any(
+          (holding) =>
+              holding.value != null &&
+              holding.value!.isFinite &&
+              holding.value != 0,
+        ))
+          _EtfHoldings(data: data.byEtfHolding, currency: baseCurrency),
       ],
     );
 
