@@ -391,12 +391,69 @@ void main() {
       findsOneWidget,
     );
     for (final id in [
-      'net-worth', 'platform', 'currency', 'asset-class', 'holding',
-      'sector', 'continent', 'market', 'regions', 'country', 'account',
-      'etf-provider', 'etf-holding',
+      'net-worth',
+      'platform',
+      'currency',
+      'asset-class',
+      'holding',
+      'sector',
+      'continent',
+      'market',
+      'regions',
+      'country',
+      'account',
+      'etf-provider',
+      'etf-holding',
     ]) {
       expect(panel(id), findsNothing);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown-only geographic classifications are hidden', (
+    tester,
+  ) async {
+    final body = portfolio();
+    for (final holding in body['holdings'] as List) {
+      holding['assetProfile']['countries'] = [];
+      holding['assetProfile']['sectors'] = [];
+    }
+    body.remove('markets');
+    body.remove('marketsAdvanced');
+    await showContent(tester, body);
+    await reveal(tester, 'account');
+    expect(panel('sector'), findsNothing);
+    expect(panel('continent'), findsNothing);
+    expect(panel('country'), findsNothing);
+    expect(panel('regions'), findsNothing);
+    expect(panel('market'), findsNothing);
+    expect(panel('account'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('known regional data remains visible without map data', (
+    tester,
+  ) async {
+    final body = portfolio();
+    for (final holding in body['holdings'] as List) {
+      holding['assetProfile']['countries'] = [];
+    }
+    await showContent(tester, body);
+    await reveal(tester, 'regions');
+    expect(panel('regions'), findsOneWidget);
+    expect(find.byKey(const ValueKey('allocation-world-map')), findsNothing);
+    expect(find.text('Regional total: 1,000.00 EUR'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('known map data remains visible without regional data', (
+    tester,
+  ) async {
+    final body = portfolio()..remove('markets');
+    await showContent(tester, body);
+    await reveal(tester, 'regions');
+    expect(find.byKey(const ValueKey('allocation-world-map')), findsOneWidget);
+    expect(find.textContaining('Regional total:'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
