@@ -103,7 +103,7 @@ void main() {
     api.profileCurrency = 'GBP';
     api.response = (id) async => activity(id, convertedValue: 175.25);
 
-    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pumpWidget(detailApp(api, jwt: 'jwt-second'));
     await tester.pumpAndSettle();
 
     expect(find.text('175.25 GBP'), findsOneWidget);
@@ -116,7 +116,7 @@ void main() {
     api.profileCurrency = 'USD';
     api.response = (id) async => activity(id, convertedValue: 215.25);
 
-    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pumpWidget(detailApp(api, jwt: 'jwt-third'));
     await tester.pumpAndSettle();
 
     expect(find.text('215.25 USD'), findsOneWidget);
@@ -142,7 +142,7 @@ void main() {
     final pending = Completer<PortfolioActivity>();
     api.response = (_) => pending.future;
 
-    await tester.tap(find.byTooltip('Refresh transaction'));
+    await tester.pumpWidget(detailApp(api, jwt: 'jwt-second'));
     await tester.pump();
 
     expect(api.calls, 2);
@@ -278,17 +278,16 @@ void main() {
     );
   });
 
-  testWidgets('refresh reloads the selected transaction', (tester) async {
+  testWidgets('detail has no manual refresh action', (tester) async {
     final api = FakeActivityDetailClient();
 
     await tester.pumpWidget(detailApp(api));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Refresh transaction'));
-    await tester.pumpAndSettle();
-
-    expect(api.calls, 2);
-    expect(api.requestedIds, [activityId, activityId]);
+    expect(find.byTooltip('Refresh transaction'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(api.calls, 1);
+    expect(api.requestedIds, [activityId]);
   });
 
   testWidgets('switching transaction loads the new ID', (tester) async {
