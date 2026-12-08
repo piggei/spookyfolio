@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.5.1`, with localization in 14 languages, simplified version display and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published APKs. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** source version `0.5.2`, with consistent chart styling, adaptive allocation visibility, localization in 14 languages and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published APKs. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
 
 ## Download and installation
 
@@ -144,6 +144,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 
 - [Installation Guide](INSTALLATION.md): APK downloads, Obtainium, installation methods, updates and building from source.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.5.2](docs/releases/0.5.2.md): chart consistency, adaptive allocation visibility and About page improvements.
 - [Release notes for 0.5.1](docs/releases/0.5.1.md): version display and Android release infrastructure.
 - [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
