@@ -34,7 +34,20 @@ void main() {
         find.byKey(const ValueKey('connection-branding-frame')),
       );
       expect(frame.width, frame.height);
-      expect(frame.width, lessThan(image.width!));
+      final imageRect = tester.getRect(
+        find.byKey(const ValueKey('connection-branding')),
+      );
+      expect(frame.width, image.width);
+      expect(frame.height, image.height);
+      expect(imageRect, frame);
+      expect(frame.size, const Size(128, 128));
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('connection-branding')),
+          matching: find.byType(OverflowBox),
+        ),
+        findsNothing,
+      );
     });
   }
 
