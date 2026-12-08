@@ -1,0 +1,271 @@
+name: Spookyfolio iOS Release Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Existing version tag (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spookyfolio-ios-qualification
+  cancel-in-progress: false
+
+jobs:
+  build-ios:
+    name: Build iOS device and simulator applications
+    runs-on: macos-26
+    timeout-minutes: 60
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release tag and source commit
+        env:
+          REQUESTED_REF: ${{ inputs.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = "refs/heads/main"
+
+          TAG="$REQUESTED_REF"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          git fetch origin main --tags
+
+          SHA="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+
+          git merge-base --is-ancestor "$SHA" origin/main
+
+          SPEC="$(git show "$SHA:pubspec.yaml")"
+          VERSION="$(printf '%s\n' "$SPEC" | sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?$/\1/p')"
+
+          test -n "$VERSION"
+          test "$TAG" = "v$VERSION"
+
+          git checkout --detach "$SHA"
+
+          {
+            echo "RELEASE_COMMIT=$SHA"
+            echo "RELEASE_VERSION=$VERSION"
+            echo "RELEASE_TAG=$TAG"
+          } >> "$GITHUB_ENV"
+
+          echo "Qualified source: $SHA"
+          echo "Version: $VERSION"
+          echo "Tag: $TAG"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Inspect build environment
+        run: |
+          sw_vers
+          uname -m
+          xcode-select -p
+          xcodebuild -version
+          xcodebuild -showsdks
+          flutter --version
+          flutter doctor -v
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Flutter source
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub --concurrency=2
+
+      - name: Build unsigned iOS release
+        run: flutter build ios --release --no-codesign --no-pub
+
+      - name: Inspect native project changes
+        if: always()
+        run: |
+          git status --short
+          git diff -- ios/ pubspec.lock
+
+      - name: Verify and package application
+        run: |
+          set -euo pipefail
+
+          APP="build/ios/iphoneos/Runner.app"
+
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Runner"
+
+          echo "=== APPLICATION METADATA ==="
+          plutil -p "$APP/Info.plist"
+
+          echo "=== EXECUTABLE ARCHITECTURE ==="
+          file "$APP/Runner"
+          lipo -archs "$APP/Runner"
+
+          echo "=== APPLICATION SIZE ==="
+          du -sh "$APP"
+
+          echo "=== VERIFY DEVICE PLATFORM ==="
+          PLATFORM_INFO="$(xcrun vtool -show-build "$APP/Runner")"
+          printf '%s\n' "$PLATFORM_INFO"
+          printf '%s\n' "$PLATFORM_INFO" | grep -Eq 'platform[[:space:]]+IOS[[:space:]]*$'
+
+          echo "=== PACKAGE UNSIGNED IPA ==="
+
+          mkdir -p artifacts
+          STAGING="$(mktemp -d)"
+          trap 'rm -rf "$STAGING"' EXIT
+
+          mkdir -p "$STAGING/Payload"
+
+          ditto "$APP" "$STAGING/Payload/Runner.app"
+
+          IPA="$PWD/artifacts/spookyfolio-ios-unsigned.ipa"
+
+          (
+            cd "$STAGING"
+            zip -qry "$IPA" Payload
+          )
+
+          echo "=== VERIFY IPA ARCHIVE ==="
+
+          unzip -tq "$IPA"
+
+          python3 - "$IPA" <<'PYIPA'
+          import sys
+          import zipfile
+          import plistlib
+
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = set(archive.namelist())
+              required = {
+                  "Payload/Runner.app/Runner",
+                  "Payload/Runner.app/Info.plist",
+              }
+
+              assert required <= names
+              assert all(name.startswith("Payload/") for name in names)
+
+              info = plistlib.loads(
+                  archive.read("Payload/Runner.app/Info.plist")
+              )
+
+              assert info["CFBundleIdentifier"] == "io.github.piggei.spookyfolio"
+              assert info["CFBundleExecutable"] == "Runner"
+
+              print("Bundle:", info["CFBundleIdentifier"])
+              print("Version:", info["CFBundleShortVersionString"])
+              print("Build:", info["CFBundleVersion"])
+              print("Minimum iOS:", info.get("MinimumOSVersion"))
+              print("IPA structure verified.")
+          PYIPA
+
+          (
+            cd artifacts
+            shasum -a 256 spookyfolio-ios-unsigned.ipa \
+              > SHA256SUMS.txt
+          )
+
+          {
+            echo "commit=$RELEASE_COMMIT"
+            echo "version=$RELEASE_VERSION"
+            echo "tag=$RELEASE_TAG"
+            echo "runId=$GITHUB_RUN_ID"
+            echo "runAttempt=$GITHUB_RUN_ATTEMPT"
+            echo "package=spookyfolio-ios-unsigned.ipa"
+            echo "sha256=$(shasum -a 256 artifacts/spookyfolio-ios-unsigned.ipa | awk '{print $1}')"
+          } > artifacts/ios-manifest.txt
+
+          ls -lh artifacts/
+
+      - name: Upload unsigned iOS artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: spookyfolio-ios-device-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Build iOS simulator application
+        run: flutter build ios --simulator --debug --no-pub
+
+      - name: Inspect simulator project changes
+        if: always()
+        run: |
+          git status --short
+          git diff -- ios/ pubspec.lock
+
+      - name: Verify and package simulator application
+        run: |
+          set -euo pipefail
+
+          APP="build/ios/iphonesimulator/Runner.app"
+
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Runner"
+
+          echo "=== SIMULATOR APPLICATION METADATA ==="
+          plutil -p "$APP/Info.plist"
+
+          echo "=== EXECUTABLE ARCHITECTURE ==="
+          file "$APP/Runner"
+          lipo -archs "$APP/Runner"
+
+          echo "=== MACH-O PLATFORM ==="
+          PLATFORM_INFO="$(xcrun vtool -show-build "$APP/Runner")"
+          printf '%s\n' "$PLATFORM_INFO"
+          printf '%s\n' "$PLATFORM_INFO" | grep -q IOSSIMULATOR
+
+          echo "=== APPLICATION SIZE ==="
+          du -sh "$APP"
+
+          mkdir -p simulator-artifacts
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP" \
+            simulator-artifacts/spookyfolio-ios-simulator.zip
+
+          (
+            cd simulator-artifacts
+            shasum -a 256 spookyfolio-ios-simulator.zip \
+              > SHA256SUMS.txt
+          )
+
+          {
+            echo "commit=$RELEASE_COMMIT"
+            echo "version=$RELEASE_VERSION"
+            echo "tag=$RELEASE_TAG"
+            echo "runId=$GITHUB_RUN_ID"
+            echo "runAttempt=$GITHUB_RUN_ATTEMPT"
+            echo "package=spookyfolio-ios-simulator.zip"
+            echo "sha256=$(shasum -a 256 simulator-artifacts/spookyfolio-ios-simulator.zip | awk '{print $1}')"
+          } > simulator-artifacts/ios-manifest.txt
+
+          ls -lh simulator-artifacts/
+
+      - name: Upload iOS simulator artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: spookyfolio-ios-simulator-${{ github.run_id }}-${{ github.run_attempt }}
+          path: simulator-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

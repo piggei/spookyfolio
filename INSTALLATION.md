@@ -14,6 +14,8 @@ The Android application is distributed directly through GitHub Releases, allowin
 | Obtainium | Recommended for ongoing update management |
 | ADB installation | Advanced users and developers |
 | Build from source | Developers and contributors |
+| iOS unsigned IPA | Experimental physical device testing |
+| iOS simulator package | Compatible iOS simulators |
 
 ## 1. Download and install the APK
 
@@ -264,9 +266,79 @@ Android is currently the primary supported and tested mobile platform.
 
 Although Spookyfolio is developed with Flutter, support for other platforms should not be assumed solely because the framework provides cross-platform capabilities.
 
-In particular, iOS builds have not been qualified as part of the Android development milestones.
+Experimental iOS builds have been successfully compiled and tested on
+Revyl. Physical iPhone and iPad installation remains unqualified.
 
 The official distribution channel for Android APKs is GitHub Releases. Obtainium is an optional installation and update manager for those same APKs.
+
+### Experimental iOS installation
+
+When available, download the iOS packages from the official
+[Spookyfolio Releases](https://github.com/piggei/spookyfolio/releases)
+page.
+
+#### Physical iPhone or iPad
+
+The unsigned IPA is intended for experimental testing. It cannot be
+installed directly like an Android APK.
+
+Compatible third-party sideloading tools may sign and install the
+package using your own Apple Account:
+
+- [Sideloadly](https://sideloadly.io/) for Windows and macOS.
+- [AltStore Classic](https://altstore.io/) with AltServer.
+
+Follow the current instructions provided by your chosen tool.
+Apple may require Developer Mode to be enabled on your device.
+
+With a free Apple Account, signing is generally limited to seven
+days and requires periodic renewal. Additional Apple restrictions
+may apply.
+
+Do not confuse AltStore Classic with AltStore PAL.
+
+Spookyfolio does not provide an Apple signing certificate or
+provisioning profile. No App Store or TestFlight distribution is
+currently provided.
+
+Installation on physical iOS devices, signing compatibility and
+credential persistence across signing renewals remain unqualified.
+The initial deployment target is iOS 15, subject to the actual
+requirements of the compiled application and its dependencies.
+
+Use a demonstration account for initial testing. Never provide
+Ghostfolio credentials to a sideloading service.
+
+#### Online or local iOS simulator
+
+Download the iOS simulator ZIP rather than the unsigned IPA.
+
+The simulator archive contains a debug build of Runner.app and
+can be uploaded to compatible simulator services, including
+[Revyl](https://revyl.com/).
+
+A compatible macOS/Xcode environment may also run the simulator
+application locally.
+
+The simulator build cannot be installed on a physical iPhone.
+
+Cloud simulators are third-party environments. Use a demonstration
+Ghostfolio instance or dedicated test credentials, not private
+financial data or production authentication tokens.
+
+#### Updating and integrity
+
+Download subsequent packages from the same official GitHub repository.
+
+Verify the iOS SHA-256 checksums before signing or installing a package.
+The published checksum identifies the original unsigned file; signing
+will modify its contents.
+
+An update signed with a different identity or application identifier
+may not preserve local settings or Keychain credentials.
+
+Report reproducible iOS issues through the project's GitHub Issues,
+including the iOS version, installation method and application version.
 
 ## 9. Why Spookyfolio is not on Google Play
 

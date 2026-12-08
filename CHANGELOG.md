@@ -20,6 +20,16 @@
 - Retain an explicitly reported zero net-worth proportion and hide missing proportions.
 - Standardize classification capitalization and shorten the chart prompt in all 14 supported languages.
 
+### Experimental iOS support
+
+- Add unsigned iOS release builds for experimental sideloading.
+- Provide separate debug packages for compatible iOS simulators.
+- Introduce an independent macOS qualification workflow.
+- Verify source commit, version, artifact identity and package checksums
+  before coordinated Android and iOS publication.
+- Preserve the existing Android signing and build-number infrastructure.
+- Document experimental iOS installation and current limitations.
+
 ### Development validation
 
 - All 38 targeted tests and all 1,551 Flutter tests passed before formatting-only corrections.
@@ -27,6 +37,13 @@
 - Subsequent branding and chart refinements passed 22 targeted tests; the connection layout correction was accepted on a real device.
 - The transaction detail refresh removal passed all 10 targeted tests, formatting and static analysis.
 - Final debug acceptance and signed APK qualification remain separate release steps.
+- Experimental iOS builds and simulator builds compiled successfully.
+- Connection to Ghostfolio and portfolio navigation were tested on Revyl.
+- Unsigned IPA packaging and structural verification passed.
+- Both release workflows passed actionlint and ShellCheck.
+- All ten synthetic iOS artifact verification tests passed.
+- Final tagged release qualification and physical iOS installation
+  remain separate validation steps.
 - See the [0.5.2 release notes](docs/releases/0.5.2.md).
 
 ## 0.5.1
