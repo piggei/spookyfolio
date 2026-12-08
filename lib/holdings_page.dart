@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
@@ -163,16 +164,6 @@ class AllocationDonut extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // Stable per-asset colors. Cash is neutral; non-cash positions use
     // distinct high-contrast hues, independent of the display sort order.
-    final palette = <Color>[
-      const Color(0xFF8B5CF6), // violet
-      const Color(0xFFF59E0B), // amber
-      const Color(0xFF0891B2), // teal-blue
-      const Color(0xFFE87986), // coral
-      const Color(0xFF65A30D), // olive
-      const Color(0xFF2563EB), // blue
-      const Color(0xFFD946EF), // magenta
-      const Color(0xFFB45309), // brown
-    ];
     final assetKeys =
         valid
             .where(
@@ -184,20 +175,7 @@ class AllocationDonut extends StatelessWidget {
             .toSet()
             .toList()
           ..sort();
-    final assigned = <String, Color>{};
-    final occupied = <int>{};
-    for (final key in assetKeys) {
-      var hash = 0;
-      for (final code in key.codeUnits) {
-        hash = (hash * 31 + code) & 0x7fffffff;
-      }
-      var index = hash % palette.length;
-      while (occupied.contains(index) && occupied.length < palette.length) {
-        index = (index + 1) % palette.length;
-      }
-      occupied.add(index);
-      assigned[key] = palette[index];
-    }
+    final assigned = ChartStyle.assignColors(assetKeys);
     final cashColor = scheme.brightness == Brightness.dark
         ? const Color(0xFF8F98A7)
         : const Color(0xFF64748B);
@@ -214,8 +192,8 @@ class AllocationDonut extends StatelessWidget {
         Semantics(
           label: AppLocalizations.of(context)!.chartPortfolioAllocation,
           child: SizedBox(
-            width: 214,
-            height: 214,
+            width: ChartStyle.donutSize,
+            height: ChartStyle.donutSize,
             child: CustomPaint(
               painter: _DonutPainter(
                 values: valid.map((h) => h.allocation!).toList(),
@@ -281,8 +259,8 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * 0.40;
-    final stroke = math.min(size.width, size.height) * 0.15;
+    final radius = math.min(size.width, size.height) * ChartStyle.donutRadiusFactor;
+    final stroke = math.min(size.width, size.height) * ChartStyle.donutStrokeFactor;
     final rect = Rect.fromCircle(center: center, radius: radius);
     double angle = -math.pi / 2;
     final paint = Paint()
@@ -293,7 +271,7 @@ class _DonutPainter extends CustomPainter {
       final sweep = math.max(0, values[i]) * 2 * math.pi;
       if (sweep <= 0) continue;
       // Thin transparent separators improve adjacent-color recognition.
-      final gap = math.min(0.012, sweep * 0.20);
+      final gap = ChartStyle.donutGap(sweep);
       paint.color = colors[i];
       canvas.drawArc(
         rect,
