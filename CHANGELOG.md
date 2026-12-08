@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.5.1
+
+### Application interface
+
+- Simplify the connection screen and application title by displaying
+  the semantic version without the Android build number.
+- Retain the installed version and build number on the About page.
+- Identify debug packages explicitly on the About page.
+
+### Android build and release infrastructure
+
+- Allocate monotonically increasing Android build numbers through
+  a shared, protected Git counter.
+- Provide controlled local Android builds with bounded Gradle resources.
+- Separate signed APK qualification from release publication.
+- Promote the exact device-tested APK without recompiling or signing again.
+- Support independent artifact verification without publication.
+
+### Validation
+
+- Local debug build 40 and signed qualification build 41 passed
+  device acceptance during infrastructure development.
+- Counter, promotion and version-display regression tests passed.
+- Cross-run verification of the signed build 41 succeeded without
+  allocating another build number or publishing a release.
+- Signed qualification and device acceptance of version 0.5.1
+  remain separate release steps.
+- See the [0.5.1 release notes](docs/releases/0.5.1.md).
+
 ## 0.5.0+39
 
 ### Application localization
