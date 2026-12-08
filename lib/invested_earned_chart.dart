@@ -1,3 +1,4 @@
+import 'chart_style.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'display_format.dart';
 
@@ -254,7 +255,7 @@ class _MonetaryPainter extends CustomPainter {
 
     final grid = Paint()
       ..color = gridColor
-      ..strokeWidth = 0.7;
+      ..strokeWidth = ChartStyle.gridWidth;
     for (var i = 0; i <= 4; i++) {
       final yy = _inset + plotHeight * i / 4;
       canvas.drawLine(
@@ -268,7 +269,7 @@ class _MonetaryPainter extends CustomPainter {
       Offset(x(selected), size.height - _inset),
       Paint()
         ..color = gridColor
-        ..strokeWidth = 1.0,
+        ..strokeWidth = ChartStyle.cursorWidth,
     );
 
     void series(
@@ -278,7 +279,7 @@ class _MonetaryPainter extends CustomPainter {
     }) {
       final paint = Paint()
         ..color = color
-        ..strokeWidth = 1.8
+        ..strokeWidth = ChartStyle.lineWidth
         ..strokeCap = StrokeCap.round;
       Offset? previous;
       for (var i = 0; i < points.length; i++) {
