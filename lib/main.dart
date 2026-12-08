@@ -195,9 +195,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           minHeight: 224,
                           maxHeight: 224,
                           child: Image.asset(
-                            Theme.of(context).brightness == Brightness.dark
-                                ? 'assets/branding/splash_dark.png'
-                                : 'assets/branding/splash_light.png',
+                            'assets/branding/about_logo.png',
                             key: const ValueKey('connection-branding'),
                             width: 224,
                             height: 224,
