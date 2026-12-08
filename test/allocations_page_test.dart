@@ -301,7 +301,7 @@ void main() {
       expect(
         find.descendant(
           of: panel('country'),
-          matching: find.text('Unknown / unclassified'),
+          matching: find.text('Unknown / Unclassified'),
         ),
         findsWidgets,
       );
@@ -378,7 +378,7 @@ void main() {
     },
   );
 
-  testWidgets('empty and unavailable breakdowns have distinct states', (
+  testWidgets('empty and unavailable breakdowns hide their panels', (
     tester,
   ) async {
     await showContent(tester, {
@@ -390,23 +390,14 @@ void main() {
       find.text('No holdings available for allocation analysis.'),
       findsOneWidget,
     );
-    expect(find.text('Unavailable'), findsWidgets);
-    await reveal(tester, 'platform');
-    expect(
-      find.descendant(
-        of: panel('platform'),
-        matching: find.text('No allocation data.'),
-      ),
-      findsOneWidget,
-    );
-    await reveal(tester, 'market');
-    expect(
-      find.descendant(
-        of: panel('market'),
-        matching: find.text('This breakdown is unavailable from the server.'),
-      ),
-      findsOneWidget,
-    );
+    for (final id in [
+      'net-worth', 'platform', 'currency', 'asset-class', 'holding',
+      'sector', 'continent', 'market', 'regions', 'country', 'account',
+      'etf-provider', 'etf-holding',
+    ]) {
+      expect(panel(id), findsNothing);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('long category lists expand without clipping values', (
@@ -517,12 +508,7 @@ void main() {
       );
       data['summary'].remove('filteredValueInPercentage');
       await showContent(tester, data);
-      expect(
-        tester
-            .widget<Text>(find.byKey(const ValueKey('net-worth-proportion')))
-            .data,
-        'Unavailable',
-      );
+      expect(panel('net-worth'), findsNothing);
     },
   );
 
