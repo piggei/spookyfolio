@@ -734,7 +734,7 @@ class _MobileShellState extends State<MobileShell>
                                 _Destination.activity => ActivityFeed(
                                   key: _activityKey,
                                   enableAssetFilter: true,
-                                  baseCurrency: data.profile.baseCurrency ?? '',
+                                  baseCurrency: data!.profile.baseCurrency ?? '',
                                   serverUrl: widget.serverUrl,
                                   jwt: widget.jwt,
                                   client: widget.client,
