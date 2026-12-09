@@ -245,7 +245,8 @@ void main() {
     final api = ContextApi()..restricted = false;
     await mount(tester, api);
     await destination(tester, 'holdings');
-    expect(find.text('ETF fund'), findsOneWidget);
+    expect(find.byKey(const ValueKey('holding-ETF')), findsOneWidget);
+    expect(find.text('ETF fund'), findsWidgets);
     await destination(tester, 'accounts');
     expect(find.text('Brokerage'), findsOneWidget);
     await destination(tester, 'overview');

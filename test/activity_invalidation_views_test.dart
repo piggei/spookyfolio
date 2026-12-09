@@ -179,9 +179,9 @@ void main() {
               localizationsDelegates: appLocalizationDelegates,
 
               home: HoldingDetailPage(
-                financialProfile: const GhostfolioProfile(
-                  id: 'owner',
-                  baseCurrency: 'EUR',
+                financialProfile: await api.getProfile(
+                  serverUrl: 'https://example.test',
+                  jwt: 'jwt',
                 ),
                 holding: api.snapshot().holdings.single,
                 baseCurrency: 'EUR',
@@ -317,9 +317,9 @@ void main() {
             localizationsDelegates: appLocalizationDelegates,
 
             home: HoldingDetailPage(
-              financialProfile: const GhostfolioProfile(
-                id: 'owner',
-                baseCurrency: 'EUR',
+              financialProfile: await api.getProfile(
+                serverUrl: 'https://example.test',
+                jwt: 'jwt',
               ),
               holding: api.snapshot().holdings.single,
               baseCurrency: 'EUR',
