@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression tests for the iOS promotion boundary (no Xcode required)."""
+import copy
 import hashlib
 import importlib.util
 import os
@@ -9,7 +10,7 @@ import stat
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 import warnings
 import zipfile
 
@@ -277,6 +278,88 @@ class ArchiveTests(unittest.TestCase):
         path.write_bytes(path.read_bytes() + b"x")
         with self.assertRaises(promotion.PromotionError):
             promotion.verify_files(self.directory, kind, expected)
+
+
+
+class SelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = "piggei/spookyfolio"
+        self.run = {
+            "id": 123, "workflow_id": 456, "event": "workflow_dispatch",
+            "head_branch": "main", "repository": {"full_name": self.repo},
+            "head_repository": {"full_name": self.repo},
+            "status": "completed", "conclusion": "success",
+            "head_sha": "a" * 40, "run_attempt": 2,
+        }
+        self.artifacts = {
+            kind: {
+                "total_count": 1,
+                "artifacts": [{
+                    "id": index, "name": f"spookyfolio-ios-{kind}-123-2",
+                    "expired": False, "size_in_bytes": 1000,
+                    "workflow_run": {"id": 123},
+                }],
+            }
+            for index, kind in enumerate(promotion.KINDS, 1)
+        }
+
+    def select(self):
+        def api(endpoint):
+            if endpoint.endswith("/workflows/ios-release.yml"):
+                return {"id": 456}
+            if endpoint.endswith("/runs/123"):
+                return self.run
+            for kind in promotion.KINDS:
+                if endpoint.endswith(
+                    f"/runs/123/artifacts?name=spookyfolio-ios-{kind}-123-2&per_page=100"
+                ):
+                    return self.artifacts[kind]
+            self.fail(f"Unexpected endpoint: {endpoint}")
+
+        with patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": self.repo, "IOS_QUALIFICATION_RUN_ID": "123",
+            "GITHUB_RUN_ID": "124",
+        }), patch.object(promotion, "github_api", side_effect=api), \
+                patch.object(promotion.subprocess, "run") as git, \
+                patch.object(promotion, "emit_output") as output:
+            promotion.select()
+            git.assert_called_once_with(
+                ["git", "merge-base", "--is-ancestor", "a" * 40, "origin/main"],
+                check=True,
+            )
+            self.assertEqual(output.call_args_list, [
+                call("device_artifact_id", 1), call("simulator_artifact_id", 2),
+                call("run_attempt", 2),
+            ])
+
+    def test_select_success(self):
+        self.select()
+
+    def test_reject_wrong_run_provenance(self):
+        valid = copy.deepcopy(self.run)
+        for key, value in [
+            ("id", 999), ("workflow_id", 999), ("event", "push"),
+            ("head_branch", "feature"), ("repository", {"full_name": "other/repo"}),
+            ("head_repository", None), ("status", "in_progress"),
+            ("conclusion", "failure"), ("head_sha", "bad"), ("run_attempt", 0),
+        ]:
+            with self.subTest(key=key):
+                self.run = dict(valid, **{key: value})
+                with self.assertRaises(promotion.PromotionError):
+                    self.select()
+
+    def test_reject_wrong_artifact(self):
+        valid = copy.deepcopy(self.artifacts)
+        for key, value in [
+            ("id", 1), ("expired", True), ("name", "wrong"),
+            ("size_in_bytes", 0), ("workflow_run", {"id": 999}),
+        ]:
+            with self.subTest(key=key):
+                self.artifacts = copy.deepcopy(valid)
+                self.artifacts["simulator"]["artifacts"][0][key] = value
+                with self.assertRaises(promotion.PromotionError):
+                    self.select()
+
 
 
 if __name__ == "__main__":

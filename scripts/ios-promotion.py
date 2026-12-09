@@ -284,7 +284,7 @@ def check_entries(archive, root, kind):
                 and all(valid_component(part) for part in parts),
                 "Invalid archive path")
         require(not entry.flag_bits & 1, "Encrypted iOS archive entry")
-        mode = entry.external_attr >> 16 if entry.create_system == 3 else 0
+        mode = entry.external_attr >> 16 if entry.create_system in {3, 19} else 0
         filetype = stat.S_IFMT(mode)
         require(filetype in {0, stat.S_IFREG, stat.S_IFDIR, stat.S_IFLNK},
                 "Unsupported archive entry type")
