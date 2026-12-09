@@ -1,8 +1,21 @@
 import 'portfolio_client.dart';
 
-/// Compares the identity and settings that affect financial reads.
-bool sameFinancialContext(GhostfolioProfile first, GhostfolioProfile second) =>
+bool _sameStrings(List<String> first, List<String> second) {
+  final left = first.toSet();
+  final right = second.toSet();
+  return left.length == right.length && left.containsAll(right);
+}
+
+/// Authorization changes invalidate previously acquired financial data.
+bool sameReadAuthorization(GhostfolioProfile first, GhostfolioProfile second) =>
     first.id == second.id &&
+    first.isRestrictedView == second.isRestrictedView &&
+    _sameStrings(first.scopes, second.scopes) &&
+    _sameStrings(first.permissions, second.permissions);
+
+/// Compares the identity, authorization and settings that affect financial reads.
+bool sameFinancialContext(GhostfolioProfile first, GhostfolioProfile second) =>
+    sameReadAuthorization(first, second) &&
     first.baseCurrency == second.baseCurrency &&
     first.performanceCalculationType == second.performanceCalculationType;
 
@@ -24,9 +37,11 @@ Future<FinancialRead<T>> readFinancialContext<T>({
   required Future<GhostfolioProfile> Function() readProfile,
   required Future<T> Function(GhostfolioProfile profile) readData,
   bool Function(GhostfolioProfile, GhostfolioProfile)? sameAdditionalContext,
+  void Function(GhostfolioProfile profile)? onProfileObserved,
 }) async {
   for (var attempt = 0; attempt < 2; attempt++) {
     final before = await readProfile();
+    onProfileObserved?.call(before);
 
     if (before.baseCurrency == null || before.baseCurrency!.trim().isEmpty) {
       throw const PortfolioApiException(
@@ -37,6 +52,7 @@ Future<FinancialRead<T>> readFinancialContext<T>({
 
     final data = await readData(before);
     final after = await readProfile();
+    onProfileObserved?.call(after);
 
     if (before.id != after.id) {
       throw const PortfolioApiException(
