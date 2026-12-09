@@ -32,6 +32,8 @@ class ReadProbe extends SessionPortfolio {
   final activityAccounts = <String>[];
   Completer<PortfolioSnapshot>? delayedDetails;
   final profileCurrencies = <String>[];
+  bool alternateSubscriptionHint = false;
+  int profileReads = 0;
 
   @override
   Future<GhostfolioProfile> getProfile({
@@ -39,13 +41,20 @@ class ReadProbe extends SessionPortfolio {
     required String jwt,
   }) async {
     final profile = await super.getProfile(serverUrl: serverUrl, jwt: jwt);
-    if (profileCurrencies.isEmpty) return profile;
+    profileReads++;
+    if (profileCurrencies.isEmpty && !alternateSubscriptionHint) return profile;
     return GhostfolioProfile(
       id: profile.id,
-      baseCurrency: profileCurrencies.removeAt(0),
+      baseCurrency: profileCurrencies.isEmpty
+          ? profile.baseCurrency
+          : profileCurrencies.removeAt(0),
       locale: profile.locale,
       performanceCalculationType: profile.performanceCalculationType,
-      permissions: profile.permissions,
+      permissions: [
+        ...profile.permissions,
+        if (alternateSubscriptionHint && profileReads.isEven)
+          'enableSubscriptionInterstitial',
+      ],
       scopes: profile.scopes,
       isRestrictedView: profile.isRestrictedView,
       portfolioTargets: profile.portfolioTargets,
@@ -460,6 +469,28 @@ void main() {
       },
     );
   }
+  testWidgets('activity invalidation ignores a changing subscription hint', (
+    tester,
+  ) async {
+    final api = ReadProbe();
+    await tester.pumpWidget(authenticatedApp(SessionStoreFixture(), api));
+    await tester.pumpAndSettle();
+    final clock = ActivityDataScope.read(
+      tester.element(find.byType(MobileShell)),
+    )!;
+    final before = api.detailsReads;
+    final profiles = api.profileReads;
+    api.alternateSubscriptionHint = true;
+    api.units = 3;
+    clock.confirmed(ActivityEditorResult.updated);
+    await tester.pumpAndSettle();
+    expect(clock.revision, 1);
+    expect(api.detailsReads, before + 1);
+    expect(api.profileReads, profiles + 2);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('activity invalidation recovers from two unstable reads', (
     tester,
   ) async {

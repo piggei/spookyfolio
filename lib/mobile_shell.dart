@@ -192,6 +192,12 @@ class _MobileShellState extends State<MobileShell>
       _authorizationProfile = profile;
       return;
     }
+    traceFinancialContextChange(
+      previous,
+      profile,
+      stage: 'shell-authorization',
+      attempt: _authorizationRecoveries + 1,
+    );
     if (sameReadAuthorization(previous, profile)) return;
 
     final identityChanged = previous.id != profile.id;
