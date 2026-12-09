@@ -350,6 +350,8 @@ class _SessionGateState extends State<SessionGate> {
   ActivitySessionLease? _sessionLease;
   late final SessionStore _store = widget.sessionStore ?? SessionStore();
   bool _restoring = true;
+  bool _clearing = false;
+  bool _clearFailed = false;
   String? _serverUrl;
   String? _edition;
   bool _isGhostfolioNg = false;
@@ -381,18 +383,18 @@ class _SessionGateState extends State<SessionGate> {
           _jwt = jwt;
         });
       }
+    } on LogoutPendingException {
+      if (mounted) setState(() => _clearFailed = true);
     } catch (_) {
       // Keep saved credentials for temporary network failures.
-      // An explicit logout always removes them.
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
   }
 
   Future<void> _logout() async {
+    if (!mounted || _clearing) return;
     _sessionLease?.invalidate();
-    await _store.clear();
-    if (!mounted) return;
     setState(() {
       _jwt = null;
       _sessionLease = null;
@@ -400,13 +402,46 @@ class _SessionGateState extends State<SessionGate> {
       _serverUrl = null;
       _edition = null;
       _isGhostfolioNg = false;
+      _clearing = true;
+      _clearFailed = false;
     });
+    try {
+      await _store.clear();
+    } catch (_) {
+      if (mounted) setState(() => _clearFailed = true);
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_restoring) {
+    if (_restoring || _clearing) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_clearFailed) {
+      final l10n = AppLocalizations.of(context)!;
+      return Scaffold(
+        appBar: AppBar(title: const AppVersionTitle()),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(l10n.logoutStorageFailed, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _logout,
+                    child: Text(l10n.commonRetry),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     }
     if (_jwt != null && _serverUrl != null) {
       return _SessionNavigator(
@@ -428,6 +463,7 @@ class _SessionGateState extends State<SessionGate> {
     if (_serverUrl != null && _registering) {
       return RegistrationPage(
         serverUrl: _serverUrl!,
+        saveCredentials: _store.save,
         onBack: () => setState(() => _registering = false),
         onRegistered: (token, jwt) async {
           // RegistrationPage has already saved (or disclosed) the token.
