@@ -26,6 +26,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
       - name: Test Android build numbering and promotion
         run: |
           python3 scripts/test_reserve_android_build.py -v
