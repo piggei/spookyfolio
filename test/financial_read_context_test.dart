@@ -15,12 +15,16 @@ GhostfolioProfile profile(
 void main() {
   test('authorization comparison ignores ordering and duplicates', () {
     const first = GhostfolioProfile(
-      id: 'user', isRestrictedView: false,
-      permissions: ['read', 'write'], scopes: ['account:read', 'portfolio:read:values'],
+      id: 'user',
+      isRestrictedView: false,
+      permissions: ['read', 'write'],
+      scopes: ['account:read', 'portfolio:read:values'],
     );
     const second = GhostfolioProfile(
-      id: 'user', isRestrictedView: false,
-      permissions: ['write', 'read', 'read'], scopes: ['portfolio:read:values', 'account:read'],
+      id: 'user',
+      isRestrictedView: false,
+      permissions: ['write', 'read', 'read'],
+      scopes: ['portfolio:read:values', 'account:read'],
     );
     expect(sameReadAuthorization(first, second), isTrue);
     expect(sameFinancialContext(first, second), isTrue);
@@ -28,11 +32,16 @@ void main() {
 
   test('restriction or permission change discards previous read', () async {
     const full = GhostfolioProfile(
-      id: 'user', baseCurrency: 'EUR', isRestrictedView: false,
-      scopes: ['portfolio:read:values'], permissions: ['createActivity'],
+      id: 'user',
+      baseCurrency: 'EUR',
+      isRestrictedView: false,
+      scopes: ['portfolio:read:values'],
+      permissions: ['createActivity'],
     );
     const restricted = GhostfolioProfile(
-      id: 'user', baseCurrency: 'EUR', isRestrictedView: true,
+      id: 'user',
+      baseCurrency: 'EUR',
+      isRestrictedView: true,
     );
     var calls = 0;
     var reads = 0;

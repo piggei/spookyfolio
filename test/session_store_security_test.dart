@@ -115,7 +115,10 @@ void main() {
     await store.save(saved);
     await expectLater(store.clear(), throwsStateError);
 
-    expect(await storage.read(key: credentialKey), 'spookyfolio.logout.pending.v1');
+    expect(
+      await storage.read(key: credentialKey),
+      'spookyfolio.logout.pending.v1',
+    );
     expect(
       await SharedPreferencesAsync().getBool(SessionStore.logoutPendingKey),
       isTrue,
@@ -134,30 +137,39 @@ void main() {
     expect((await SessionStore().read())?.securityToken, saved.securityToken);
   });
 
-  test('secure marker blocks restore even if secondary guard is lost', () async {
-    final storage = FailingDeleteStorage();
-    final store = SessionStore(storage: storage);
-    await store.save(saved);
-    await expectLater(store.clear(), throwsStateError);
-    await SharedPreferencesAsync().remove(SessionStore.logoutPendingKey);
-    await expectLater(
-      SessionStore(storage: storage).read(),
-      throwsA(isA<LogoutPendingException>()),
-    );
-  });
+  test(
+    'secure marker blocks restore even if secondary guard is lost',
+    () async {
+      final storage = FailingDeleteStorage();
+      final store = SessionStore(storage: storage);
+      await store.save(saved);
+      await expectLater(store.clear(), throwsStateError);
+      await SharedPreferencesAsync().remove(SessionStore.logoutPendingKey);
+      await expectLater(
+        SessionStore(storage: storage).read(),
+        throwsA(isA<LogoutPendingException>()),
+      );
+    },
+  );
 
-  test('secondary guard blocks restore if both secure operations fail', () async {
-    final storage = FailingDeleteStorage();
-    final store = SessionStore(storage: storage);
-    await store.save(saved);
-    storage.failWrite = true;
-    await expectLater(store.clear(), throwsStateError);
-    expect(await storage.read(key: credentialKey), contains(saved.securityToken));
-    await expectLater(
-      SessionStore(storage: storage).read(),
-      throwsA(isA<LogoutPendingException>()),
-    );
-  });
+  test(
+    'secondary guard blocks restore if both secure operations fail',
+    () async {
+      final storage = FailingDeleteStorage();
+      final store = SessionStore(storage: storage);
+      await store.save(saved);
+      storage.failWrite = true;
+      await expectLater(store.clear(), throwsStateError);
+      expect(
+        await storage.read(key: credentialKey),
+        contains(saved.securityToken),
+      );
+      await expectLater(
+        SessionStore(storage: storage).read(),
+        throwsA(isA<LogoutPendingException>()),
+      );
+    },
+  );
 
   test('silent deletion failure does not clear logout guard', () async {
     final storage = FailingDeleteStorage()

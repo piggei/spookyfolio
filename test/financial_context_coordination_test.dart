@@ -68,7 +68,9 @@ class ContextApi extends PortfolioClient {
     required String jwt,
   }) async {
     details++;
-    if (detailsFailure) throw const PortfolioApiException('Details unavailable');
+    if (detailsFailure) {
+      throw const PortfolioApiException('Details unavailable');
+    }
     return snapshot();
   }
 
@@ -90,7 +92,9 @@ class ContextApi extends PortfolioClient {
     bool withMarkets = true,
   }) async {
     allocations++;
-    if (detailsFailure) throw const PortfolioApiException('Details unavailable');
+    if (detailsFailure) {
+      throw const PortfolioApiException('Details unavailable');
+    }
     filters.add(accountId);
     return pendingAllocation?.future ?? snapshot();
   }
@@ -239,31 +243,32 @@ Future<void> visitGroups(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('observed restriction discards visited pages even if reload fails', (
-    tester,
-  ) async {
-    final api = ContextApi()..restricted = false;
-    await mount(tester, api);
-    await destination(tester, 'holdings');
-    expect(find.byKey(const ValueKey('holding-ETF')), findsOneWidget);
-    expect(find.text('ETF fund'), findsWidgets);
-    await destination(tester, 'accounts');
-    expect(find.text('Brokerage'), findsOneWidget);
-    await destination(tester, 'overview');
+  testWidgets(
+    'observed restriction discards visited pages even if reload fails',
+    (tester) async {
+      final api = ContextApi()..restricted = false;
+      await mount(tester, api);
+      await destination(tester, 'holdings');
+      expect(find.byKey(const ValueKey('holding-ETF')), findsOneWidget);
+      expect(find.text('ETF fund'), findsWidgets);
+      await destination(tester, 'accounts');
+      expect(find.text('Brokerage'), findsOneWidget);
+      await destination(tester, 'overview');
 
-    api.restricted = true;
-    api.detailsFailure = true;
-    await refresh(tester, 'overview');
+      api.restricted = true;
+      api.detailsFailure = true;
+      await refresh(tester, 'overview');
 
-    expect(find.text('ETF fund', skipOffstage: false), findsNothing);
-    expect(find.text('Brokerage', skipOffstage: false), findsNothing);
-    expect(find.byType(AccountsPage, skipOffstage: false), findsNothing);
-    expect(find.text('Retry'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      expect(find.text('ETF fund', skipOffstage: false), findsNothing);
+      expect(find.text('Brokerage', skipOffstage: false), findsNothing);
+      expect(find.byType(AccountsPage, skipOffstage: false), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    await section(tester, 'settings');
-    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
-  });
+      await section(tester, 'settings');
+      expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    },
+  );
 
   testWidgets('restriction invalidates an already open account selector', (
     tester,

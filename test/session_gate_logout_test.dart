@@ -16,6 +16,7 @@ import 'package:spookyfolio/session_store.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
 import 'session_store_security_test.dart' show FailingDeleteStorage;
 
 class _FakeSessionStore extends SessionStore {
@@ -82,11 +83,12 @@ class _FakePortfolioClient extends PortfolioClient {
     required String jwt,
   }) async {
     if (failProfile) throw const PortfolioApiException('Offline');
-    return pendingProfile?.future ?? const GhostfolioProfile(
-      id: 'user-id',
-      baseCurrency: 'EUR',
-      performanceCalculationType: 'ROAI',
-    );
+    return pendingProfile?.future ??
+        const GhostfolioProfile(
+          id: 'user-id',
+          baseCurrency: 'EUR',
+          performanceCalculationType: 'ROAI',
+        );
   }
 
   @override
@@ -104,108 +106,119 @@ class _FakePortfolioClient extends PortfolioClient {
 }
 
 void main() {
-  testWidgets('failed credential deletion blocks restoration and allows retry', (
-    tester,
-  ) async {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
-    FlutterSecureStorage.setMockInitialValues({});
-    final storage = FailingDeleteStorage();
-    final store = SessionStore(storage: storage);
-    await store.save(const SavedCredentials(
-      serverUrl: 'https://ng.example',
-      securityToken: 'test-security-token',
-    ));
-    final auth = _FakeAuthClient();
-    final portfolio = _FakePortfolioClient();
-    Widget app(SessionStore current) => MaterialApp(
-      localizationsDelegates: appLocalizationDelegates,
-      home: SessionGate(
-        inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
-        sessionStore: current,
-        authClient: auth,
-        portfolioClient: portfolio,
-      ),
-    );
-
-    await tester.pumpWidget(app(store));
-    await tester.pumpAndSettle();
-    final shell = tester.widget<MobileShell>(find.byType(MobileShell));
-    await shell.onSignOut();
-    await tester.pumpAndSettle();
-    expect(shell.sessionLease!.isValid, isFalse);
-    expect(find.byType(MobileShell), findsNothing);
-    expect(find.byType(ConnectionPage), findsNothing);
-    expect(find.textContaining('Saved credentials could not be confirmed'), findsOneWidget);
-    expect(auth.calls, 1);
-
-    // Recreate the gate and store with the same persistent storage.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(app(SessionStore(storage: storage)));
-    await tester.pumpAndSettle();
-    expect(find.byType(MobileShell), findsNothing);
-    expect(find.text('Retry'), findsOneWidget);
-    expect(auth.calls, 1);
-
-    storage.failDelete = false;
-    await tester.tap(find.text('Retry'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ConnectionPage), findsOneWidget);
-    expect(auth.calls, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  for (final pending in [true, false]) {
-    testWidgets('sign out remains accessible during initial portfolio ${pending ? 'loading' : 'error'}', (
-      tester,
-    ) async {
-      final store = _FakeSessionStore();
+  testWidgets(
+    'failed credential deletion blocks restoration and allows retry',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      FlutterSecureStorage.setMockInitialValues({});
+      final storage = FailingDeleteStorage();
+      final store = SessionStore(storage: storage);
+      await store.save(
+        const SavedCredentials(
+          serverUrl: 'https://ng.example',
+          securityToken: 'test-security-token',
+        ),
+      );
+      final auth = _FakeAuthClient();
       final portfolio = _FakePortfolioClient();
-      if (pending) {
-        portfolio.pendingProfile = Completer<GhostfolioProfile>();
-      } else {
-        portfolio.failProfile = true;
-      }
-      await tester.pumpWidget(MaterialApp(
+      Widget app(SessionStore current) => MaterialApp(
         localizationsDelegates: appLocalizationDelegates,
         home: SessionGate(
           inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
-          sessionStore: store,
-          authClient: _FakeAuthClient(),
+          sessionStore: current,
+          authClient: auth,
           portfolioClient: portfolio,
         ),
-      ));
-      // A pending indeterminate progress indicator must not be settled.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('main-navigation')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('section-settings')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Sign out'),
-        150,
-        scrollable: find.descendant(
-          of: find.byKey(const ValueKey('settings-page')),
-          matching: find.byType(Scrollable),
-        ).first,
       );
-      await tester.tap(find.text('Sign out'));
-      await tester.pump();
+
+      await tester.pumpWidget(app(store));
+      await tester.pumpAndSettle();
+      final shell = tester.widget<MobileShell>(find.byType(MobileShell));
+      await shell.onSignOut();
+      await tester.pumpAndSettle();
+      expect(shell.sessionLease!.isValid, isFalse);
       expect(find.byType(MobileShell), findsNothing);
-      expect(store.clears, 1);
-      store.clearFinished.complete();
-      portfolio.pendingProfile?.complete(const GhostfolioProfile(
-        id: 'user-id', baseCurrency: 'EUR',
-      ));
+      expect(find.byType(ConnectionPage), findsNothing);
+      expect(
+        find.textContaining('Saved credentials could not be confirmed'),
+        findsOneWidget,
+      );
+      expect(auth.calls, 1);
+
+      // Recreate the gate and store with the same persistent storage.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(app(SessionStore(storage: storage)));
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileShell), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(auth.calls, 1);
+
+      storage.failDelete = false;
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.byType(ConnectionPage), findsOneWidget);
+      expect(auth.calls, 1);
       expect(tester.takeException(), isNull);
-    });
+    },
+  );
+
+  for (final pending in [true, false]) {
+    testWidgets(
+      'sign out remains accessible during initial portfolio ${pending ? 'loading' : 'error'}',
+      (tester) async {
+        final store = _FakeSessionStore();
+        final portfolio = _FakePortfolioClient();
+        if (pending) {
+          portfolio.pendingProfile = Completer<GhostfolioProfile>();
+        } else {
+          portfolio.failProfile = true;
+        }
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationDelegates,
+            home: SessionGate(
+              inspect: (_) async => const ServerInfo(isGhostfolioNg: true),
+              sessionStore: store,
+              authClient: _FakeAuthClient(),
+              portfolioClient: portfolio,
+            ),
+          ),
+        );
+        // A pending indeterminate progress indicator must not be settled.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const ValueKey('main-navigation')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const ValueKey('section-settings')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Sign out'),
+          150,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('settings-page')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.tap(find.text('Sign out'));
+        await tester.pump();
+        expect(find.byType(MobileShell), findsNothing);
+        expect(store.clears, 1);
+        store.clearFinished.complete();
+        portfolio.pendingProfile?.complete(
+          const GhostfolioProfile(id: 'user-id', baseCurrency: 'EUR'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ConnectionPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('logout invalidates lease before clearing credentials', (

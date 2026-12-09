@@ -177,7 +177,11 @@ class _MobileShellState extends State<MobileShell>
 
   // An observed authorization change is a cache boundary, even if the
   // request that discovered it subsequently fails.
-  void _observeAuthorization(GhostfolioProfile profile, int session, int financial) {
+  void _observeAuthorization(
+    GhostfolioProfile profile,
+    int session,
+    int financial,
+  ) {
     _verifyRead(session, financial);
     final previous = _authorizationProfile;
     if (previous == null) {
@@ -240,7 +244,9 @@ class _MobileShellState extends State<MobileShell>
     final revision = _authorizationRevision;
     final shellRoute = ModalRoute.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_currentSession(session) || revision != _authorizationRevision) return;
+      if (!_currentSession(session) || revision != _authorizationRevision) {
+        return;
+      }
       _menuController.close();
       if (shellRoute != null && shellRoute.isActive) {
         Navigator.of(context).popUntil((route) => route == shellRoute);
@@ -280,7 +286,11 @@ class _MobileShellState extends State<MobileShell>
 
     final read = await readFinancialContext(
       onProfileObserved: (profile) {
-        _verifyRead(sessionRevision, financialRevision, snapshot: snapshotRevision);
+        _verifyRead(
+          sessionRevision,
+          financialRevision,
+          snapshot: snapshotRevision,
+        );
         _observeAuthorization(profile, sessionRevision, financialRevision);
       },
       readProfile: () {
@@ -672,7 +682,9 @@ class _MobileShellState extends State<MobileShell>
         ),
         body: SafeArea(
           child: FutureBuilder<_Snapshot>(
-            key: ValueKey('portfolio-snapshot-$_sessionRevision:$_authorizationRevision'),
+            key: ValueKey(
+              'portfolio-snapshot-$_sessionRevision:$_authorizationRevision',
+            ),
             future: _data,
             builder: (context, snapshot) {
               final loading = snapshot.connectionState != ConnectionState.done;
@@ -685,12 +697,14 @@ class _MobileShellState extends State<MobileShell>
                   ? snapshot.requireData
                   : _lastSnapshot;
 
-              if (loading && displayData == null &&
+              if (loading &&
+                  displayData == null &&
                   _navigation.section != _Section.settings) {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              if (snapshot.hasError && displayData == null &&
+              if (snapshot.hasError &&
+                  displayData == null &&
                   _navigation.section != _Section.settings) {
                 final message = PortfolioDisplayFailure.from(snapshot.error)
                     .message(AppLocalizations.of(context)!);
@@ -760,7 +774,9 @@ class _MobileShellState extends State<MobileShell>
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
                       child: IndexedStack(
-                        key: ValueKey('section-pages-$_sessionRevision:$_authorizationRevision'),
+                        key: ValueKey(
+                          'section-pages-$_sessionRevision:$_authorizationRevision',
+                        ),
                         index: _navigation.section.index,
                         children: [
                           for (final section in _Section.values)
@@ -778,77 +794,79 @@ class _MobileShellState extends State<MobileShell>
                               onChanged: (index) =>
                                   _selectSubsection(section, index),
                               pageBuilder: (destination) {
-                                if (data == null && section != _Section.settings) {
+                                if (data == null &&
+                                    section != _Section.settings) {
                                   return const SizedBox.shrink();
                                 }
                                 return switch (destination) {
-                                _Destination.overview => _overview(data!),
-                                _Destination.investedEarned => _investedEarned(
-                                  data!,
-                                ),
-                                _Destination.allocations =>
-                                  AllocationsPage.verified(
-                                    verifiedFuture: _allocationsData!,
-                                    parentHasError: snapshot.hasError,
-                                    accountName: _accountName,
+                                  _Destination.overview => _overview(data!),
+                                  _Destination.investedEarned =>
+                                    _investedEarned(data!),
+                                  _Destination.allocations =>
+                                    AllocationsPage.verified(
+                                      verifiedFuture: _allocationsData!,
+                                      parentHasError: snapshot.hasError,
+                                      accountName: _accountName,
+                                      contextRevision:
+                                          '$_sessionRevision:${_accountId ?? 'all'}',
+                                      onRetry: _refreshAllocations,
+                                      onRefresh: _refreshAllocationsFromGesture,
+                                      refreshingFromGesture: identical(
+                                        _gestureAllocations,
+                                        _allocationsData,
+                                      ),
+                                    ),
+                                  _Destination.goals => PortfolioTargetsPage(
+                                    future: _goalsData!,
                                     contextRevision:
-                                        '$_sessionRevision:${_accountId ?? 'all'}',
-                                    onRetry: _refreshAllocations,
-                                    onRefresh: _refreshAllocationsFromGesture,
+                                        '$_sessionRevision:${_goalsAccountId ?? 'all'}',
+                                    onRetry: _refreshGoals,
+                                    onAccountChanged: _changeGoalsAccount,
+                                    onRefresh: _refreshGoalsFromGesture,
                                     refreshingFromGesture: identical(
-                                      _gestureAllocations,
-                                      _allocationsData,
+                                      _gestureGoals,
+                                      _goalsData,
                                     ),
                                   ),
-                                _Destination.goals => PortfolioTargetsPage(
-                                  future: _goalsData!,
-                                  contextRevision:
-                                      '$_sessionRevision:${_goalsAccountId ?? 'all'}',
-                                  onRetry: _refreshGoals,
-                                  onAccountChanged: _changeGoalsAccount,
-                                  onRefresh: _refreshGoalsFromGesture,
-                                  refreshingFromGesture: identical(
-                                    _gestureGoals,
-                                    _goalsData,
+                                  _Destination.holdings => _holdings(data!),
+                                  _Destination.accounts => AccountsPage(
+                                    serverUrl: widget.serverUrl,
+                                    jwt: widget.jwt,
+                                    baseCurrency:
+                                        data!.profile.baseCurrency ?? '',
+                                    client: widget.client,
+                                    embedded: true,
+                                    profile: data.profile,
+                                    sessionLease: widget.sessionLease,
+                                    onAccountChanged: _onAccountChanged,
+                                    loadCatalog: _reloadAccountsCatalog,
+                                    sharedCatalog: _accountsFuture,
+                                    refreshRevision: _accountsRevision,
+                                    accountService: widget.accountService,
+                                    cashService: widget.cashService,
+                                    balanceService: widget.balanceService,
+                                    isGhostfolioNg: widget.isGhostfolioNg,
                                   ),
-                                ),
-                                _Destination.holdings => _holdings(data!),
-                                _Destination.accounts => AccountsPage(
-                                  serverUrl: widget.serverUrl,
-                                  jwt: widget.jwt,
-                                  baseCurrency: data!.profile.baseCurrency ?? '',
-                                  client: widget.client,
-                                  embedded: true,
-                                  profile: data.profile,
-                                  sessionLease: widget.sessionLease,
-                                  onAccountChanged: _onAccountChanged,
-                                  loadCatalog: _reloadAccountsCatalog,
-                                  sharedCatalog: _accountsFuture,
-                                  refreshRevision: _accountsRevision,
-                                  accountService: widget.accountService,
-                                  cashService: widget.cashService,
-                                  balanceService: widget.balanceService,
-                                  isGhostfolioNg: widget.isGhostfolioNg,
-                                ),
-                                _Destination.activity => ActivityFeed(
-                                  key: _activityKey,
-                                  enableAssetFilter: true,
-                                  baseCurrency: data!.profile.baseCurrency ?? '',
-                                  serverUrl: widget.serverUrl,
-                                  jwt: widget.jwt,
-                                  client: widget.client,
-                                  profile: data.profile,
-                                  isGhostfolioNg: widget.isGhostfolioNg,
-                                  sessionLease: widget.sessionLease,
-                                  active:
-                                      _navigation.destination ==
-                                      _Destination.activity,
-                                  accountId: _accountId,
-                                  portfolioHoldings: data.details.holdings,
-                                ),
-                                _Destination.preferences => _settings(data),
-                                _Destination.about =>
-                                  const SpookyfolioAboutPage(embedded: true),
+                                  _Destination.activity => ActivityFeed(
+                                    key: _activityKey,
+                                    enableAssetFilter: true,
+                                    baseCurrency:
+                                        data!.profile.baseCurrency ?? '',
+                                    serverUrl: widget.serverUrl,
+                                    jwt: widget.jwt,
+                                    client: widget.client,
+                                    profile: data.profile,
+                                    isGhostfolioNg: widget.isGhostfolioNg,
+                                    sessionLease: widget.sessionLease,
+                                    active:
+                                        _navigation.destination ==
+                                        _Destination.activity,
+                                    accountId: _accountId,
+                                    portfolioHoldings: data.details.holdings,
+                                  ),
+                                  _Destination.preferences => _settings(data),
+                                  _Destination.about =>
+                                    const SpookyfolioAboutPage(embedded: true),
                                 };
                               },
                             ),

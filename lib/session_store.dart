@@ -22,9 +22,8 @@ class SessionStore {
   SessionStore({
     FlutterSecureStorage? storage,
     SharedPreferencesAsync? preferences,
-  })
-    : _storage = storage ?? const FlutterSecureStorage(),
-      _injectedPreferences = preferences;
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _injectedPreferences = preferences;
 
   final FlutterSecureStorage _storage;
   final SharedPreferencesAsync? _injectedPreferences;
