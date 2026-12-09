@@ -9,3 +9,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Generated Android build outputs and draft dependency metadata
+/build/
+/gradle/verification-metadata.dryrun.xml

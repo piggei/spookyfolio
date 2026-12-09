@@ -53,3 +53,16 @@ app.*.map.json
 # Generated application localizations
 /lib/l10n/generated/
 /untranslated_messages.json
+
+# Local signing material and environment secrets (all directories)
+*.[jJ][kK][sS]
+*.[kK][eE][yY][sS][tT][oO][rR][eE]
+*.[pP]12
+*.[pP][fF][xX]
+*.p8
+*.mobileprovision
+key.properties
+.env
+.env.*
+!.env.example
+!.env.sample
