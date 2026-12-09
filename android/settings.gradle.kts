@@ -15,15 +15,15 @@ pluginManagement {
         mavenCentral {
             content {
                 // Android SDK and AndroidX coordinates belong to Google Maven.
-                excludeGroupByRegex("androidx(\\\\..*)?")
-                excludeGroupByRegex("com\\\\.android(\\\\..*)?")
+                excludeGroupByRegex("androidx(\\..*)?")
+                excludeGroupByRegex("com\\.android(\\..*)?")
             }
         }
         gradlePluginPortal {
             content {
                 // Android SDK and AndroidX coordinates belong to Google Maven.
-                excludeGroupByRegex("androidx(\\\\..*)?")
-                excludeGroupByRegex("com\\\\.android(\\\\..*)?")
+                excludeGroupByRegex("androidx(\\..*)?")
+                excludeGroupByRegex("com\\.android(\\..*)?")
             }
         }
     }
