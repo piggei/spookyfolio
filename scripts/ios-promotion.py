@@ -339,7 +339,8 @@ def check_entries(archive, root, kind):
         entry = nodes[parts][0]
         if entry.is_dir():
             target = parts[1:]
-            require(not target or target in directories,
+            require(not target or (prefix(target, root_parts)
+                                   and target in directories),
                     "Unrelated AppleDouble metadata directory")
         else:
             require(parts[-1].startswith("._") and len(parts[-1]) > 2,

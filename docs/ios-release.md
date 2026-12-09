@@ -91,8 +91,20 @@ The iOS promotion verifier checks:
 - Exact expected files and package integrity.
 - Source commit, semantic version and tag.
 - Application bundle identifier and executable.
-- Archive integrity and expected platform metadata.
+- Bounded archive integrity, canonical paths, entry types and internal symlink
+  resolution; simulator AppleDouble metadata must refer to the application.
+- Regular executable Runner and 64-bit Mach-O headers, architecture and
+  LC_BUILD_VERSION platform for every slice, independently of plist metadata.
 - Matching iOS build numbers.
+
+The same archive verifier runs on the trusted workflow revision before uploading
+qualification artifacts, even when building an older tagged source revision.
+Native PR CI also packages and verifies actual unsigned device and simulator
+builds without releasing them. The verifier performs structural checks, not
+signature verification, full executable validation or malware analysis. It
+does not extract an archive. Limits are 1 GiB compressed, 2 GiB expanded,
+50,000 entries, 128 MiB Runner and 1 MiB Info.plist; revise these explicitly
+if legitimate release sizes grow.
 
 Both iOS packages must pass verification before release staging.
 Publication never recompiles the packages.

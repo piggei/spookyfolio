@@ -8,6 +8,10 @@ on:
       - 'lib/credential_privacy.dart'
       - 'lib/about_page.dart'
       - 'scripts/check-native-privacy.py'
+      - 'scripts/ios-promotion.py'
+      - 'scripts/android-promotion.py'
+      - 'scripts/test_ios_promotion.py'
+      - '.github/workflows/ios-release.yml'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/ios-native-ci.yml'
@@ -60,3 +64,22 @@ jobs:
 
       - name: Verify device bundle localization
         run: python3 scripts/check-native-privacy.py --ios-app build/ios/iphoneos/Runner.app
+
+      - name: Verify real iOS archives with promotion gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?$/\1/p' pubspec.yaml)
+          test -n "$VERSION"
+          TEMP=$(mktemp -d)
+          trap 'rm -rf "$TEMP"' EXIT
+          mkdir -p "$TEMP/Payload"
+          ditto build/ios/iphoneos/Runner.app "$TEMP/Payload/Runner.app"
+          (
+            cd "$TEMP"
+            zip -qry "$TEMP/device.ipa" Payload
+          )
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/ios/iphonesimulator/Runner.app "$TEMP/simulator.zip"
+          python3 scripts/ios-promotion.py archive device "$TEMP/device.ipa" "$VERSION"
+          python3 scripts/ios-promotion.py archive simulator "$TEMP/simulator.zip" "$VERSION"
