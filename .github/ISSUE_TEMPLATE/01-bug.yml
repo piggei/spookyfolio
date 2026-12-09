@@ -8,13 +8,13 @@ body:
       value: |
         Search existing issues and discussions before submitting.
         Do not include access tokens, authentication responses, private server addresses, signing keys or personal financial data in text, logs or screenshots.
-        For security vulnerabilities, contact the maintainer privately instead of posting details here.
+        Report security vulnerabilities through the [private vulnerability reporting form](https://github.com/piggei/spookyfolio/security/advisories/new), not this public issue.
   - type: input
     id: app-version
     attributes:
       label: "Spookyfolio version and build"
-      description: "Find the version and build number in the app header or About screen."
-      placeholder: "e.g. 0.4.0 - 38"
+      description: "Find the version and build number in Settings > About. The app header displays only the version."
+      placeholder: "e.g. 0.5.2 - Build 47"
     validations:
       required: true
   - type: dropdown
@@ -40,7 +40,7 @@ body:
     id: device
     attributes:
       label: "Device and operating system"
-      description: "Android version and device model, or other platform if testing a source build."
+      description: "OS version, device model, and whether this is Android, experimental iOS device/simulator, or another source build."
     validations:
       required: true
   - type: textarea

@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/piggei/spookyfolio/security/advisories/new
+    about: Use the private vulnerability reporting form, not a public issue.
   - name: Community discussions and support
     url: https://github.com/piggei/spookyfolio/discussions
     about: Ask questions, share experiences, and discuss ideas with the community.

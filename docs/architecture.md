@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes Spookyfolio 0.5.0, including integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.5.2 development source, including post-release security hardening, including integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
 
 ## Main responsibilities
 
@@ -128,7 +128,7 @@ The optional `updateAccountBalance` flag is preserved in the serialized request.
 
 The write DTOs, REST client and management service already provide update and delete infrastructure.
 
-The main Activity feed opens session-aware EDIT and DELETE flows. Confirmed completion returns a typed result and reloads the feed. Review and DELETE preview reuse validated/original data without performing mutations. DELETE blocks Back while a mutation is pending. Other activity entry points remain read-only unless supplied a write profile and session lease.
+The main Activity feed opens session-aware EDIT and DELETE flows. Confirmed completion returns a typed result and reloads the feed. HTTP 5xx and other ambiguous UPDATE/DELETE outcomes remain distinct from success and trigger read reconciliation when returning to the feed, without resending the mutation. Review and DELETE preview reuse validated/original data without performing mutations. DELETE blocks Back while a mutation is pending. Other activity entry points remain read-only unless supplied a write profile and session lease.
 
 Edit uses the shared editor type definition both for action availability and after loading the fresh activity. Unsupported types, including LIABILITY, remain readable; DELETE is authorized independently. Direct entry into an unsupported editor is handled without an exception or a catalog request.
 
@@ -148,7 +148,7 @@ Transport timeouts, interrupted connections, unverifiable success responses, une
 
 ## Verified financial context
 
-Financial reads associate server-owned values with the observed profile identity, base currency and performance calculation method. The shared FinancialRead helper observes the profile before and after the data request, discards incompatible results and permits a bounded retry.
+Financial reads associate server-owned values with the observed profile identity, restriction state, authorizing permissions, scopes, base currency and performance calculation method. The shared FinancialRead helper observes the profile before and after the data request, discards incompatible results and permits bounded retries. The subscription-dialog presentation hint is excluded from authorization comparison; actual grants and unknown permissions remain included.
 
 MobileShell coordinates incompatible financial contexts across the shared portfolio snapshot, account catalog, Allocations and visited NG Goals. Already verified compatible responses are reused. Ordinary refreshes remain local; unvisited sections are not eagerly loaded. Context invalidation is separate from activity mutation invalidation.
 
@@ -231,9 +231,10 @@ Goals. Session, edition and request revisions prevent obsolete
 results from being published. Obsolete reads are checked
 between asynchronous stages.
 
-Shared snapshot loading and error overlays are restricted to
-section content, preserving access to subsection navigation
-after the initial snapshot has been loaded.
+Shared snapshot loading and error overlays are restricted to affected
+financial views. Settings and sign-out remain available even before the
+initial remote snapshot completes. Observed authorization changes invalidate
+incompatible retained data and request revisions.
 
 Portfolio performance remains server-calculated. The local
 Goals calculation is an allocation comparison, not a new
@@ -241,3 +242,16 @@ ROI, ROAI, PnL or FX calculation engine.
 
 See [Portfolio Goals](portfolio-goals.md) for permissions,
 financial semantics and known limitations.
+
+## Security and session boundaries
+
+Logout invalidates the session lease and removes authenticated UI before
+persistent credential cleanup completes. The store attempts two independent
+logout markers, then verifies removal of the stored credential; an unconfirmed
+cleanup blocks silent restoration when a marker survives. Simultaneous failure
+of both guards and credential deletion cannot be guaranteed to survive restart.
+
+The connection inspection result is bound to the selected address and request
+generation. HTTP remains limited to literal private/loopback IPv4 hosts; this
+is not an encrypted transport or an authenticated server identity. See
+[connection security](connection-security.md) and [native privacy](native-privacy.md).

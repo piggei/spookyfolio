@@ -231,7 +231,7 @@ Spookyfolio interacts with sensitive financial information. Users should take ap
 - Download APK files only from the official GitHub repository.
 - Prefer stable releases over experimental or development builds.
 - Verify published checksums or signing information when provided.
-- Use HTTPS for connections to remote Ghostfolio servers.
+- Use HTTPS for connections to Ghostfolio servers, including local self-hosted servers. Local HTTP is an unencrypted compatibility option; credentials and portfolio data can be intercepted or modified, including during automatic session restoration. See [connection security](docs/connection-security.md).
 - Never share authentication tokens or server credentials.
 - Do not disable Android security protections globally to install the application.
 - Disable USB or wireless debugging when it is no longer needed.
@@ -258,7 +258,7 @@ Get-FileHash .\spookyfolio.apk -Algorithm SHA256
 
 Compare the resulting checksum with the value published for that exact release asset.
 
-Spookyfolio is an independent open-source project and has not undergone a comprehensive independent security audit.
+Spookyfolio is an independent open-source project. The maintainer-directed security review is not an independent penetration test or certification. See the [security policy](SECURITY.md) for reporting and qualification boundaries.
 
 ## 8. Other platforms and distribution channels
 

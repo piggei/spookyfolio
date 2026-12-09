@@ -8,7 +8,7 @@ body:
       value: |
         Search existing issues and discussions before submitting.
         Do not include access tokens, authentication responses, private server addresses, signing keys or personal financial data in text, logs or screenshots.
-        For security vulnerabilities, contact the maintainer privately instead of posting details here.
+        Report security vulnerabilities through the [private vulnerability reporting form](https://github.com/piggei/spookyfolio/security/advisories/new), not this public issue.
   - type: markdown
     attributes:
       value: |
