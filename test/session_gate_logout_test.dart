@@ -159,8 +159,10 @@ void main() {
     expect(store.clears, 1);
     expect(lease.isValid, isFalse);
 
-    // The old shell remains mounted until clear() completes.
-    expect(find.byType(MobileShell), findsOneWidget);
+    // The authenticated navigator disappears even while clear is pending.
+    await tester.pump();
+    expect(find.byType(MobileShell), findsNothing);
+    expect(find.byType(ConnectionPage), findsNothing);
 
     store.clearFinished.complete();
     await tester.pumpAndSettle();
