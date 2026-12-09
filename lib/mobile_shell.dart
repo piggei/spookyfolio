@@ -70,7 +70,11 @@ class _MobileShellState extends State<MobileShell>
   int _financialRevision = 0;
   int _authorizationRevision = 0;
   GhostfolioProfile? _authorizationProfile;
-  bool _recoveringAuthorization = false;
+  static const _contextRetryDelays = [
+    Duration(milliseconds: 250),
+    Duration(milliseconds: 750),
+  ];
+  int _authorizationRecoveries = 0;
   int _accountsRevision = 0;
   bool _accountsRequested = false;
   late _ShellNavigation _navigation;
@@ -191,7 +195,9 @@ class _MobileShellState extends State<MobileShell>
     if (sameReadAuthorization(previous, profile)) return;
 
     final identityChanged = previous.id != profile.id;
-    final stopRecovery = identityChanged || _recoveringAuthorization;
+    final stopRecovery =
+        identityChanged ||
+        _authorizationRecoveries >= _contextRetryDelays.length;
     setState(() {
       if (!identityChanged) _authorizationProfile = profile;
       _financialProfile = null;
@@ -206,15 +212,16 @@ class _MobileShellState extends State<MobileShell>
       _goalsAccountId = null;
       _accountsFuture = null;
       _accountsRevision++;
+      // Goals must not race the recovery snapshot with another profile read.
+      _goalsRevision++;
+      _goalsData = null;
       if (stopRecovery) {
         // Do not loop indefinitely if the server alternates authorizations.
         // Leave the previous context inaccessible until an explicit retry.
         _snapshotRevision++;
         _snapshotPending = false;
-        _recoveringAuthorization = false;
-        _goalsRevision++;
+        _authorizationRecoveries = 0;
         _goalsRequested = false;
-        _goalsData = null;
         _allocationsRequested = false;
         _allocationsData = null;
         if (_navigation.section != _Section.settings) {
@@ -230,8 +237,10 @@ class _MobileShellState extends State<MobileShell>
         );
         _data.ignore();
       } else {
-        _refresh(recoveringAuthorization: true);
-        _invalidateGoals();
+        _refresh(
+          authorizationRecoveries: _authorizationRecoveries + 1,
+          delay: _contextRetryDelays[_authorizationRecoveries],
+        );
       }
     });
     if (identityChanged) {
@@ -283,8 +292,10 @@ class _MobileShellState extends State<MobileShell>
     final sessionRevision = _sessionRevision;
     final financialRevision = _financialRevision;
     final snapshotRevision = _snapshotRevision;
+    var reusableDetails = verifiedDetails;
 
     final read = await readFinancialContext(
+      retryDelays: _contextRetryDelays,
       onProfileObserved: (profile) {
         _verifyRead(
           sessionRevision,
@@ -302,10 +313,13 @@ class _MobileShellState extends State<MobileShell>
         return api.getProfile(serverUrl: serverUrl, jwt: jwt);
       },
       readData: (profile) async {
+        // A context retry must use fresh details, not the previous attempt's
+        // reusable allocation snapshot.
+        final cached = reusableDetails;
+        reusableDetails = null;
         final details =
-            verifiedDetails != null &&
-                sameFinancialContext(profile, verifiedDetails.profile)
-            ? verifiedDetails.data
+            cached != null && sameFinancialContext(profile, cached.profile)
+            ? cached.data
             : enriched
             ? await api.getAllocationDetails(
                 serverUrl: serverUrl,
@@ -320,6 +334,11 @@ class _MobileShellState extends State<MobileShell>
                 accountId: accountId,
               );
 
+        _verifyRead(
+          sessionRevision,
+          financialRevision,
+          snapshot: snapshotRevision,
+        );
         PortfolioHistory? history;
         PortfolioDisplayFailure? historyIssue;
 
@@ -358,16 +377,28 @@ class _MobileShellState extends State<MobileShell>
 
   void _refresh({
     FinancialRead<PortfolioSnapshot>? verifiedDetails,
-    bool recoveringAuthorization = false,
+    int authorizationRecoveries = 0,
+    Duration delay = Duration.zero,
   }) {
-    _recoveringAuthorization = recoveringAuthorization;
+    _authorizationRecoveries = authorizationRecoveries;
     _snapshotRevision++;
     _snapshotPending = true;
     final revision = _snapshotRevision;
     final enriched = _allocationsRequested;
 
     final session = _sessionRevision;
-    _data = _fetch(enriched: enriched, verifiedDetails: verifiedDetails);
+    _data = (() async {
+      if (delay > Duration.zero) {
+        await Future<void>.delayed(delay);
+        if (!_currentSession(session) || revision != _snapshotRevision) {
+          throw const PortfolioApiException(
+            'Financial read superseded',
+            kind: PortfolioFailureKind.readSuperseded,
+          );
+        }
+      }
+      return _fetch(enriched: enriched, verifiedDetails: verifiedDetails);
+    })();
 
     if (enriched) {
       final allocation = _data.then(
@@ -386,15 +417,18 @@ class _MobileShellState extends State<MobileShell>
         if (!_currentSession(session) || revision != _snapshotRevision) return;
         setState(() {
           _snapshotPending = false;
-          _recoveringAuthorization = false;
+          _authorizationRecoveries = 0;
           _lastSnapshot = snapshot;
           _acceptFinancialContext(snapshot.profile, source: 'snapshot');
+          if (_goalsRequested && _goalsData == null) {
+            _invalidateGoals();
+          }
         });
       },
       onError: (Object error, StackTrace trace) {
         if (revision == _snapshotRevision) {
           _snapshotPending = false;
-          _recoveringAuthorization = false;
+          _authorizationRecoveries = 0;
         }
       },
     );

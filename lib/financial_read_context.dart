@@ -32,14 +32,22 @@ class FinancialRead<T> {
 /// Reads financial data between two profile observations.
 ///
 /// This detects observable context changes, but does not provide an
-/// atomic server-side snapshot.
+/// atomic server-side snapshot. Each retry delay permits one additional
+/// read-only attempt; identity changes and other failures are not retried.
 Future<FinancialRead<T>> readFinancialContext<T>({
   required Future<GhostfolioProfile> Function() readProfile,
   required Future<T> Function(GhostfolioProfile profile) readData,
   bool Function(GhostfolioProfile, GhostfolioProfile)? sameAdditionalContext,
   void Function(GhostfolioProfile profile)? onProfileObserved,
+  List<Duration> retryDelays = const [Duration.zero],
 }) async {
-  for (var attempt = 0; attempt < 2; attempt++) {
+  for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+    if (attempt > 0) {
+      final delay = retryDelays[attempt - 1];
+      if (delay > Duration.zero) {
+        await Future<void>.delayed(delay);
+      }
+    }
     final before = await readProfile();
     onProfileObserved?.call(before);
 

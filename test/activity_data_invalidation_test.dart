@@ -31,6 +31,27 @@ class ReadProbe extends SessionPortfolio {
   final histories = <(String?, String?)>[];
   final activityAccounts = <String>[];
   Completer<PortfolioSnapshot>? delayedDetails;
+  final profileCurrencies = <String>[];
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    final profile = await super.getProfile(serverUrl: serverUrl, jwt: jwt);
+    if (profileCurrencies.isEmpty) return profile;
+    return GhostfolioProfile(
+      id: profile.id,
+      baseCurrency: profileCurrencies.removeAt(0),
+      locale: profile.locale,
+      performanceCalculationType: profile.performanceCalculationType,
+      permissions: profile.permissions,
+      scopes: profile.scopes,
+      isRestrictedView: profile.isRestrictedView,
+      portfolioTargets: profile.portfolioTargets,
+    );
+  }
+
   PortfolioSnapshot snapshot() => PortfolioSnapshot(
     holdings: [
       PortfolioHolding(
@@ -439,6 +460,27 @@ void main() {
       },
     );
   }
+  testWidgets('activity invalidation recovers from two unstable reads', (
+    tester,
+  ) async {
+    final api = ReadProbe();
+    await tester.pumpWidget(authenticatedApp(SessionStoreFixture(), api));
+    await tester.pumpAndSettle();
+    final clock = ActivityDataScope.read(
+      tester.element(find.byType(MobileShell)),
+    )!;
+    final before = api.detailsReads;
+    api.profileCurrencies.addAll(['EUR', 'USD', 'EUR', 'USD']);
+    api.units = 3;
+    clock.confirmed(ActivityEditorResult.updated);
+    await tester.pumpAndSettle();
+    expect(clock.revision, 1);
+    expect(api.detailsReads, before + 3);
+    expect(api.profileCurrencies, isEmpty);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'session replacement discards pending invalidation reads and its notifier',
     (tester) async {
