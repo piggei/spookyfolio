@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 class SavedCredentials {
   const SavedCredentials({
     required this.serverUrl,
@@ -13,13 +15,20 @@ class SavedCredentials {
 }
 
 class SessionStore {
-  SessionStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  SessionStore({FlutterSecureStorage? storage, SharedPreferencesAsync? preferences})
+    : _storage = storage ?? const FlutterSecureStorage(),
+      _preferences = preferences ?? SharedPreferencesAsync();
 
   final FlutterSecureStorage _storage;
+  final SharedPreferencesAsync _preferences;
+  static const logoutPendingKey = 'spookyfolio.logoutPending.v1';
   static const _key = 'spookyfolio.credentials.v1';
 
   Future<SavedCredentials?> read() async {
+    if (await _preferences.getBool(logoutPendingKey) == true) {
+      await clear();
+      return null;
+    }
     final value = await _storage.read(key: _key);
     if (value == null) return null;
     try {
@@ -36,10 +45,30 @@ class SessionStore {
     }
   }
 
-  Future<void> save(SavedCredentials value) => _storage.write(
-    key: _key,
-    value: jsonEncode({'url': value.serverUrl, 'token': value.securityToken}),
-  );
+  Future<void> save(SavedCredentials value) async {
+    await _storage.write(
+      key: _key,
+      value: jsonEncode({'url': value.serverUrl, 'token': value.securityToken}),
+    );
+    await _preferences.remove(logoutPendingKey);
+  }
 
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() async {
+    // Persist the intent before deleting credentials. If either operation
+    // fails, still attempt the other. Never report success with a stale token.
+    try {
+      await _preferences.setBool(logoutPendingKey, true);
+    } catch (_) {
+      await _storage.delete(key: _key);
+      if (await _storage.read(key: _key) != null) {
+        throw StateError('Credential deletion unconfirmed');
+      }
+      return;
+    }
+    await _storage.delete(key: _key);
+    if (await _storage.read(key: _key) != null) {
+      throw StateError('Credential deletion unconfirmed');
+    }
+    await _preferences.remove(logoutPendingKey);
+  }
 }
