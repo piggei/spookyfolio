@@ -44,7 +44,9 @@ void main() {
       expect(find.textContaining('42'), findsNothing);
     });
 
-    testWidgets('$variant About displays debug build information', (tester) async {
+    testWidgets('$variant About displays debug build information', (
+      tester,
+    ) async {
       configurePackage(debug: debug);
 
       await tester.pumpWidget(application(const SpookyfolioAboutPage()));
