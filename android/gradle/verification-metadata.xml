@@ -6238,5 +6238,18 @@
             <sha256 value="d7a08a99b2502f0bb68cd4e1f984f0bf69324aaa208bd0f73366c03fc3548a42" origin="Verified against Maven Central during A2 audit"/>
          </artifact>
       </component>
+      <component group="org.jetbrains.kotlin" name="kotlin-gradle-plugins-bom" version="2.2.20">
+         <artifact name="kotlin-gradle-plugins-bom-2.2.20.module">
+            <sha256 value="3fbb4575ae37c4a776aeb86d8ff93c6aa11b0cf2da75749c5320e25850b0229e" origin="Verified against Maven Central during A2 audit"/>
+         </artifact>
+         <artifact name="kotlin-gradle-plugins-bom-2.2.20.pom">
+            <sha256 value="3c6d469e915fbb3096ac4cb8c2f46c79d027c3c590e658a10688a1571eb578d8" origin="Verified against Maven Central during A2 audit"/>
+         </artifact>
+      </component>
+      <component group="org.jetbrains.kotlinx" name="kotlinx-coroutines-bom" version="1.8.0">
+         <artifact name="kotlinx-coroutines-bom-1.8.0.pom">
+            <sha256 value="1239e9dbe1397cd5971342956b2511bc3ace7b641842e4372a088dcfa8b9ad55" origin="Verified against Maven Central during A2 audit"/>
+         </artifact>
+      </component>
    </components>
 </verification-metadata>
