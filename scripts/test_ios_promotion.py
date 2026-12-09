@@ -280,11 +280,75 @@ class ArchiveTests(unittest.TestCase):
             promotion.verify_files(self.directory, kind, expected)
 
 
+    def prepare_pair(self, simulator_build="45", simulator_runner=None):
+        for kind, (name, _) in promotion.KINDS.items():
+            directory = self.directory / f"dist-ios-{kind}"
+            directory.mkdir()
+            members = self.members(
+                kind,
+                simulator_runner if kind == "simulator" else None,
+                {"CFBundleVersion": simulator_build} if kind == "simulator" else None,
+            )
+            path = self.write(members, directory / name)
+            sha = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest = {
+                "commit": "a" * 40, "version": self.version, "tag": "v" + self.version,
+                "runId": "123", "runAttempt": "2", "package": name, "sha256": sha,
+            }
+            (directory / "ios-manifest.txt").write_text(
+                "".join(f"{key}={value}\n" for key, value in manifest.items()),
+                encoding="utf-8",
+            )
+            (directory / "SHA256SUMS.txt").write_text(
+                f"{sha}  {name}\n", encoding="utf-8"
+            )
+
+    def verify_pair(self):
+        previous = Path.cwd()
+        try:
+            os.chdir(self.directory)
+            with patch.dict(os.environ, {
+                "EXPECTED_COMMIT": "a" * 40, "EXPECTED_VERSION": self.version,
+                "EXPECTED_TAG": "v" + self.version, "IOS_QUALIFICATION_RUN_ID": "123",
+                "IOS_RUN_ATTEMPT": "2",
+            }), patch.object(promotion, "emit_output"):
+                promotion.verify()
+        finally:
+            os.chdir(previous)
+
+    def test_stage_only_valid_pair(self):
+        self.prepare_pair()
+        self.verify_pair()
+        output = self.directory / "dist-ios-release"
+        self.assertEqual({p.name for p in output.iterdir()}, {
+            f"spookyfolio-{self.version}-ios-unsigned.ipa",
+            f"spookyfolio-{self.version}-ios-simulator.zip",
+            "ios-SHA256SUMS.txt", "ios-release-manifest.json",
+        })
+        for kind, (name, _) in promotion.KINDS.items():
+            suffix = "unsigned.ipa" if kind == "device" else "simulator.zip"
+            self.assertEqual(
+                (output / f"spookyfolio-{self.version}-ios-{suffix}").read_bytes(),
+                (self.directory / f"dist-ios-{kind}" / name).read_bytes(),
+            )
+
+    def test_no_staging_if_simulator_invalid(self):
+        self.prepare_pair(simulator_runner=b"not Mach-O")
+        with self.assertRaises(promotion.PromotionError):
+            self.verify_pair()
+        self.assertFalse((self.directory / "dist-ios-release").exists())
+
+    def test_no_staging_if_build_numbers_differ(self):
+        self.prepare_pair(simulator_build="46")
+        with self.assertRaises(promotion.PromotionError):
+            self.verify_pair()
+        self.assertFalse((self.directory / "dist-ios-release").exists())
+
 
 class SelectionTests(unittest.TestCase):
     def setUp(self):
         self.repo = "piggei/spookyfolio"
-        self.run = {
+        self.run_data = {
             "id": 123, "workflow_id": 456, "event": "workflow_dispatch",
             "head_branch": "main", "repository": {"full_name": self.repo},
             "head_repository": {"full_name": self.repo},
@@ -308,7 +372,7 @@ class SelectionTests(unittest.TestCase):
             if endpoint.endswith("/workflows/ios-release.yml"):
                 return {"id": 456}
             if endpoint.endswith("/runs/123"):
-                return self.run
+                return self.run_data
             for kind in promotion.KINDS:
                 if endpoint.endswith(
                     f"/runs/123/artifacts?name=spookyfolio-ios-{kind}-123-2&per_page=100"
@@ -336,7 +400,7 @@ class SelectionTests(unittest.TestCase):
         self.select()
 
     def test_reject_wrong_run_provenance(self):
-        valid = copy.deepcopy(self.run)
+        valid = copy.deepcopy(self.run_data)
         for key, value in [
             ("id", 999), ("workflow_id", 999), ("event", "push"),
             ("head_branch", "feature"), ("repository", {"full_name": "other/repo"}),
@@ -344,7 +408,7 @@ class SelectionTests(unittest.TestCase):
             ("conclusion", "failure"), ("head_sha", "bad"), ("run_attempt", 0),
         ]:
             with self.subTest(key=key):
-                self.run = dict(valid, **{key: value})
+                self.run_data = dict(valid, **{key: value})
                 with self.assertRaises(promotion.PromotionError):
                     self.select()
 
