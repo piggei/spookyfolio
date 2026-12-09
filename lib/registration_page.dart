@@ -199,8 +199,10 @@ class _RegistrationPageState extends State<RegistrationPage>
                               ),
                               label: Text(
                                 _showToken
-                                    ? AppLocalizations.of(context)!.authHideToken
-                                    : AppLocalizations.of(context)!.authShowToken,
+                                    ? AppLocalizations.of(context)!
+                                          .authHideToken
+                                    : AppLocalizations.of(context)!
+                                          .authShowToken,
                               ),
                             ),
                           ],

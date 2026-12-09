@@ -16,9 +16,7 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(
-      const CredentialPrivacy(child: SizedBox.shrink()),
-    );
+    await tester.pumpWidget(const CredentialPrivacy(child: SizedBox.shrink()));
     await tester.pump();
     expect(calls, [true]);
     await tester.pumpWidget(
