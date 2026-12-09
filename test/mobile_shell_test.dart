@@ -1408,9 +1408,17 @@ void main() {
       findsOneWidget,
     );
     await _section(tester, 'Settings');
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(api.profiles, 1);
+
+    // Settings is independent of the failed portfolio request.
     api.failProfile = false;
+    await _section(tester, 'Dashboard');
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('overview-page')), findsOneWidget);
+    await _section(tester, 'Settings');
     expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
     expect(api.profiles, 3);
   });
@@ -1588,14 +1596,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('holding-new')), findsOneWidget);
       expect(find.byKey(const ValueKey('holding-old')), findsNothing);
-      expect(api.detailSessions, [
-        'https://new.example|new',
-        'https://ghostfol.io|old',
-      ]);
-      expect(api.historySessions, [
-        'https://new.example|new',
-        'https://ghostfol.io|old',
-      ]);
+      // A late profile from a replaced session must not even start
+      // subsequent financial requests with the obsolete credentials.
+      expect(api.detailSessions, ['https://new.example|new']);
+      expect(api.historySessions, ['https://new.example|new']);
     },
   );
 

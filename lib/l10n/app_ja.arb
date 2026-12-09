@@ -24,6 +24,7 @@
   "settingsPerformance": "パフォーマンス計算方法",
   "commonNotSpecified": "未指定",
   "settingsSignOut": "ログアウト",
+  "logoutStorageFailed": "ログアウトが要求されました。保存済みの認証情報が削除されたことを確認できませんでした。続行する前に再試行してください。端末のストレージが利用できない場合、自動ログインが可能なままになることがあります。",
   "settingsThemeSaveFailed": "テーマ設定を保存できませんでした",
   "commonBack": "戻る",
   "authToken": "Ghostfolio セキュリティトークン",

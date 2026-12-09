@@ -24,6 +24,7 @@
   "settingsPerformance": "Performance method",
   "commonNotSpecified": "Not specified",
   "settingsSignOut": "Sign out",
+  "logoutStorageFailed": "Sign-out requested. Saved credentials could not be confirmed as deleted. Retry before continuing. Automatic sign-in may still be possible if device storage is unavailable.",
   "settingsThemeSaveFailed": "Could not save theme preference",
   "commonBack": "Back",
   "authToken": "Ghostfolio security token",

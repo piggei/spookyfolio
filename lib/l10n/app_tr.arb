@@ -24,6 +24,7 @@
   "settingsPerformance": "Performans hesaplama yöntemi",
   "commonNotSpecified": "Belirtilmedi",
   "settingsSignOut": "Oturumu kapat",
+  "logoutStorageFailed": "Oturum kapatma istendi. Kaydedilmiş kimlik bilgilerinin silindiği doğrulanamadı. Devam etmeden önce yeniden deneyin. Cihaz depolama alanı kullanılamıyorsa otomatik oturum açma hâlâ mümkün olabilir.",
   "settingsThemeSaveFailed": "Tema tercihi kaydedilemedi",
   "commonBack": "Geri",
   "authToken": "Ghostfolio güvenlik belirteci",

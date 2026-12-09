@@ -24,6 +24,7 @@
   "settingsPerformance": "Performance-Berechnungsmethode",
   "commonNotSpecified": "Nicht angegeben",
   "settingsSignOut": "Abmelden",
+  "logoutStorageFailed": "Abmeldung angefordert. Das Löschen der gespeicherten Zugangsdaten konnte nicht bestätigt werden. Versuche es erneut, bevor du fortfährst. Wenn der Gerätespeicher nicht verfügbar ist, kann eine automatische Anmeldung weiterhin möglich sein.",
   "settingsThemeSaveFailed": "Designeinstellung konnte nicht gespeichert werden",
   "commonBack": "Zurück",
   "authToken": "Ghostfolio-Sicherheitstoken",

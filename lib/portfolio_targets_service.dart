@@ -43,6 +43,7 @@ class PortfolioTargetsService {
     required String jwt,
     String? accountId,
     void Function()? ensureCurrent,
+    void Function(GhostfolioProfile profile)? onProfileObserved,
   }) => readFinancialContext(
     readProfile: () async {
       ensureCurrent?.call();
@@ -51,6 +52,7 @@ class PortfolioTargetsService {
       return profile;
     },
     sameAdditionalContext: sameTargetsContext,
+    onProfileObserved: onProfileObserved,
     readData: (profile) async {
       ensureCurrent?.call();
 

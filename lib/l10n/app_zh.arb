@@ -24,6 +24,7 @@
   "settingsPerformance": "业绩计算方法",
   "commonNotSpecified": "未指定",
   "settingsSignOut": "退出登录",
+  "logoutStorageFailed": "已请求退出登录。无法确认已删除保存的凭据。请重试后再继续。如果设备存储不可用，仍有可能自动登录。",
   "settingsThemeSaveFailed": "无法保存主题偏好设置",
   "commonBack": "返回",
   "authToken": "Ghostfolio 安全令牌",
