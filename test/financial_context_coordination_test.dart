@@ -18,6 +18,8 @@ const accountId = '11111111-2222-4333-8444-555555555555';
 class ContextApi extends PortfolioClient {
   String currency = 'EUR', method = 'ROAI';
   bool historyFailure = false;
+  bool detailsFailure = false;
+  bool restricted = true;
   int get portfolioValue => currency == 'USD'
       ? 2000
       : currency == 'GBP'
@@ -45,6 +47,7 @@ class ContextApi extends PortfolioClient {
       id: jwt,
       baseCurrency: currency,
       performanceCalculationType: method,
+      isRestrictedView: restricted,
     );
   }
 
@@ -65,6 +68,7 @@ class ContextApi extends PortfolioClient {
     required String jwt,
   }) async {
     details++;
+    if (detailsFailure) throw const PortfolioApiException('Details unavailable');
     return snapshot();
   }
 
@@ -86,6 +90,7 @@ class ContextApi extends PortfolioClient {
     bool withMarkets = true,
   }) async {
     allocations++;
+    if (detailsFailure) throw const PortfolioApiException('Details unavailable');
     filters.add(accountId);
     return pendingAllocation?.future ?? snapshot();
   }
@@ -234,6 +239,48 @@ Future<void> visitGroups(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('observed restriction discards visited pages even if reload fails', (
+    tester,
+  ) async {
+    final api = ContextApi()..restricted = false;
+    await mount(tester, api);
+    await destination(tester, 'holdings');
+    expect(find.text('ETF fund'), findsOneWidget);
+    await destination(tester, 'accounts');
+    expect(find.text('Brokerage'), findsOneWidget);
+    await destination(tester, 'overview');
+
+    api.restricted = true;
+    api.detailsFailure = true;
+    await refresh(tester, 'overview');
+
+    expect(find.text('ETF fund', skipOffstage: false), findsNothing);
+    expect(find.text('Brokerage', skipOffstage: false), findsNothing);
+    expect(find.byType(AccountsPage, skipOffstage: false), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await section(tester, 'settings');
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+  });
+
+  testWidgets('restriction invalidates an already open account selector', (
+    tester,
+  ) async {
+    final api = ContextApi()..restricted = false;
+    await mount(tester, api);
+    await tester.tap(find.byTooltip('Select account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Brokerage'), findsOneWidget);
+    // Rebuild the shell read via its existing pull-to-refresh callback
+    // while the selector is still open.
+    api.restricted = true;
+    api.detailsFailure = true;
+    await refresh(tester, 'overview');
+    expect(find.text('Brokerage', skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final source in [
     'accounts',
     'allocations',
