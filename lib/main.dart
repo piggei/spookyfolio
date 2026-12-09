@@ -21,6 +21,7 @@ import 'auth_client.dart';
 import 'login_page.dart';
 import 'registration_page.dart';
 import 'session_store.dart';
+import 'credential_privacy.dart';
 
 void main() {
   runApp(const SpookyfolioApp());
@@ -495,7 +496,8 @@ class _SessionGateState extends State<SessionGate> {
       );
     }
     if (_serverUrl != null && _registering) {
-      return RegistrationPage(
+      return CredentialPrivacy(
+        child: RegistrationPage(
         serverUrl: _serverUrl!,
         saveCredentials: _store.save,
         onBack: () => setState(() => _registering = false),
@@ -509,10 +511,12 @@ class _SessionGateState extends State<SessionGate> {
             _registering = false;
           });
         },
+        ),
       );
     }
     if (_serverUrl != null) {
-      return LoginPage(
+      return CredentialPrivacy(
+        child: LoginPage(
         serverUrl: _serverUrl!,
         edition: _edition ?? 'Ghostfolio',
         onRegister: _serverUrl == 'https://ghostfol.io'
@@ -534,6 +538,7 @@ class _SessionGateState extends State<SessionGate> {
             _jwt = jwt;
           });
         },
+        ),
       );
     }
     return ConnectionPage(

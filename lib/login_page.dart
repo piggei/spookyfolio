@@ -33,12 +33,25 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
   final _token = TextEditingController();
   bool _busy = false;
   bool _show = false;
   LocalizedRequestFailure? _error;
   bool _missingToken = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _show) {
+      setState(() => _show = false);
+    }
+  }
 
   Future<void> _signIn() async {
     if (_busy) return;
@@ -78,6 +91,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _token.dispose();
     super.dispose();
   }
