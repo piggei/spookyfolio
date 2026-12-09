@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -64,7 +65,11 @@ class SpookyfolioAboutPage extends StatelessWidget {
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snapshot) => Text(
                   snapshot.hasData
-                      ? 'v${snapshot.data!.version} - ${AppLocalizations.of(context)!.aboutBuild(snapshot.data!.buildNumber)}${snapshot.data!.packageName.endsWith('.debug') ? ' (Debug)' : ''}'
+                      ? 'v${snapshot.data!.version} - ${AppLocalizations.of(context)!.aboutBuild(snapshot.data!.buildNumber)}${kDebugMode
+                            ? ' (Debug)'
+                            : kProfileMode
+                            ? ' (Profile)'
+                            : ''}'
                       : AppLocalizations.of(context)!.aboutVersionUnavailable,
                   textAlign: TextAlign.center,
                 ),

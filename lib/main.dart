@@ -21,6 +21,7 @@ import 'auth_client.dart';
 import 'login_page.dart';
 import 'registration_page.dart';
 import 'session_store.dart';
+import 'credential_privacy.dart';
 
 void main() {
   runApp(const SpookyfolioApp());
@@ -495,45 +496,49 @@ class _SessionGateState extends State<SessionGate> {
       );
     }
     if (_serverUrl != null && _registering) {
-      return RegistrationPage(
-        serverUrl: _serverUrl!,
-        saveCredentials: _store.save,
-        onBack: () => setState(() => _registering = false),
-        onRegistered: (token, jwt) async {
-          // RegistrationPage has already saved (or disclosed) the token.
-          if (!mounted) return;
-          setState(() {
-            _sessionLease?.invalidate();
-            _sessionLease = ActivitySessionLease();
-            _jwt = jwt;
-            _registering = false;
-          });
-        },
+      return CredentialPrivacy(
+        child: RegistrationPage(
+          serverUrl: _serverUrl!,
+          saveCredentials: _store.save,
+          onBack: () => setState(() => _registering = false),
+          onRegistered: (token, jwt) async {
+            // RegistrationPage has already saved (or disclosed) the token.
+            if (!mounted) return;
+            setState(() {
+              _sessionLease?.invalidate();
+              _sessionLease = ActivitySessionLease();
+              _jwt = jwt;
+              _registering = false;
+            });
+          },
+        ),
       );
     }
     if (_serverUrl != null) {
-      return LoginPage(
-        serverUrl: _serverUrl!,
-        edition: _edition ?? 'Ghostfolio',
-        onRegister: _serverUrl == 'https://ghostfol.io'
-            ? () => setState(() => _registering = true)
-            : null,
-        onBack: () => setState(() {
-          _serverUrl = null;
-          _edition = null;
-          _isGhostfolioNg = false;
-        }),
-        onAuthenticated: (token, jwt) async {
-          await _store.save(
-            SavedCredentials(serverUrl: _serverUrl!, securityToken: token),
-          );
-          if (!mounted) return;
-          setState(() {
-            _sessionLease?.invalidate();
-            _sessionLease = ActivitySessionLease();
-            _jwt = jwt;
-          });
-        },
+      return CredentialPrivacy(
+        child: LoginPage(
+          serverUrl: _serverUrl!,
+          edition: _edition ?? 'Ghostfolio',
+          onRegister: _serverUrl == 'https://ghostfol.io'
+              ? () => setState(() => _registering = true)
+              : null,
+          onBack: () => setState(() {
+            _serverUrl = null;
+            _edition = null;
+            _isGhostfolioNg = false;
+          }),
+          onAuthenticated: (token, jwt) async {
+            await _store.save(
+              SavedCredentials(serverUrl: _serverUrl!, securityToken: token),
+            );
+            if (!mounted) return;
+            setState(() {
+              _sessionLease?.invalidate();
+              _sessionLease = ActivitySessionLease();
+              _jwt = jwt;
+            });
+          },
+        ),
       );
     }
     return ConnectionPage(

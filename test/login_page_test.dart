@@ -4,6 +4,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/login_page.dart';
 
 void main() {
+  testWidgets('revealed login token is obscured when app loses focus', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: LoginPage(
+          serverUrl: 'https://example.test',
+          edition: 'Ghostfolio',
+          onAuthenticated: (_, _) async {},
+        ),
+      ),
+    );
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'test-token');
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).obscureText, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+    expect(tester.widget<TextField>(field).controller!.text, 'test-token');
+  });
+
   testWidgets('Sign in submits security token and JWT', (tester) async {
     String? submittedToken;
     String? capturedToken;

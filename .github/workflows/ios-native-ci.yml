@@ -1,0 +1,62 @@
+name: iOS Native CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'lib/credential_privacy.dart'
+      - 'lib/about_page.dart'
+      - 'scripts/check-native-privacy.py'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-native-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Unsigned iOS native build
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate native privacy configuration
+        run: |
+          python3 scripts/check-native-privacy.py
+          plutil -lint ios/Runner.xcodeproj/project.pbxproj
+          plutil -lint ios/Runner/Info.plist
+          for file in ios/Runner/*.lproj/InfoPlist.strings; do
+            plutil -lint "$file"
+          done
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Compile simulator debug application
+        run: flutter build ios --simulator --debug --no-pub
+
+      - name: Verify simulator bundle localization
+        run: python3 scripts/check-native-privacy.py --ios-app build/ios/iphonesimulator/Runner.app
+
+      - name: Compile unsigned device release application
+        run: flutter build ios --release --no-codesign --no-pub
+
+      - name: Verify device bundle localization
+        run: python3 scripts/check-native-privacy.py --ios-app build/ios/iphoneos/Runner.app

@@ -9,6 +9,7 @@ void main() {
   testWidgets(
     'registration saves credentials once and confirms the token before entering app',
     (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       var requests = 0;
       var saves = 0;
       SavedCredentials? stored;
@@ -50,7 +51,19 @@ void main() {
       expect(stored?.serverUrl, 'https://ghostfol.io');
       expect(find.text('secret-token'), findsOneWidget);
       expect(finalToken, isNull);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('secret-token'), findsNothing);
+      await tester.tap(find.byIcon(Icons.visibility));
+      await tester.pumpAndSettle();
+      expect(find.text('secret-token'), findsOneWidget);
+      expect(requests, 1);
+      expect(saves, 1);
 
+      await tester.ensureVisible(find.text('I have saved my security token'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('I have saved my security token'));
       await tester.pumpAndSettle();
       final continueButton = find.widgetWithText(

@@ -30,12 +30,33 @@ class RegistrationPage extends StatefulWidget {
   State<RegistrationPage> createState() => _RegistrationPageState();
 }
 
-class _RegistrationPageState extends State<RegistrationPage> {
+class _RegistrationPageState extends State<RegistrationPage>
+    with WidgetsBindingObserver {
   bool _busy = false;
   bool _acknowledged = false;
   RegistrationResult? _created;
   LocalizedRequestFailure? _error;
   bool _stored = false;
+  bool _showToken = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _showToken) {
+      setState(() => _showToken = false);
+    }
+  }
 
   Future<void> _create() async {
     if (_busy || _created != null) return;
@@ -161,9 +182,30 @@ class _RegistrationPageState extends State<RegistrationPage> {
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: SelectableText(
-                          created.securityToken,
-                          textAlign: TextAlign.center,
+                        child: Column(
+                          children: [
+                            if (_showToken)
+                              SelectableText(
+                                created.securityToken,
+                                textAlign: TextAlign.center,
+                              ),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _showToken = !_showToken),
+                              icon: Icon(
+                                _showToken
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                              ),
+                              label: Text(
+                                _showToken
+                                    ? AppLocalizations.of(context)!
+                                          .authHideToken
+                                    : AppLocalizations.of(context)!
+                                          .authShowToken,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
