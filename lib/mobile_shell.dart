@@ -69,6 +69,8 @@ class _MobileShellState extends State<MobileShell>
   GhostfolioProfile? _financialProfile;
   int _financialRevision = 0;
   int _authorizationRevision = 0;
+  GhostfolioProfile? _authorizationProfile;
+  bool _recoveringAuthorization = false;
   int _accountsRevision = 0;
   bool _accountsRequested = false;
   late _ShellNavigation _navigation;
@@ -120,6 +122,7 @@ class _MobileShellState extends State<MobileShell>
       _accountsRequested = false;
       _lastSnapshot = null;
       _financialProfile = null;
+      _authorizationProfile = null;
       _financialRevision++;
       _accountsRevision++;
       _sessionRevision++;
@@ -176,15 +179,18 @@ class _MobileShellState extends State<MobileShell>
   // request that discovered it subsequently fails.
   void _observeAuthorization(GhostfolioProfile profile, int session, int financial) {
     _verifyRead(session, financial);
-    final previous = _financialProfile;
+    final previous = _authorizationProfile;
     if (previous == null) {
-      _financialProfile = profile;
+      _authorizationProfile = profile;
       return;
     }
     if (sameReadAuthorization(previous, profile)) return;
 
+    final identityChanged = previous.id != profile.id;
+    final stopRecovery = identityChanged || _recoveringAuthorization;
     setState(() {
-      _financialProfile = profile;
+      if (!identityChanged) _authorizationProfile = profile;
+      _financialProfile = null;
       _authorizationRevision++;
       _financialRevision++;
       _lastSnapshot = null;
@@ -196,9 +202,41 @@ class _MobileShellState extends State<MobileShell>
       _goalsAccountId = null;
       _accountsFuture = null;
       _accountsRevision++;
-      _refresh();
-      _invalidateGoals();
+      if (stopRecovery) {
+        // Do not loop indefinitely if the server alternates authorizations.
+        // Leave the previous context inaccessible until an explicit retry.
+        _snapshotRevision++;
+        _snapshotPending = false;
+        _recoveringAuthorization = false;
+        _goalsRevision++;
+        _goalsRequested = false;
+        _goalsData = null;
+        _allocationsRequested = false;
+        _allocationsData = null;
+        if (_navigation.section != _Section.settings) {
+          _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+        }
+        _data = Future<_Snapshot>.error(
+          PortfolioApiException(
+            'Financial context changed during loading. Refresh and try again.',
+            kind: identityChanged
+                ? PortfolioFailureKind.identityChanged
+                : PortfolioFailureKind.contextChanged,
+          ),
+        );
+        _data.ignore();
+      } else {
+        _refresh(recoveringAuthorization: true);
+        _invalidateGoals();
+      }
     });
+    if (identityChanged) {
+      widget.onSignOut().ignore();
+      throw const PortfolioApiException(
+        'Financial read identity changed',
+        kind: PortfolioFailureKind.identityChanged,
+      );
+    }
     final revision = _authorizationRevision;
     final shellRoute = ModalRoute.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -308,7 +346,11 @@ class _MobileShellState extends State<MobileShell>
     );
   }
 
-  void _refresh({FinancialRead<PortfolioSnapshot>? verifiedDetails}) {
+  void _refresh({
+    FinancialRead<PortfolioSnapshot>? verifiedDetails,
+    bool recoveringAuthorization = false,
+  }) {
+    _recoveringAuthorization = recoveringAuthorization;
     _snapshotRevision++;
     _snapshotPending = true;
     final revision = _snapshotRevision;
@@ -334,12 +376,16 @@ class _MobileShellState extends State<MobileShell>
         if (!_currentSession(session) || revision != _snapshotRevision) return;
         setState(() {
           _snapshotPending = false;
+          _recoveringAuthorization = false;
           _lastSnapshot = snapshot;
           _acceptFinancialContext(snapshot.profile, source: 'snapshot');
         });
       },
       onError: (Object error, StackTrace trace) {
-        if (revision == _snapshotRevision) _snapshotPending = false;
+        if (revision == _snapshotRevision) {
+          _snapshotPending = false;
+          _recoveringAuthorization = false;
+        }
       },
     );
   }
@@ -859,9 +905,16 @@ class _MobileShellState extends State<MobileShell>
 
     final session = _sessionRevision;
     final financialRevision = _financialRevision;
-    final request = readFinancialContext(
+    late final Future<FinancialRead<PortfolioAccountsCatalog>> request;
+    request = readFinancialContext(
       onProfileObserved: (profile) {
         _verifyRead(session, financialRevision);
+        if (!identical(request, _accountsFuture)) {
+          throw const PortfolioApiException(
+            'Financial read superseded',
+            kind: PortfolioFailureKind.readSuperseded,
+          );
+        }
         _observeAuthorization(profile, session, financialRevision);
       },
       readProfile: () {
@@ -883,8 +936,9 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<void> _openAccountSelector() async {
-    if (!mounted) return;
+    if (!mounted || !(widget.sessionLease?.isValid ?? true)) return;
     final sessionRevision = _sessionRevision;
+    final authorizationRevision = _authorizationRevision;
     _accountsFuture ??= _reloadAccountsCatalog();
     await showModalBottomSheet<void>(
       context: context,
@@ -898,6 +952,9 @@ class _MobileShellState extends State<MobileShell>
             child: FutureBuilder<FinancialRead<PortfolioAccountsCatalog>>(
               future: _accountsFuture,
               builder: (sheetContext, snapshot) {
+                if (authorizationRevision != _authorizationRevision) {
+                  return const SizedBox.shrink();
+                }
                 if (!snapshot.hasData) {
                   if (snapshot.hasError) {
                     return Padding(
@@ -950,6 +1007,7 @@ class _MobileShellState extends State<MobileShell>
                         null,
                         sheetContext,
                         sessionRevision,
+                        authorizationRevision,
                       ),
                     ),
                     for (final account in accounts)
@@ -972,6 +1030,7 @@ class _MobileShellState extends State<MobileShell>
                           account.name,
                           sheetContext,
                           sessionRevision,
+                          authorizationRevision,
                         ),
                       ),
                   ],
@@ -1007,9 +1066,12 @@ class _MobileShellState extends State<MobileShell>
     String? name,
     BuildContext sheetContext,
     int sessionRevision,
+    int authorizationRevision,
   ) {
     Navigator.of(sheetContext).pop();
-    if (!mounted || sessionRevision != _sessionRevision || id == _accountId) {
+    if (!_currentSession(sessionRevision) ||
+        authorizationRevision != _authorizationRevision ||
+        id == _accountId) {
       return;
     }
     setState(() {
