@@ -1,0 +1,175 @@
+name: Android Native CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'scripts/check-gradle-verification.py'
+      - 'scripts/test_gradle_verification.py'
+      - 'scripts/check-native-privacy.py'
+      - 'scripts/audit-android-classpath.init.gradle'
+      - '.github/workflows/android-native-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualify:
+    name: Disposable-key Android release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Validate dependency verification and privacy policy
+        run: |
+          python3 scripts/check-gradle-verification.py
+          python3 scripts/test_gradle_verification.py -v
+          python3 scripts/check-native-privacy.py
+
+      - name: Validate Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Set up Java
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Ensure Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$ANDROID_HOME"
+          sdkmanager --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;28.2.13676358"
+          test -x "$SDK_ROOT/build-tools/36.0.0/apksigner"
+          test -x "$SDK_ROOT/build-tools/36.0.0/zipalign"
+
+      - name: Install locked dependencies and generate localizations
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter gen-l10n
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' \
+            "$ANDROID_HOME" "$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")" \
+            > android/local.properties
+
+      - name: Verify actual build-time pins under strict verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            cd android
+            ./gradlew --no-daemon --no-parallel --max-workers=1 \
+              --no-configuration-cache --console=plain \
+              --dependency-verification=strict \
+              -Dorg.gradle.jvmargs=-Xmx3g \
+              "-Dsf.audit.androidDir=$PWD" \
+              --init-script ../scripts/audit-android-classpath.init.gradle \
+              :app:sfAuditRuntime
+          ) | tee "$RUNNER_TEMP/android-classpath.log"
+          python3 - "$RUNNER_TEMP/android-classpath.log" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle.kts").read_text()
+          match = re.search(r"resolutionStrategy\.force\((.*?)\n\s*\)", settings, re.S)
+          assert match, "Missing classpath pins"
+          pins = set(re.findall(r'"([^"]+)"', match.group(1)))
+          assert len(pins) == 7, "Unexpected pin list"
+          graph = set()
+          runtime = set()
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              if not line.startswith("SF_AUDIT\t"):
+                  continue
+              _, kind, scope, value = line.split("\t", 3)
+              assert kind not in {"UNRESOLVED", "MISSING"}, line
+              if kind == "GAV":
+                  if scope == "android:settings":
+                      graph.add(value)
+                  elif scope == "android::app:releaseRuntimeClasspath":
+                      runtime.add(value)
+          assert graph and runtime, "Missing dependency graph"
+          for pin in sorted(pins):
+              selected = {c for c in graph if c.rsplit(":", 1)[0] == pin.rsplit(":", 1)[0]}
+              assert selected == {pin}, (pin, selected)
+              print("Verified build-only pin:", pin)
+          print("Actual settings coordinates:", len(graph))
+          print("Actual runtime coordinates:", len(runtime))
+          PY
+
+      - name: Build and verify with disposable signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d "$RUNNER_TEMP/android-qualification.XXXXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+
+          # No repository/environment signing secrets or counter allocation.
+          unset SPOOKYFOLIO_KEYSTORE_BASE64
+          export SPOOKYFOLIO_KEYSTORE_PATH="$tmp/qualification.p12"
+          export SPOOKYFOLIO_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export SPOOKYFOLIO_KEY_ALIAS=qualification
+          export SPOOKYFOLIO_KEY_PASSWORD="$SPOOKYFOLIO_KEYSTORE_PASSWORD"
+
+          keytool -genkeypair -storetype PKCS12 \
+            -keystore "$SPOOKYFOLIO_KEYSTORE_PATH" \
+            -storepass:env SPOOKYFOLIO_KEYSTORE_PASSWORD \
+            -keypass:env SPOOKYFOLIO_KEY_PASSWORD \
+            -alias "$SPOOKYFOLIO_KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 30 \
+            -dname "CN=Spookyfolio CI Disposable Qualification" -noprompt
+
+          export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process -Dorg.gradle.dependency.verification=strict"
+          flutter build apk --release --no-pub \
+            --target-platform android-arm,android-arm64,android-x64 \
+            --build-number=39
+
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -s "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" \
+            | tee "$tmp/signature.txt"
+          expected=$(keytool -exportcert \
+            -keystore "$SPOOKYFOLIO_KEYSTORE_PATH" \
+            -storepass:env SPOOKYFOLIO_KEYSTORE_PASSWORD \
+            -alias "$SPOOKYFOLIO_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$tmp/signature.txt"
+          unzip -tq "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > "$tmp/badging.txt"
+          grep -E '^package:|^native-code:' "$tmp/badging.txt"
+          grep -F "package: name='io.github.piggei.spookyfolio' versionCode='39'" "$tmp/badging.txt"
+          unzip -Z1 "$apk" > "$tmp/entries.txt"
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            grep -Fx "lib/$abi/libapp.so" "$tmp/entries.txt"
+            grep -Fx "lib/$abi/libflutter.so" "$tmp/entries.txt"
+          done
+          sha256sum "$apk"
+          python3 scripts/check-gradle-verification.py
+          echo "Qualified source: $(git rev-parse HEAD)"
+          echo "Disposable-key release qualification passed; no APK uploaded or published."
+          rm -f "$apk"
