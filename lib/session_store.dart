@@ -14,6 +14,11 @@ class SavedCredentials {
   final String securityToken;
 }
 
+/// Credential cleanup or its durable guard could not be confirmed.
+class LogoutPendingException implements Exception {
+  const LogoutPendingException();
+}
+
 class SessionStore {
   SessionStore({FlutterSecureStorage? storage, SharedPreferencesAsync? preferences})
     : _storage = storage ?? const FlutterSecureStorage(),
@@ -25,9 +30,14 @@ class SessionStore {
   static const _key = 'spookyfolio.credentials.v1';
 
   Future<SavedCredentials?> read() async {
-    if (await _preferences.getBool(logoutPendingKey) == true) {
-      await clear();
-      return null;
+    try {
+      if (await _preferences.getBool(logoutPendingKey) == true) {
+        await clear();
+        return null;
+      }
+    } catch (_) {
+      // If the guard cannot be read, do not attempt automatic authentication.
+      throw const LogoutPendingException();
     }
     final value = await _storage.read(key: _key);
     if (value == null) return null;
