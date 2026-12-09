@@ -296,14 +296,14 @@ void main() {
                     headers: {'content-type': 'text/html'},
                   )
                 : http.Response(
-              jsonEncode({
-                'id': operation == 'create'
-                    ? 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'
-                    : operationId,
-              }),
-              200,
-              headers: {'content-type': 'application/json'},
-            ),
+                    jsonEncode({
+                      'id': operation == 'create'
+                          ? 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+                          : operationId,
+                    }),
+                    200,
+                    headers: {'content-type': 'application/json'},
+                  ),
           );
           await tester.pumpAndSettle();
           if (uncertain) {
@@ -313,7 +313,10 @@ void main() {
               ),
               findsOneWidget,
             );
-            expect(find.byKey(ValueKey('activity-$operation-done')), findsNothing);
+            expect(
+              find.byKey(ValueKey('activity-$operation-done')),
+              findsNothing,
+            );
             expect(find.byKey(ValueKey(saveKey)), findsNothing);
             expect(clock.revision, 0);
           }

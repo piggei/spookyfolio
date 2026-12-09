@@ -82,12 +82,15 @@ void main() {
           );
         }),
       );
-      expect(await client.send(
-        serverUrl: 'https://example.test',
-        jwt: 'jwt',
-        method: method,
-        path: '/api/v1/test',
-      ), {'revision': 4});
+      expect(
+        await client.send(
+          serverUrl: 'https://example.test',
+          jwt: 'jwt',
+          method: method,
+          path: '/api/v1/test',
+        ),
+        {'revision': 4},
+      );
       expect(calls, 1);
     });
   }

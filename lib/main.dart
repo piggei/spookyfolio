@@ -126,7 +126,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
   void _continue() {
     final address = _verifiedAddress;
     final server = _server;
-    if (_loading || address == null || server == null ||
+    if (_loading ||
+        address == null ||
+        server == null ||
         address != _selectedAddress) {
       return;
     }
@@ -169,7 +171,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
 
     try {
       final result = await widget.inspect(address);
-      if (!mounted || generation != _inspectionGeneration ||
+      if (!mounted ||
+          generation != _inspectionGeneration ||
           address != _selectedAddress) {
         return;
       }
@@ -178,7 +181,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
         _verifiedAddress = address;
       });
     } catch (error) {
-      if (!mounted || generation != _inspectionGeneration ||
+      if (!mounted ||
+          generation != _inspectionGeneration ||
           address != _selectedAddress) {
         return;
       }

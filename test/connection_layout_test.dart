@@ -294,16 +294,18 @@ void main() {
       final continued = <String>[];
       const a = 'https://first.example.test';
       const b = 'https://second.example.test';
-      await tester.pumpWidget(_connectionApp(
-        controller,
-        ConnectionPage(
-          inspect: (address) {
-            inspected.add(address);
-            return address == a ? first.future : second.future;
-          },
-          onConnected: (address, info) => continued.add(address),
+      await tester.pumpWidget(
+        _connectionApp(
+          controller,
+          ConnectionPage(
+            inspect: (address) {
+              inspected.add(address);
+              return address == a ? first.future : second.future;
+            },
+            onConnected: (address, info) => continued.add(address),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await _enterServer(tester, a);
       final check = find.byKey(const ValueKey('connection-check'));
