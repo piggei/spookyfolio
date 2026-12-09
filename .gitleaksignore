@@ -1,0 +1,3 @@
+# False positive: public preference key name, not a credential.
+# Limit the exception to the exact historical commit, path, rule and line.
+591ee0aa27a7538e2c73b9a8d239d14ea1e5ed37:lib/session_store.dart:generic-api-key:24
