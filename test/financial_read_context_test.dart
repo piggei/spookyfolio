@@ -13,6 +13,54 @@ GhostfolioProfile profile(
 );
 
 void main() {
+  test('authorization comparison ignores ordering and duplicates', () {
+    const first = GhostfolioProfile(
+      id: 'user', isRestrictedView: false,
+      permissions: ['read', 'write'], scopes: ['account:read', 'portfolio:read:values'],
+    );
+    const second = GhostfolioProfile(
+      id: 'user', isRestrictedView: false,
+      permissions: ['write', 'read', 'read'], scopes: ['portfolio:read:values', 'account:read'],
+    );
+    expect(sameReadAuthorization(first, second), isTrue);
+    expect(sameFinancialContext(first, second), isTrue);
+  });
+
+  test('restriction or permission change discards previous read', () async {
+    const full = GhostfolioProfile(
+      id: 'user', baseCurrency: 'EUR', isRestrictedView: false,
+      scopes: ['portfolio:read:values'], permissions: ['createActivity'],
+    );
+    const restricted = GhostfolioProfile(
+      id: 'user', baseCurrency: 'EUR', isRestrictedView: true,
+    );
+    var calls = 0;
+    var reads = 0;
+    final observed = <GhostfolioProfile>[];
+    final result = await readFinancialContext<int>(
+      readProfile: () async => calls++ == 0 ? full : restricted,
+      onProfileObserved: observed.add,
+      readData: (_) async => ++reads,
+    );
+    expect(result.data, 2);
+    expect(result.profile, same(restricted));
+    expect(observed, [full, restricted, restricted, restricted]);
+  });
+
+  test('profile observation survives subsequent data failure', () async {
+    final observed = <GhostfolioProfile>[];
+    final restricted = profile('EUR');
+    await expectLater(
+      readFinancialContext<int>(
+        readProfile: () async => restricted,
+        onProfileObserved: observed.add,
+        readData: (_) async => throw const PortfolioApiException('Offline'),
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+    expect(observed, [restricted]);
+  });
+
   test('stable context associates data with verified currency', () async {
     var profiles = 0;
     var reads = 0;
