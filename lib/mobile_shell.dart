@@ -586,11 +586,13 @@ class _MobileShellState extends State<MobileShell>
                   ? snapshot.requireData
                   : _lastSnapshot;
 
-              if (loading && displayData == null) {
+              if (loading && displayData == null &&
+                  _navigation.section != _Section.settings) {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              if (snapshot.hasError && displayData == null) {
+              if (snapshot.hasError && displayData == null &&
+                  _navigation.section != _Section.settings) {
                 final message = PortfolioDisplayFailure.from(snapshot.error)
                     .message(AppLocalizations.of(context)!);
 
@@ -616,9 +618,10 @@ class _MobileShellState extends State<MobileShell>
                 );
               }
 
-              final data = displayData!;
+              final data = displayData;
 
               final showContentOverlay =
+                  _navigation.section != _Section.settings &&
                   _navigation.destination != _Destination.goals &&
                   ((loading && !identical(_gestureSnapshot, _data)) ||
                       snapshot.hasError);
@@ -675,10 +678,14 @@ class _MobileShellState extends State<MobileShell>
                                   : null,
                               onChanged: (index) =>
                                   _selectSubsection(section, index),
-                              pageBuilder: (destination) => switch (destination) {
-                                _Destination.overview => _overview(data),
+                              pageBuilder: (destination) {
+                                if (data == null && section != _Section.settings) {
+                                  return const SizedBox.shrink();
+                                }
+                                return switch (destination) {
+                                _Destination.overview => _overview(data!),
                                 _Destination.investedEarned => _investedEarned(
-                                  data,
+                                  data!,
                                 ),
                                 _Destination.allocations =>
                                   AllocationsPage.verified(
@@ -706,11 +713,11 @@ class _MobileShellState extends State<MobileShell>
                                     _goalsData,
                                   ),
                                 ),
-                                _Destination.holdings => _holdings(data),
+                                _Destination.holdings => _holdings(data!),
                                 _Destination.accounts => AccountsPage(
                                   serverUrl: widget.serverUrl,
                                   jwt: widget.jwt,
-                                  baseCurrency: data.profile.baseCurrency ?? '',
+                                  baseCurrency: data!.profile.baseCurrency ?? '',
                                   client: widget.client,
                                   embedded: true,
                                   profile: data.profile,
@@ -743,6 +750,7 @@ class _MobileShellState extends State<MobileShell>
                                 _Destination.preferences => _settings(data),
                                 _Destination.about =>
                                   const SpookyfolioAboutPage(embedded: true),
+                                };
                               },
                             ),
                         ],
@@ -1190,7 +1198,7 @@ class _MobileShellState extends State<MobileShell>
     onRefresh: _refreshPortfolioFromGesture,
   );
 
-  Widget _settings(_Snapshot data) => ListView(
+  Widget _settings(_Snapshot? data) => ListView(
     key: const ValueKey('settings-page'),
     padding: const EdgeInsets.all(20),
     children: [
@@ -1252,14 +1260,14 @@ class _MobileShellState extends State<MobileShell>
       ListTile(
         title: Text(AppLocalizations.of(context)!.settingsBaseCurrency),
         subtitle: Text(
-          data.profile.baseCurrency ??
+          data?.profile.baseCurrency ??
               AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
       ListTile(
         title: Text(AppLocalizations.of(context)!.settingsPerformance),
         subtitle: Text(
-          data.profile.performanceCalculationType ??
+          data?.profile.performanceCalculationType ??
               AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
