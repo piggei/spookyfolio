@@ -273,7 +273,9 @@ void main() {
     expect(api.profiles, 6);
     expect(api.details, 3);
     expect(
-      find.text('Financial context changed during loading. Refresh and try again.'),
+      find.text(
+        'Financial context changed during loading. Refresh and try again.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Retry'), findsOneWidget);
