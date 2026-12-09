@@ -68,6 +68,7 @@ class _MobileShellState extends State<MobileShell>
   int _sessionRevision = 0;
   GhostfolioProfile? _financialProfile;
   int _financialRevision = 0;
+  int _authorizationRevision = 0;
   int _accountsRevision = 0;
   bool _accountsRequested = false;
   late _ShellNavigation _navigation;
@@ -171,6 +172,45 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
+  // An observed authorization change is a cache boundary, even if the
+  // request that discovered it subsequently fails.
+  void _observeAuthorization(GhostfolioProfile profile, int session, int financial) {
+    _verifyRead(session, financial);
+    final previous = _financialProfile;
+    if (previous == null) {
+      _financialProfile = profile;
+      return;
+    }
+    if (sameReadAuthorization(previous, profile)) return;
+
+    setState(() {
+      _financialProfile = profile;
+      _authorizationRevision++;
+      _financialRevision++;
+      _lastSnapshot = null;
+      _gestureSnapshot = null;
+      _gestureAllocations = null;
+      _gestureGoals = null;
+      _accountId = null;
+      _accountName = null;
+      _goalsAccountId = null;
+      _accountsFuture = null;
+      _accountsRevision++;
+      _refresh();
+      _invalidateGoals();
+    });
+    final revision = _authorizationRevision;
+    final shellRoute = ModalRoute.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_currentSession(session) || revision != _authorizationRevision) return;
+      _menuController.close();
+      if (shellRoute != null && shellRoute.isActive) {
+        Navigator.of(context).popUntil((route) => route == shellRoute);
+      }
+    });
+    _verifyRead(session, financial);
+  }
+
   bool _currentSession(int revision) =>
       mounted &&
       revision == _sessionRevision &&
@@ -201,6 +241,10 @@ class _MobileShellState extends State<MobileShell>
     final snapshotRevision = _snapshotRevision;
 
     final read = await readFinancialContext(
+      onProfileObserved: (profile) {
+        _verifyRead(sessionRevision, financialRevision, snapshot: snapshotRevision);
+        _observeAuthorization(profile, sessionRevision, financialRevision);
+      },
       readProfile: () {
         _verifyRead(
           sessionRevision,
@@ -252,6 +296,7 @@ class _MobileShellState extends State<MobileShell>
       },
     );
 
+    _verifyRead(sessionRevision, financialRevision, snapshot: snapshotRevision);
     return _Snapshot(
       read.profile,
       read.data.details,
@@ -310,6 +355,10 @@ class _MobileShellState extends State<MobileShell>
     final jwt = widget.jwt;
 
     final future = readFinancialContext(
+      onProfileObserved: (profile) {
+        _verifyRead(session, financialRevision, snapshot: snapshotRevision);
+        _observeAuthorization(profile, session, financialRevision);
+      },
       readProfile: () {
         _verifyRead(session, financialRevision, snapshot: snapshotRevision);
         return api.getProfile(serverUrl: serverUrl, jwt: jwt);
@@ -422,6 +471,10 @@ class _MobileShellState extends State<MobileShell>
           jwt: widget.jwt,
           accountId: accountId,
           ensureCurrent: ensureCurrent,
+          onProfileObserved: (profile) {
+            ensureCurrent();
+            _observeAuthorization(profile, session, financial);
+          },
         )
         .then((read) {
           ensureCurrent();
@@ -573,7 +626,7 @@ class _MobileShellState extends State<MobileShell>
         ),
         body: SafeArea(
           child: FutureBuilder<_Snapshot>(
-            key: ValueKey('portfolio-snapshot-$_sessionRevision'),
+            key: ValueKey('portfolio-snapshot-$_sessionRevision:$_authorizationRevision'),
             future: _data,
             builder: (context, snapshot) {
               final loading = snapshot.connectionState != ConnectionState.done;
@@ -661,7 +714,7 @@ class _MobileShellState extends State<MobileShell>
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
                       child: IndexedStack(
-                        key: ValueKey('section-pages-$_sessionRevision'),
+                        key: ValueKey('section-pages-$_sessionRevision:$_authorizationRevision'),
                         index: _navigation.section.index,
                         children: [
                           for (final section in _Section.values)
@@ -807,6 +860,10 @@ class _MobileShellState extends State<MobileShell>
     final session = _sessionRevision;
     final financialRevision = _financialRevision;
     final request = readFinancialContext(
+      onProfileObserved: (profile) {
+        _verifyRead(session, financialRevision);
+        _observeAuthorization(profile, session, financialRevision);
+      },
       readProfile: () {
         _verifyRead(session, financialRevision);
         return api.getProfile(serverUrl: server, jwt: jwt);
