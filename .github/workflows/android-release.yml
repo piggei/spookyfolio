@@ -256,6 +256,11 @@ jobs:
           ref: ${{ needs.preflight.outputs.commit }}
           persist-credentials: false
 
+      - name: Validate Android dependency verification policy
+        run: |
+          python3 scripts/check-gradle-verification.py
+          python3 scripts/test_gradle_verification.py -v
+
       - name: Validate Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
