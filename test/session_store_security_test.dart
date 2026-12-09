@@ -12,8 +12,37 @@ const saved = SavedCredentials(
 );
 
 class FailingDeleteStorage extends FlutterSecureStorage {
-  bool failDelete = true;
-  bool ignoreDelete = false;
+  final _flags = <String, bool>{'delete': true};
+  bool get failDelete => _flags['delete'] ?? false;
+  set failDelete(bool value) => _flags['delete'] = value;
+  bool get ignoreDelete => _flags['ignore'] ?? false;
+  set ignoreDelete(bool value) => _flags['ignore'] = value;
+  bool get failWrite => _flags['write'] ?? false;
+  set failWrite(bool value) => _flags['write'] = value;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (failWrite) throw StateError('Storage unavailable');
+    await super.write(
+      key: key,
+      value: value,
+      iOptions: iOptions,
+      aOptions: aOptions,
+      lOptions: lOptions,
+      webOptions: webOptions,
+      mOptions: mOptions,
+      wOptions: wOptions,
+    );
+  }
 
   @override
   Future<void> delete({
@@ -41,8 +70,11 @@ class FailingDeleteStorage extends FlutterSecureStorage {
 }
 
 class FailingPreferences extends SharedPreferencesAsync {
-  bool failRead = false;
-  bool failWrite = false;
+  final _flags = <String, bool>{};
+  bool get failRead => _flags['read'] ?? false;
+  set failRead(bool value) => _flags['read'] = value;
+  bool get failWrite => _flags['write'] ?? false;
+  set failWrite(bool value) => _flags['write'] = value;
 
   @override
   Future<bool?> getBool(String key) async {
@@ -83,7 +115,7 @@ void main() {
     await store.save(saved);
     await expectLater(store.clear(), throwsStateError);
 
-    expect(await storage.read(key: credentialKey), isNotNull);
+    expect(await storage.read(key: credentialKey), 'spookyfolio.logout.pending.v1');
     expect(
       await SharedPreferencesAsync().getBool(SessionStore.logoutPendingKey),
       isTrue,
@@ -100,6 +132,31 @@ void main() {
     );
     await restarted.save(saved);
     expect((await SessionStore().read())?.securityToken, saved.securityToken);
+  });
+
+  test('secure marker blocks restore even if secondary guard is lost', () async {
+    final storage = FailingDeleteStorage();
+    final store = SessionStore(storage: storage);
+    await store.save(saved);
+    await expectLater(store.clear(), throwsStateError);
+    await SharedPreferencesAsync().remove(SessionStore.logoutPendingKey);
+    await expectLater(
+      SessionStore(storage: storage).read(),
+      throwsA(isA<LogoutPendingException>()),
+    );
+  });
+
+  test('secondary guard blocks restore if both secure operations fail', () async {
+    final storage = FailingDeleteStorage();
+    final store = SessionStore(storage: storage);
+    await store.save(saved);
+    storage.failWrite = true;
+    await expectLater(store.clear(), throwsStateError);
+    expect(await storage.read(key: credentialKey), contains(saved.securityToken));
+    await expectLater(
+      SessionStore(storage: storage).read(),
+      throwsA(isA<LogoutPendingException>()),
+    );
   });
 
   test('silent deletion failure does not clear logout guard', () async {
