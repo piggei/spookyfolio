@@ -95,6 +95,51 @@ void main() {
     }
   });
 
+  for (final method in ['POST', 'PUT', 'DELETE']) {
+    for (final status in [500, 502, 504]) {
+      for (final contentType in ['application/json', 'text/html']) {
+        test('$method HTTP $status ($contentType) is uncertain', () async {
+          var calls = 0;
+          const id = '11111111-2222-4333-8444-555555555555';
+          final client = ActivityWriteClient(
+            clientFactory: () => MockClient((request) async {
+              calls++;
+              expect(request.method, method);
+              return http.Response(
+                contentType == 'application/json'
+                    ? '{"message":"Gateway failure"}'
+                    : '<html>Gateway failure</html>',
+                status,
+                headers: {'content-type': contentType},
+              );
+            }),
+          );
+          final result = switch (method) {
+            'POST' => client.create(serverUrl: server, jwt: 'jwt', payload: {}),
+            'PUT' => client.update(
+              serverUrl: server,
+              jwt: 'jwt',
+              activityId: id,
+              payload: {},
+            ),
+            _ => client.delete(serverUrl: server, jwt: 'jwt', activityId: id),
+          };
+          await expectLater(
+            result,
+            throwsA(
+              isA<ActivityWriteOutcomeUnknownException>().having(
+                (error) => error.statusCode,
+                'statusCode',
+                status,
+              ),
+            ),
+          );
+          expect(calls, 1);
+        });
+      }
+    }
+  }
+
   test('explicit HTTP failure remains an API error', () async {
     var calls = 0;
     final client = ActivityWriteClient(

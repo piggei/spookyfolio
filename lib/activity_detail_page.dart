@@ -101,11 +101,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       final flowKey = GlobalKey<ActivityDeleteFlowState>();
       final result = await Navigator.of(context).push<String>(
         ActivityMutationRoute(
-          result: () =>
-              lease.isValid &&
-                  flowKey.currentState?.status == ActivityDeleteStatus.completed
-              ? 'deleted'
-              : null,
+          result: () {
+            if (!lease.isValid) return null;
+            return switch (flowKey.currentState?.status) {
+              ActivityDeleteStatus.completed => 'deleted',
+              ActivityDeleteStatus.outcomeUnknown => 'outcomeUnknown',
+              _ => null,
+            };
+          },
           builder: (_) => ActivityDeleteFlow(
             key: flowKey,
             activityId: activityId,
@@ -119,7 +122,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         ),
       );
 
-      if (result == 'deleted' &&
+      if ((result == 'deleted' || result == 'outcomeUnknown') &&
           mounted &&
           generation == _editGeneration &&
           lease.isValid &&
@@ -127,7 +130,11 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           activityId == widget.activityId &&
           serverUrl == widget.serverUrl &&
           jwt == widget.jwt) {
-        Navigator.of(context).pop(ActivityEditorResult.deleted);
+        Navigator.of(context).pop(
+          result == 'deleted'
+              ? ActivityEditorResult.deleted
+              : ActivityEditorResult.outcomeUnknown,
+        );
       }
     } catch (_) {
       if (mounted &&
@@ -211,7 +218,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         ),
       );
 
-      if (result == ActivityEditorResult.updated &&
+      if ((result == ActivityEditorResult.updated ||
+              result == ActivityEditorResult.outcomeUnknown) &&
           mounted &&
           generation == _editGeneration &&
           lease.isValid &&
@@ -219,7 +227,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           activityId == widget.activityId &&
           serverUrl == widget.serverUrl &&
           jwt == widget.jwt) {
-        Navigator.of(context).pop(ActivityEditorResult.updated);
+        Navigator.of(context).pop(result);
       }
     } catch (_) {
       if (mounted &&

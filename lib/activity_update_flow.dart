@@ -165,6 +165,10 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
       }
     } on ActivityWriteException catch (error) {
       if (!_current(revision, lease)) return;
+      if ((error.statusCode ?? 0) >= 500) {
+        setState(() => _status = ActivityUpdateStatus.outcomeUnknown);
+        return;
+      }
 
       if (widget.capabilities == ActivityBackendCapabilities.ghostfolioNg &&
           error.requiresCashConfirmation) {
@@ -288,7 +292,10 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
           ),
         ),
         bottomActions:
-            canSave || canConfirm || status == ActivityUpdateStatus.completed
+            canSave ||
+                canConfirm ||
+                status == ActivityUpdateStatus.completed ||
+                status == ActivityUpdateStatus.outcomeUnknown
             ? Padding(
                 padding: EdgeInsets.zero,
                 child: SizedBox(
@@ -298,6 +305,13 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
                           key: const ValueKey('activity-update-done'),
                           onPressed: () => Navigator.of(context).pop('updated'),
                           child: Text(l10n.commonDone),
+                        )
+                      : status == ActivityUpdateStatus.outcomeUnknown
+                      ? FilledButton(
+                          key: const ValueKey('activity-update-check-result'),
+                          onPressed: () =>
+                              Navigator.of(context).pop('outcomeUnknown'),
+                          child: Text(l10n.commonBack),
                         )
                       : canConfirm
                       ? FilledButton(

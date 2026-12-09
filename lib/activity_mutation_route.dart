@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Preserves a confirmed EDIT/DELETE outcome on system Back, like CREATE.
-/// Explicit pop results retain precedence; pending/failed operations return null.
+/// Preserves confirmed or uncertain EDIT/DELETE outcomes on system Back.
+/// Explicit pop results retain precedence; pending/rejected operations return null.
 class ActivityMutationRoute extends MaterialPageRoute<String> {
   ActivityMutationRoute({required super.builder, required this.result});
 

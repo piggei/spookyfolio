@@ -7,7 +7,13 @@ class ActivityDataChanges extends ChangeNotifier {
   int _revision = 0;
   int get revision => _revision;
 
-  void confirmed(ActivityEditorResult result) {
+  void confirmed(ActivityEditorResult result) => _invalidate();
+
+  /// The backend may have applied the write. Reload authoritative data without
+  /// recording the operation as a confirmed mutation.
+  void uncertain() => _invalidate();
+
+  void _invalidate() {
     _revision++;
     notifyListeners();
   }

@@ -480,12 +480,14 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
         final flowKey = GlobalKey<ActivityUpdateFlowState>();
         final result = await Navigator.of(context).push<String>(
           ActivityMutationRoute(
-            result: () =>
-                lease.isValid &&
-                    flowKey.currentState?.status ==
-                        ActivityUpdateStatus.completed
-                ? 'updated'
-                : null,
+            result: () {
+              if (!lease.isValid) return null;
+              return switch (flowKey.currentState?.status) {
+                ActivityUpdateStatus.completed => 'updated',
+                ActivityUpdateStatus.outcomeUnknown => 'outcomeUnknown',
+                _ => null,
+              };
+            },
             builder: (_) => ActivityUpdateFlow(
               key: flowKey,
               activityId: original.id,
@@ -508,13 +510,15 @@ class _ActivityEditorPageState extends State<ActivityEditorPage> {
 
         if (!mounted) return;
 
-        if (result == 'updated' &&
+        if ((result == 'updated' || result == 'outcomeUnknown') &&
             lease.isValid &&
             identical(lease, widget.sessionLease) &&
             widget.initialActivity?.id == original.id) {
-          _navigationResult = ActivityEditorResult.updated;
+          _navigationResult = result == 'updated'
+              ? ActivityEditorResult.updated
+              : ActivityEditorResult.outcomeUnknown;
           widget.onResultChanged?.call(_navigationResult);
-          Navigator.of(context).pop(ActivityEditorResult.updated);
+          Navigator.of(context).pop(_navigationResult);
         }
 
         return;

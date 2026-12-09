@@ -127,8 +127,16 @@ void main() {
       null,
     ),
   );
-  for (final scenario in ['create false', 'create true', 'update', 'delete']) {
-    final operation = scenario.startsWith('create') ? 'create' : scenario;
+  for (final scenario in [
+    'create false',
+    'create true',
+    'update',
+    'delete',
+    'update uncertain',
+    'delete uncertain',
+  ]) {
+    final operation = scenario.split(' ').first;
+    final uncertain = scenario.endsWith('uncertain');
     for (final gesture in [false, true]) {
       testWidgets(
         'invalidation $scenario warmed=$gesture returns through system Back',
@@ -281,7 +289,13 @@ void main() {
             isEmpty,
           );
           response.complete(
-            http.Response(
+            uncertain
+                ? http.Response(
+                    '<html>Gateway timeout</html>',
+                    504,
+                    headers: {'content-type': 'text/html'},
+                  )
+                : http.Response(
               jsonEncode({
                 'id': operation == 'create'
                     ? 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'
@@ -292,13 +306,24 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          if (uncertain) {
+            expect(
+              find.text(
+                'The result is uncertain. Check the activity list before trying again.',
+              ),
+              findsOneWidget,
+            );
+            expect(find.byKey(ValueKey('activity-$operation-done')), findsNothing);
+            expect(find.byKey(ValueKey(saveKey)), findsNothing);
+            expect(clock.revision, 0);
+          }
           await sessionBack(tester, predictive: gesture);
           await tester.pumpAndSettle();
           expect(
             api.activityReads,
             greaterThan(before),
             reason:
-                'confirmed result must reach the real Feed after Android Back',
+                'confirmed or uncertain result must reach the Feed after Back',
           );
           expect(find.byType(ActivityDetailPage), findsNothing);
           expect(find.byType(ActivityEditorPage), findsNothing);
@@ -362,7 +387,7 @@ void main() {
   }
   for (final uncertain in [false, true]) {
     testWidgets(
-      'no invalidation for ${uncertain ? 'uncertain outcome' : 'cancelled review'}',
+      'reconcile uncertain outcome but not cancelled review: $uncertain',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1;
@@ -400,11 +425,13 @@ void main() {
         }
         await sessionBack(tester);
         await tester.pumpAndSettle();
-        await sessionBack(tester);
-        await tester.pumpAndSettle();
-        expect(clock.revision, 0);
-        expect(api.detailsReads, details);
-        expect(api.activityReads, reads);
+        if (!uncertain) {
+          await sessionBack(tester);
+          await tester.pumpAndSettle();
+        }
+        expect(clock.revision, uncertain ? 1 : 0);
+        expect(api.detailsReads, details + (uncertain ? 1 : 0));
+        expect(api.activityReads, reads + (uncertain ? 1 : 0));
         expect(requests, hasLength(uncertain ? 1 : 0));
       },
     );

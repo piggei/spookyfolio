@@ -112,6 +112,8 @@ class ActivityFeedState extends State<ActivityFeed>
     final changes = ActivityDataScope.read(context);
     if (changes == null) {
       await refresh();
+    } else if (result == ActivityEditorResult.outcomeUnknown) {
+      changes.uncertain();
     } else {
       changes.confirmed(result);
     }
@@ -206,7 +208,8 @@ class ActivityFeedState extends State<ActivityFeed>
     );
 
     if ((result == ActivityEditorResult.updated ||
-            result == ActivityEditorResult.deleted) &&
+            result == ActivityEditorResult.deleted ||
+            result == ActivityEditorResult.outcomeUnknown) &&
         mounted &&
         originalLease != null &&
         originalLease.isValid &&
