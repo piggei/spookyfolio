@@ -24,12 +24,15 @@ class SessionStore {
     SharedPreferencesAsync? preferences,
   })
     : _storage = storage ?? const FlutterSecureStorage(),
-      _preferences = preferences ?? SharedPreferencesAsync();
+      _injectedPreferences = preferences;
 
   final FlutterSecureStorage _storage;
-  final SharedPreferencesAsync _preferences;
+  final SharedPreferencesAsync? _injectedPreferences;
+  late final SharedPreferencesAsync _preferences =
+      _injectedPreferences ?? SharedPreferencesAsync();
   static const logoutPendingKey = 'spookyfolio.logoutPending.v1';
   static const _key = 'spookyfolio.credentials.v1';
+  static const _logoutMarker = 'spookyfolio.logout.pending.v1';
 
   Future<SavedCredentials?> read() async {
     try {
@@ -43,6 +46,14 @@ class SessionStore {
     }
     final value = await _storage.read(key: _key);
     if (value == null) return null;
+    if (value == _logoutMarker) {
+      try {
+        await clear();
+      } catch (_) {
+        throw const LogoutPendingException();
+      }
+      return null;
+    }
     try {
       final object = jsonDecode(value);
       if (object is! Map<String, dynamic>) return null;
@@ -66,19 +77,18 @@ class SessionStore {
   }
 
   Future<void> clear() async {
-    // Persist the intent before deleting credentials. If either operation
-    // fails, still attempt the other. Never report success with a stale token.
+    // Preferences are only a secondary guard, not a guarantee of durable
+    // storage. Independently replace the token itself with a non-secret
+    // marker before deleting it. A restart can recognize either marker.
     try {
       await _preferences.setBool(logoutPendingKey, true);
-      if (await _preferences.getBool(logoutPendingKey) != true) {
-        throw const LogoutPendingException();
-      }
     } catch (_) {
-      await _storage.delete(key: _key);
-      if (await _storage.read(key: _key) != null) {
-        throw StateError('Credential deletion unconfirmed');
-      }
-      return;
+      // Still attempt secure storage cleanup.
+    }
+    try {
+      await _storage.write(key: _key, value: _logoutMarker);
+    } catch (_) {
+      // Deletion may work even when overwriting fails.
     }
     await _storage.delete(key: _key);
     if (await _storage.read(key: _key) != null) {
