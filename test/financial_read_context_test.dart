@@ -30,6 +30,78 @@ void main() {
     expect(sameFinancialContext(first, second), isTrue);
   });
 
+  test('subscription dialog hint is not a financial authorization', () async {
+    const before = GhostfolioProfile(
+      id: 'user',
+      baseCurrency: 'EUR',
+      isRestrictedView: false,
+      permissions: ['createActivity'],
+      scopes: ['activity:create', 'portfolio:read:values'],
+    );
+    const after = GhostfolioProfile(
+      id: 'user',
+      baseCurrency: 'EUR',
+      isRestrictedView: false,
+      permissions: ['createActivity', 'enableSubscriptionInterstitial'],
+      scopes: ['activity:create', 'portfolio:read:values'],
+    );
+    expect(sameReadAuthorization(before, after), isTrue);
+    expect(sameFinancialContext(before, after), isTrue);
+    var profiles = 0;
+    var reads = 0;
+    final result = await readFinancialContext(
+      readProfile: () async => profiles++ == 0 ? before : after,
+      readData: (_) async => ++reads,
+    );
+    expect(result.profile, same(after));
+    expect(profiles, 2);
+    expect(reads, 1);
+    expect(result.profile.canWriteActivity('create'), isTrue);
+  });
+
+  test('dialog hint never hides a real or unknown permission change', () {
+    const before = GhostfolioProfile(
+      id: 'user',
+      isRestrictedView: false,
+      permissions: ['createActivity', 'unknownCapability'],
+      scopes: ['activity:create', 'portfolio:read:values'],
+    );
+    for (final permissions in [
+      ['unknownCapability', 'enableSubscriptionInterstitial'],
+      ['createActivity', 'enableSubscriptionInterstitial'],
+    ]) {
+      final after = GhostfolioProfile(
+        id: 'user',
+        isRestrictedView: false,
+        permissions: permissions,
+        scopes: before.scopes,
+      );
+      expect(sameReadAuthorization(before, after), isFalse);
+    }
+    const restricted = GhostfolioProfile(
+      id: 'user',
+      isRestrictedView: true,
+      permissions: [
+        'createActivity',
+        'unknownCapability',
+        'enableSubscriptionInterstitial',
+      ],
+      scopes: ['activity:create', 'portfolio:read:values'],
+    );
+    expect(sameReadAuthorization(before, restricted), isFalse);
+    const revokedScope = GhostfolioProfile(
+      id: 'user',
+      isRestrictedView: false,
+      permissions: [
+        'createActivity',
+        'unknownCapability',
+        'enableSubscriptionInterstitial',
+      ],
+      scopes: ['activity:create'],
+    );
+    expect(sameReadAuthorization(before, revokedScope), isFalse);
+  });
+
   test('restriction or permission change discards previous read', () async {
     const full = GhostfolioProfile(
       id: 'user',

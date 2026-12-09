@@ -90,7 +90,11 @@ class CashClient {
         Map<String, dynamic>? data;
         try {
           if (bytes.isNotEmpty &&
-              response.headers['content-type']?.split(';').first.trim() ==
+              response.headers['content-type']
+                      ?.split(';')
+                      .first
+                      .trim()
+                      .toLowerCase() ==
                   'application/json') {
             final decoded = jsonDecode(utf8.decode(bytes));
             if (decoded is Map<String, dynamic>) data = decoded;

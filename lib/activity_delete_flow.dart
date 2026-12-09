@@ -167,6 +167,10 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
       }
     } on ActivityWriteException catch (error) {
       if (!_current(revision, lease)) return;
+      if ((error.statusCode ?? 0) >= 500) {
+        setState(() => _status = ActivityDeleteStatus.outcomeUnknown);
+        return;
+      }
 
       if (confirmation == null &&
           widget.capabilities == ActivityBackendCapabilities.ghostfolioNg &&
@@ -373,6 +377,12 @@ class ActivityDeleteFlowState extends State<ActivityDeleteFlow> {
                   key: const ValueKey('activity-delete-confirm-cash'),
                   onPressed: _busy ? null : confirmCash,
                   child: Text(l10n.activityConfirmNegativeCash),
+                ),
+              if (status == ActivityDeleteStatus.outcomeUnknown)
+                FilledButton(
+                  key: const ValueKey('activity-delete-check-result'),
+                  onPressed: () => Navigator.of(context).pop('outcomeUnknown'),
+                  child: Text(l10n.commonBack),
                 ),
               if (status == ActivityDeleteStatus.completed)
                 FilledButton(

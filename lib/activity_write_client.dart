@@ -9,9 +9,10 @@ import 'server_client.dart';
 /// A write may have reached the backend without a verifiable result.
 /// Never retry automatically.
 class ActivityWriteOutcomeUnknownException implements Exception {
-  const ActivityWriteOutcomeUnknownException(this.message);
+  const ActivityWriteOutcomeUnknownException(this.message, {this.statusCode});
 
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
@@ -179,6 +180,14 @@ class ActivityWriteClient {
       ..headers[HttpHeaders.contentTypeHeader] = 'application/json'
       ..body = encoded;
     final response = await client.send(request);
+    // A server or gateway can fail after committing the mutation. Do not
+    // interpret even a structured 5xx body as proof of rejection.
+    if (response.statusCode >= 500) {
+      throw ActivityWriteOutcomeUnknownException(
+        'Server result uncertain. Check the activity list before trying again.',
+        statusCode: response.statusCode,
+      );
+    }
     if (response.contentLength != null &&
         response.contentLength! > _maxResponseBytes) {
       throw const ActivityWriteOutcomeUnknownException(

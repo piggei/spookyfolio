@@ -26,7 +26,7 @@ void main() {
   test(
     'write transport hardening: malformed error preserves HTTP status',
     () async {
-      for (final status in [401, 403, 409, 500]) {
+      for (final status in [401, 403, 409]) {
         var calls = 0;
         final client = ActivityWriteClient(
           clientFactory: () => MockClient((_) async {

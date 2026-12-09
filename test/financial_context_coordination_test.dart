@@ -20,6 +20,8 @@ class ContextApi extends PortfolioClient {
   bool historyFailure = false;
   bool detailsFailure = false;
   bool restricted = true;
+  final profileCurrencies = <String>[];
+  final profileRestrictions = <bool>[];
   int get portfolioValue => currency == 'USD'
       ? 2000
       : currency == 'GBP'
@@ -45,9 +47,13 @@ class ContextApi extends PortfolioClient {
     profiles++;
     return GhostfolioProfile(
       id: jwt,
-      baseCurrency: currency,
+      baseCurrency: profileCurrencies.isEmpty
+          ? currency
+          : profileCurrencies.removeAt(0),
       performanceCalculationType: method,
-      isRestrictedView: restricted,
+      isRestrictedView: profileRestrictions.isEmpty
+          ? restricted
+          : profileRestrictions.removeAt(0),
     );
   }
 
@@ -243,6 +249,91 @@ Future<void> visitGroups(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('transient context instability recovers without manual retry', (
+    tester,
+  ) async {
+    final api = ContextApi()
+      ..currency = 'GBP'
+      ..profileCurrencies.addAll(['EUR', 'USD', 'EUR', 'USD']);
+    await mount(tester, api);
+    expect(api.profiles, 6);
+    expect(api.details, 3);
+    expect(api.histories, 3);
+    expect(find.text('3,000.00 GBP'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('persistent context instability stops after three attempts', (
+    tester,
+  ) async {
+    final api = ContextApi()
+      ..profileCurrencies.addAll(['EUR', 'USD', 'EUR', 'USD', 'EUR', 'USD']);
+    await mount(tester, api);
+    expect(api.profiles, 6);
+    expect(api.details, 3);
+    expect(
+      find.text(
+        'Financial context changed during loading. Refresh and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(api.profiles, 6);
+    expect(api.details, 3);
+  });
+
+  testWidgets('session replacement cancels a delayed context retry', (
+    tester,
+  ) async {
+    final api = ContextApi()..profileCurrencies.addAll(['EUR', 'USD']);
+    await tester.pumpWidget(app(api));
+    await tester.pump();
+    expect(api.profiles, 2);
+    expect(api.details, 1);
+    api.currency = 'GBP';
+    await tester.pumpWidget(app(api, jwt: 'replacement'));
+    await tester.pumpAndSettle();
+    final count = api.profiles;
+    await tester.pump(const Duration(seconds: 2));
+    expect(count, 4);
+    expect(api.profiles, count);
+    expect(api.details, 2);
+    expect(find.text('3,000.00 GBP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('authorization recovery tolerates a second transient change', (
+    tester,
+  ) async {
+    final api = ContextApi()
+      ..restricted = false
+      ..profileRestrictions.addAll([false, true, false]);
+    await mount(tester, api);
+    expect(api.profiles, 5);
+    expect(api.details, 2);
+    expect(find.text('1,000.00 EUR'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('repeated authorization changes remain fail closed', (
+    tester,
+  ) async {
+    final api = ContextApi()
+      ..restricted = false
+      ..profileRestrictions.addAll([false, true, false, true]);
+    await mount(tester, api);
+    expect(api.profiles, 4);
+    expect(api.details, 1);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('1,000.00 EUR', skipOffstage: false), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(api.profiles, 4);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'observed restriction discards visited pages even if reload fails',
     (tester) async {

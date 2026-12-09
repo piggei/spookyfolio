@@ -31,6 +31,36 @@ class ReadProbe extends SessionPortfolio {
   final histories = <(String?, String?)>[];
   final activityAccounts = <String>[];
   Completer<PortfolioSnapshot>? delayedDetails;
+  final profileCurrencies = <String>[];
+  bool alternateSubscriptionHint = false;
+  int profileReads = 0;
+
+  @override
+  Future<GhostfolioProfile> getProfile({
+    required String serverUrl,
+    required String jwt,
+  }) async {
+    final profile = await super.getProfile(serverUrl: serverUrl, jwt: jwt);
+    profileReads++;
+    if (profileCurrencies.isEmpty && !alternateSubscriptionHint) return profile;
+    return GhostfolioProfile(
+      id: profile.id,
+      baseCurrency: profileCurrencies.isEmpty
+          ? profile.baseCurrency
+          : profileCurrencies.removeAt(0),
+      locale: profile.locale,
+      performanceCalculationType: profile.performanceCalculationType,
+      permissions: [
+        ...profile.permissions,
+        if (alternateSubscriptionHint && profileReads.isEven)
+          'enableSubscriptionInterstitial',
+      ],
+      scopes: profile.scopes,
+      isRestrictedView: profile.isRestrictedView,
+      portfolioTargets: profile.portfolioTargets,
+    );
+  }
+
   PortfolioSnapshot snapshot() => PortfolioSnapshot(
     holdings: [
       PortfolioHolding(
@@ -127,8 +157,16 @@ void main() {
       null,
     ),
   );
-  for (final scenario in ['create false', 'create true', 'update', 'delete']) {
-    final operation = scenario.startsWith('create') ? 'create' : scenario;
+  for (final scenario in [
+    'create false',
+    'create true',
+    'update',
+    'delete',
+    'update uncertain',
+    'delete uncertain',
+  ]) {
+    final operation = scenario.split(' ').first;
+    final uncertain = scenario.endsWith('uncertain');
     for (final gesture in [false, true]) {
       testWidgets(
         'invalidation $scenario warmed=$gesture returns through system Back',
@@ -281,24 +319,44 @@ void main() {
             isEmpty,
           );
           response.complete(
-            http.Response(
-              jsonEncode({
-                'id': operation == 'create'
-                    ? 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'
-                    : operationId,
-              }),
-              200,
-              headers: {'content-type': 'application/json'},
-            ),
+            uncertain
+                ? http.Response(
+                    '<html>Gateway timeout</html>',
+                    504,
+                    headers: {'content-type': 'text/html'},
+                  )
+                : http.Response(
+                    jsonEncode({
+                      'id': operation == 'create'
+                          ? 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+                          : operationId,
+                    }),
+                    200,
+                    headers: {'content-type': 'application/json'},
+                  ),
           );
           await tester.pumpAndSettle();
+          if (uncertain) {
+            expect(
+              find.text(
+                'The result is uncertain. Check the activity list before trying again.',
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(ValueKey('activity-$operation-done')),
+              findsNothing,
+            );
+            expect(find.byKey(ValueKey(saveKey)), findsNothing);
+            expect(clock.revision, 0);
+          }
           await sessionBack(tester, predictive: gesture);
           await tester.pumpAndSettle();
           expect(
             api.activityReads,
             greaterThan(before),
             reason:
-                'confirmed result must reach the real Feed after Android Back',
+                'confirmed or uncertain result must reach the Feed after Back',
           );
           expect(find.byType(ActivityDetailPage), findsNothing);
           expect(find.byType(ActivityEditorPage), findsNothing);
@@ -362,7 +420,7 @@ void main() {
   }
   for (final uncertain in [false, true]) {
     testWidgets(
-      'no invalidation for ${uncertain ? 'uncertain outcome' : 'cancelled review'}',
+      'reconcile uncertain outcome but not cancelled review: $uncertain',
       (tester) async {
         tester.view.physicalSize = const Size(800, 1600);
         tester.view.devicePixelRatio = 1;
@@ -400,15 +458,60 @@ void main() {
         }
         await sessionBack(tester);
         await tester.pumpAndSettle();
-        await sessionBack(tester);
-        await tester.pumpAndSettle();
-        expect(clock.revision, 0);
-        expect(api.detailsReads, details);
-        expect(api.activityReads, reads);
+        if (!uncertain) {
+          await sessionBack(tester);
+          await tester.pumpAndSettle();
+        }
+        expect(clock.revision, uncertain ? 1 : 0);
+        expect(api.detailsReads, details + (uncertain ? 1 : 0));
+        expect(api.activityReads, reads + (uncertain ? 1 : 0));
         expect(requests, hasLength(uncertain ? 1 : 0));
       },
     );
   }
+  testWidgets('activity invalidation ignores a changing subscription hint', (
+    tester,
+  ) async {
+    final api = ReadProbe();
+    await tester.pumpWidget(authenticatedApp(SessionStoreFixture(), api));
+    await tester.pumpAndSettle();
+    final clock = ActivityDataScope.read(
+      tester.element(find.byType(MobileShell)),
+    )!;
+    final before = api.detailsReads;
+    final profiles = api.profileReads;
+    api.alternateSubscriptionHint = true;
+    api.units = 3;
+    clock.confirmed(ActivityEditorResult.updated);
+    await tester.pumpAndSettle();
+    expect(clock.revision, 1);
+    expect(api.detailsReads, before + 1);
+    expect(api.profileReads, profiles + 2);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('activity invalidation recovers from two unstable reads', (
+    tester,
+  ) async {
+    final api = ReadProbe();
+    await tester.pumpWidget(authenticatedApp(SessionStoreFixture(), api));
+    await tester.pumpAndSettle();
+    final clock = ActivityDataScope.read(
+      tester.element(find.byType(MobileShell)),
+    )!;
+    final before = api.detailsReads;
+    api.profileCurrencies.addAll(['EUR', 'USD', 'EUR', 'USD']);
+    api.units = 3;
+    clock.confirmed(ActivityEditorResult.updated);
+    await tester.pumpAndSettle();
+    expect(clock.revision, 1);
+    expect(api.detailsReads, before + 3);
+    expect(api.profileCurrencies, isEmpty);
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'session replacement discards pending invalidation reads and its notifier',
     (tester) async {
