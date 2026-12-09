@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SavedCredentials {
@@ -20,7 +19,10 @@ class LogoutPendingException implements Exception {
 }
 
 class SessionStore {
-  SessionStore({FlutterSecureStorage? storage, SharedPreferencesAsync? preferences})
+  SessionStore({
+    FlutterSecureStorage? storage,
+    SharedPreferencesAsync? preferences,
+  })
     : _storage = storage ?? const FlutterSecureStorage(),
       _preferences = preferences ?? SharedPreferencesAsync();
 
@@ -68,6 +70,9 @@ class SessionStore {
     // fails, still attempt the other. Never report success with a stale token.
     try {
       await _preferences.setBool(logoutPendingKey, true);
+      if (await _preferences.getBool(logoutPendingKey) != true) {
+        throw const LogoutPendingException();
+      }
     } catch (_) {
       await _storage.delete(key: _key);
       if (await _storage.read(key: _key) != null) {
