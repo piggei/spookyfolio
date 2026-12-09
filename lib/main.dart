@@ -108,10 +108,30 @@ class _ConnectionPageState extends State<ConnectionPage> {
   bool _cloud = true;
   bool _loading = false;
   ServerInfo? _server;
+  String? _verifiedAddress;
+  int _inspectionGeneration = 0;
   LocalizedRequestFailure? _error;
 
   String get _selectedAddress =>
       _cloud ? 'https://ghostfol.io' : _address.text.trim();
+
+  void _invalidateInspection() {
+    _inspectionGeneration++;
+    _loading = false;
+    _server = null;
+    _verifiedAddress = null;
+    _error = null;
+  }
+
+  void _continue() {
+    final address = _verifiedAddress;
+    final server = _server;
+    if (_loading || address == null || server == null ||
+        address != _selectedAddress) {
+      return;
+    }
+    widget.onConnected?.call(address, server);
+  }
 
   void _revealFeedback() {
     if (_feedbackRevealScheduled) return;
@@ -137,24 +157,36 @@ class _ConnectionPageState extends State<ConnectionPage> {
     if (_loading) return;
 
     FocusScope.of(context).unfocus();
+    final address = _selectedAddress;
+    final generation = ++_inspectionGeneration;
     setState(() {
       _loading = true;
       _server = null;
+      _verifiedAddress = null;
       _error = null;
     });
     _revealFeedback();
 
     try {
-      final result = await widget.inspect(_selectedAddress);
-      if (!mounted) return;
-      setState(() => _server = result);
+      final result = await widget.inspect(address);
+      if (!mounted || generation != _inspectionGeneration ||
+          address != _selectedAddress) {
+        return;
+      }
+      setState(() {
+        _server = result;
+        _verifiedAddress = address;
+      });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _inspectionGeneration ||
+          address != _selectedAddress) {
+        return;
+      }
       setState(() {
         _error = LocalizedRequestFailure.from(error);
       });
     } finally {
-      if (mounted) {
+      if (mounted && generation == _inspectionGeneration) {
         setState(() => _loading = false);
         _revealFeedback();
       }
@@ -226,8 +258,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                         : (value) {
                             setState(() {
                               _cloud = value;
-                              _server = null;
-                              _error = null;
+                              _invalidateInspection();
                             });
                           },
                   ),
@@ -236,7 +267,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                     TextField(
                       key: const ValueKey('connection-address'),
                       controller: _address,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => setState(_invalidateInspection),
                       keyboardType: TextInputType.url,
                       autocorrect: false,
                       decoration: InputDecoration(
@@ -294,8 +325,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           const SizedBox(height: 16),
                           FilledButton(
                             key: const ValueKey('connection-continue'),
-                            onPressed: () =>
-                                widget.onConnected!(_selectedAddress, _server!),
+                            onPressed: _continue,
                             child: Text(
                               AppLocalizations.of(context)!.connectionContinue,
                             ),

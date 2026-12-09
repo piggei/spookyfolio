@@ -68,6 +68,30 @@ class Reader extends PortfolioClient {
 }
 
 void main() {
+  for (final method in ['GET', 'POST']) {
+    test('Cash accepts case-insensitive JSON media type: $method', () async {
+      var calls = 0;
+      final client = CashClient(
+        clientFactory: () => MockClient((request) async {
+          calls++;
+          expect(request.method, method);
+          return http.Response(
+            '{"revision":4}',
+            200,
+            headers: {'content-type': 'Application/JSON; charset=utf-8'},
+          );
+        }),
+      );
+      expect(await client.send(
+        serverUrl: 'https://example.test',
+        jwt: 'jwt',
+        method: method,
+        path: '/api/v1/test',
+      ), {'revision': 4});
+      expect(calls, 1);
+    });
+  }
+
   for (final value in [
     '0',
     '-0.25',

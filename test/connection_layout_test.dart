@@ -279,6 +279,65 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final staleFailure in [false, true]) {
+    testWidgets('address edit supersedes pending inspection: $staleFailure', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 1400);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final controller = await _controller();
+      final first = Completer<ServerInfo>();
+      final second = Completer<ServerInfo>();
+      final inspected = <String>[];
+      final continued = <String>[];
+      const a = 'https://first.example.test';
+      const b = 'https://second.example.test';
+      await tester.pumpWidget(_connectionApp(
+        controller,
+        ConnectionPage(
+          inspect: (address) {
+            inspected.add(address);
+            return address == a ? first.future : second.future;
+          },
+          onConnected: (address, info) => continued.add(address),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await _enterServer(tester, a);
+      final check = find.byKey(const ValueKey('connection-check'));
+      final field = find.byKey(const ValueKey('connection-address'));
+      final next = find.byKey(const ValueKey('connection-continue'));
+      await tester.tap(check);
+      await tester.pump();
+      await tester.enterText(field, b);
+      await tester.pumpAndSettle();
+      expect(next, findsNothing);
+      await tester.tap(check);
+      await tester.pump();
+      second.complete(const ServerInfo(isGhostfolioNg: false));
+      await tester.pumpAndSettle();
+      expect(next, findsOneWidget);
+      if (staleFailure) {
+        first.completeError(TimeoutException('obsolete inspection'));
+      } else {
+        first.complete(const ServerInfo(isGhostfolioNg: true));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('connection-error')), findsNothing);
+      expect(find.text('Ghostfolio NG'), findsNothing);
+      await tester.tap(next);
+      expect(continued, [b]);
+      expect(inspected, [a, b]);
+      await tester.enterText(field, a);
+      await tester.pumpAndSettle();
+      expect(next, findsNothing);
+      expect(find.byKey(const ValueKey('connection-result')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('locale changes preserve a pending inspection and its result', (
     tester,
   ) async {
