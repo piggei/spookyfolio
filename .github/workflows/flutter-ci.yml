@@ -40,7 +40,24 @@ jobs:
             551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
             "$tmp/gitleaks.tar.gz" | sha256sum --check
           tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
-          "$tmp/gitleaks" git --redact=100 --no-banner --log-opts="--all" .
+          status=0
+          "$tmp/gitleaks" git --redact=100 --no-banner --log-opts="--all" \
+            --report-format json --report-path "$tmp/findings.json" . || status=$?
+          if [ "$status" -ne 0 ] && [ -s "$tmp/findings.json" ]; then
+            # Print only diagnostic metadata, never Match or Secret.
+            python3 - "$tmp/findings.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as report:
+              for finding in json.load(report):
+                  print(json.dumps({
+                      key: finding.get(key)
+                      for key in ("RuleID", "File", "StartLine", "Commit")
+                  }, ensure_ascii=True))
+          PY
+          fi
+          exit "$status"
 
       - name: Validate Android dependency verification policy
         run: |
