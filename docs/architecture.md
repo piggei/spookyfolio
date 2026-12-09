@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.5.2 development source, including post-release security hardening, including integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.5.2 development source, including post-release security hardening, integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
 
 ## Main responsibilities
 

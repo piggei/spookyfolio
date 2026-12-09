@@ -1,39 +1,47 @@
 # Repository and release protections
 
-## Current baseline (Block E audit)
+## Current baseline (Block E qualification)
 
-As verified through the repository ruleset API, the following active
-repository-level rulesets protect the project:
+The following active repository-level rulesets were verified through the
+repository ruleset API after the maintainer's administrative changes:
 
 - Protect main (27809193): requires a pull request and the Analyze and test
-  status check, prohibits deletion and non-fast-forward updates, and has no
-  bypass actor.
-- Require PR approval (28356660): one approving review; the repository owner
-  has a pull-request-only bypass. Stale reviews are not dismissed on new
-  pushes, and the most recent reviewable push need not receive a new approval.
+  status check, requires the branch to be up to date before merging, prohibits
+  deletion and non-fast-forward updates, and has no bypass actor.
+- Require PR approval (28356660): one approving review, dismissal of stale
+  approvals on new pushes, and approval of the most recent reviewable push.
+  The repository owner retains a pull-request-only bypass for solo maintenance.
+  This strengthens contributor review gates but cannot remove the owner's bypass.
 - Protect Android build counter (28981264): prohibits deletion and
   non-fast-forward updates to build-state/android, without bypass actors.
+  Normal fast-forward build number reservations remain permitted.
 
-The first ruleset currently uses non-strict status checks. These settings are
-repository administration, not versioned files; this document does not change
-them.
+The signing and production deployment environments both use custom deployment
+branch policies allowing only main, and require the repository owner's review.
+Self-review remains permitted because the owner is the only configured reviewer.
+The maintainer's secret-name listings confirm that the four signing secrets
+are scoped exclusively to android-signing; neither the repository nor
+android-production contains repository/environment secrets. Secret values were
+not accessed. Environment administrator bypass settings were not established
+by the returned API data; verify these in the environment settings before
+claiming a no-bypass guarantee.
 
-## Recommended administrative hardening
+These settings are repository administration, not versioned files; this
+document records the verified configuration and does not enforce it.
 
-1. In Protect main, enable Require branches to be up to date before merging.
-   Keep the existing Analyze and test check, PR requirement, and no bypass.
-2. In Require PR approval, enable Dismiss stale pull request approvals when
-   new commits are pushed and Require approval of the most recent reviewable
-   push. Preserve the existing owner PR-only bypass for solo maintenance,
-   unless a separate maintainer/reviewer arrangement is established. This
-   improves contributor review gates but cannot remove the owner's bypass.
+## Maintenance policy
+
+1. Preserve the existing strict Analyze and test gate, PR requirement, and
+   no bypass on Protect main.
+2. Preserve stale-review dismissal and last-push approval. Review the owner
+   bypass if a separate maintainer/reviewer arrangement is established.
 3. Leave the counter ruleset unchanged. Do not prohibit normal fast-forward
    build number reservations.
-4. Review the android-signing and android-production deployment environments.
-   Restrict deployments to main. Inspect reviewer and administrator bypass
-   policies; choose a reviewer arrangement compatible with legitimate releases.
-   Do not add a mandatory independent reviewer if none is available. Signing
-   credentials must remain scoped to android-signing, never PR CI.
+4. Keep android-signing and android-production restricted to main. Preserve
+   environment approval and scope signing credentials only to android-signing.
+   Consider disabling administrative bypass if the deployment remains
+   operable with the available reviewers. Do not require an independent
+   reviewer when none is available.
 5. Native iOS PR CI uses path filters, so do not mark its job as an unconditional
    required check: unrelated PRs could be blocked by a missing check. For native
    changes, confirm the matching head revision has passed native CI before
@@ -41,8 +49,6 @@ them.
    explicit change detection and fail-closed handling of native jobs.
 
 Ruleset edits and environment restrictions require an authorized administrator.
-The environment API was not accessible through the audit connector; the
-maintainer must verify its actual settings before claiming those protections.
 No secrets, production signing, build-counter increments, tags or releases
 are needed for these checks.
 
