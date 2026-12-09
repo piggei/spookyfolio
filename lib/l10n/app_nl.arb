@@ -24,6 +24,7 @@
   "settingsPerformance": "Methode voor rendementsberekening",
   "commonNotSpecified": "Niet opgegeven",
   "settingsSignOut": "Afmelden",
+  "logoutStorageFailed": "Afmelden is aangevraagd. Het verwijderen van opgeslagen inloggegevens kon niet worden bevestigd. Probeer het opnieuw voordat je verdergaat. Als de apparaatopslag niet beschikbaar is, kan automatisch aanmelden nog mogelijk zijn.",
   "settingsThemeSaveFailed": "Thema-instelling kon niet worden opgeslagen",
   "commonBack": "Terug",
   "authToken": "Ghostfolio-beveiligingstoken",

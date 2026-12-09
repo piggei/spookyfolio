@@ -24,6 +24,7 @@
   "settingsPerformance": "Método de cálculo del rendimiento",
   "commonNotSpecified": "No especificado",
   "settingsSignOut": "Cerrar sesión",
+  "logoutStorageFailed": "Se ha solicitado cerrar sesión. No se ha podido confirmar la eliminación de las credenciales guardadas. Inténtalo de nuevo antes de continuar. Si el almacenamiento del dispositivo no está disponible, aún podría ser posible iniciar sesión automáticamente.",
   "settingsThemeSaveFailed": "No se pudo guardar la preferencia del tema",
   "commonBack": "Atrás",
   "authToken": "Token de seguridad de Ghostfolio",

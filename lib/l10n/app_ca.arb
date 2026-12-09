@@ -24,6 +24,7 @@
   "settingsPerformance": "Mètode de càlcul del rendiment",
   "commonNotSpecified": "No especificat",
   "settingsSignOut": "Tanca la sessió",
+  "logoutStorageFailed": "S'ha sol·licitat tancar la sessió. No s'ha pogut confirmar l'eliminació de les credencials desades. Torna-ho a provar abans de continuar. Si l'emmagatzematge no està disponible, l'inici de sessió automàtic encara podria ser possible.",
   "settingsThemeSaveFailed": "No s’ha pogut desar la preferència del tema",
   "commonBack": "Enrere",
   "authToken": "Testimoni de seguretat de Ghostfolio",

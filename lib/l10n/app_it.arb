@@ -24,6 +24,7 @@
   "settingsPerformance": "Metodo di calcolo della performance",
   "commonNotSpecified": "Non specificato",
   "settingsSignOut": "Esci",
+  "logoutStorageFailed": "Disconnessione richiesta. Non è stato possibile confermare la cancellazione delle credenziali salvate. Riprova prima di continuare. Se la memoria del dispositivo non è disponibile, l'accesso automatico potrebbe essere ancora possibile.",
   "settingsThemeSaveFailed": "Impossibile salvare la preferenza del tema",
   "commonBack": "Indietro",
   "authToken": "Token di sicurezza Ghostfolio",

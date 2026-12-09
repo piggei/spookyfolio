@@ -24,6 +24,7 @@
   "settingsPerformance": "Metoda obliczania wyników",
   "commonNotSpecified": "Nie określono",
   "settingsSignOut": "Wyloguj się",
+  "logoutStorageFailed": "Zażądano wylogowania. Nie udało się potwierdzić usunięcia zapisanych danych logowania. Spróbuj ponownie przed kontynuowaniem. Jeśli pamięć urządzenia jest niedostępna, automatyczne logowanie może nadal być możliwe.",
   "settingsThemeSaveFailed": "Nie udało się zapisać ustawienia motywu",
   "commonBack": "Wstecz",
   "authToken": "Token bezpieczeństwa Ghostfolio",

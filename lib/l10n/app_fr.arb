@@ -24,6 +24,7 @@
   "settingsPerformance": "Méthode de calcul de la performance",
   "commonNotSpecified": "Non spécifié",
   "settingsSignOut": "Se déconnecter",
+  "logoutStorageFailed": "Déconnexion demandée. La suppression des identifiants enregistrés n’a pas pu être confirmée. Réessayez avant de continuer. Si le stockage de l’appareil est indisponible, la connexion automatique peut rester possible.",
   "settingsThemeSaveFailed": "Impossible d’enregistrer la préférence de thème",
   "commonBack": "Retour",
   "authToken": "Jeton de sécurité Ghostfolio",
