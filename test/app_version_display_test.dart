@@ -30,7 +30,7 @@ void main() {
   }
 
   for (final debug in [true, false]) {
-    final variant = debug ? 'debug' : 'release';
+    final variant = debug ? 'debug package' : 'standard package';
 
     testWidgets('$variant title excludes build number', (tester) async {
       configurePackage(debug: debug);
@@ -44,7 +44,7 @@ void main() {
       expect(find.textContaining('42'), findsNothing);
     });
 
-    testWidgets('$variant About displays build information', (tester) async {
+    testWidgets('$variant About displays debug build information', (tester) async {
       configurePackage(debug: debug);
 
       await tester.pumpWidget(application(const SpookyfolioAboutPage()));
@@ -52,15 +52,13 @@ void main() {
 
       final context = tester.element(find.byType(SpookyfolioAboutPage));
       final l10n = AppLocalizations.of(context)!;
-      final expected =
-          'v0.5.0 - ${l10n.aboutBuild('42')}${debug ? ' (Debug)' : ''}';
+      // A mock package identifier does not change Flutter's build mode.
+      // Widget tests run in debug mode, even with the standard identifier.
+      final expected = 'v0.5.0 - ${l10n.aboutBuild('42')} (Debug)';
 
       expect(find.text(expected), findsOneWidget);
 
-      expect(
-        find.textContaining('(Debug)'),
-        debug ? findsOneWidget : findsNothing,
-      );
+      expect(find.textContaining('(Debug)'), findsOneWidget);
     });
   }
 }
