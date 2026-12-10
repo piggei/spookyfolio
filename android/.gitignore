@@ -13,3 +13,6 @@ key.properties
 # Generated Android build outputs and draft dependency metadata
 /build/
 /gradle/verification-metadata.dryrun.xml
+
+# Kotlin compiler working state
+/.kotlin/

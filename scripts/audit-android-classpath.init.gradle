@@ -1,0 +1,40 @@
+// Read-only qualification of the actual settings classpath and Android runtime.
+// Run with strict dependency verification and configuration cache disabled.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+def expectedRoot = new File(System.getProperty("sf.audit.androidDir")).canonicalFile
+
+def report = { scope, cfg ->
+    if (cfg == null) throw new GradleException("Missing configuration: " + scope)
+    def result = cfg.incoming.resolutionResult
+    def unresolved = result.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+    unresolved.each { println("SF_AUDIT\tUNRESOLVED\t" + scope + "\t" + it.attempted.displayName) }
+    if (!unresolved.isEmpty()) throw new GradleException("Unresolved dependencies: " + scope)
+    def gavs = result.allComponents.findAll {
+        it.id instanceof ModuleComponentIdentifier
+    }.collect {
+        def id = it.id
+        id.group + ":" + id.module + ":" + id.version
+    }.toSet().sort()
+    if (gavs.isEmpty()) throw new GradleException("Empty configuration: " + scope)
+    println("SF_AUDIT\tCOUNT\t" + scope + "\t" + gavs.size())
+    gavs.each { println("SF_AUDIT\tGAV\t" + scope + "\t" + it) }
+}
+
+gradle.settingsEvaluated { settings ->
+    if (settings.settingsDir.canonicalFile == expectedRoot) {
+        report("android:settings", settings.buildscript.configurations.findByName("classpath"))
+    }
+}
+
+gradle.beforeProject { project ->
+    if (project.rootDir.canonicalFile == expectedRoot && project.path == ":app") {
+        project.tasks.register("sfAuditRuntime") {
+            doLast {
+                report("android::app:releaseRuntimeClasspath",
+                       project.configurations.findByName("releaseRuntimeClasspath"))
+            }
+        }
+    }
+}
