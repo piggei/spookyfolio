@@ -94,16 +94,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (
-            cd android
-            ./gradlew --no-daemon --no-parallel --max-workers=1 \
-              --no-configuration-cache --console=plain \
-              --dependency-verification=strict \
-              -Dorg.gradle.jvmargs=-Xmx3g \
-              "-Dsf.audit.androidDir=$PWD" \
-              --init-script ../scripts/audit-android-classpath.init.gradle \
-              :app:sfAuditRuntime
-          ) 2>&1 | tee "$RUNNER_TEMP/android-classpath.log"
+          # Retry only a transient Maven Central rate limit, never a verification failure.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/android-classpath.log"
+            if (
+              cd android
+              ./gradlew --no-daemon --no-parallel --max-workers=1 \
+                --no-configuration-cache --console=plain \
+                --dependency-verification=strict \
+                -Dorg.gradle.jvmargs=-Xmx3g \
+                "-Dsf.audit.androidDir=$PWD" \
+                --init-script ../scripts/audit-android-classpath.init.gradle \
+                :app:sfAuditRuntime
+            ) 2>&1 | tee "$log"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ] ||
+               grep -qi 'Dependency verification failed' "$log" ||
+               ! grep -Fq 'https://repo.maven.apache.org/maven2/' "$log" ||
+               ! grep -Fq 'Received status code 429' "$log"; then
+              exit 1
+            fi
+            echo "Maven Central HTTP 429; retrying strict resolution after backoff."
+            sleep "$((attempt * 60))"
+          done
           python3 - "$RUNNER_TEMP/android-classpath.log" <<'PY'
           import re
           import sys
@@ -194,5 +208,6 @@ jobs:
         timeout-minutes: 5
         run: |
           python3 scripts/report-missing-gradle-hashes.py \
+            --artifact 'com.google.guava:guava-parent:33.3.1-jre:guava-parent-33.3.1-jre.pom' \
             "$RUNNER_TEMP/android-classpath.log" \
             "$RUNNER_TEMP/android-release.log"
