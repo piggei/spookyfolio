@@ -12,6 +12,9 @@ on:
       - 'scripts/test_gradle_verification.py'
       - 'scripts/check-native-privacy.py'
       - 'scripts/audit-android-classpath.init.gradle'
+      - 'scripts/audit-android-lint.init.gradle'
+      - 'scripts/check-android-lint-graph.py'
+      - 'scripts/test_android_lint_graph.py'
       - 'scripts/report-missing-gradle-hashes.py'
       - '.github/workflows/android-native-ci.yml'
 
@@ -39,6 +42,7 @@ jobs:
         run: |
           python3 scripts/check-gradle-verification.py
           python3 scripts/test_gradle_verification.py -v
+          python3 scripts/test_android_lint_graph.py -v
           python3 scripts/check-native-privacy.py
 
       - name: Validate Gradle wrapper JAR
@@ -105,7 +109,8 @@ jobs:
                 -Dorg.gradle.jvmargs=-Xmx3g \
                 "-Dsf.audit.androidDir=$PWD" \
                 --init-script ../scripts/audit-android-classpath.init.gradle \
-                :app:sfAuditRuntime
+                --init-script ../scripts/audit-android-lint.init.gradle \
+                sfAuditLint :app:sfAuditRuntime
             ) 2>&1 | tee "$log"; then
               break
             fi
@@ -149,6 +154,10 @@ jobs:
           print("Actual runtime coordinates:", len(runtime))
           PY
 
+      - name: Validate resolved Android Lint artifacts
+        run: |
+          python3 scripts/check-android-lint-graph.py "$RUNNER_TEMP/android-classpath.log"
+
       - name: Build and verify with disposable signing key
         shell: bash
         run: |
@@ -160,7 +169,8 @@ jobs:
           # No repository/environment signing secrets or counter allocation.
           unset SPOOKYFOLIO_KEYSTORE_BASE64
           export SPOOKYFOLIO_KEYSTORE_PATH="$tmp/qualification.p12"
-          export SPOOKYFOLIO_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          SPOOKYFOLIO_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export SPOOKYFOLIO_KEYSTORE_PASSWORD
           export SPOOKYFOLIO_KEY_ALIAS=qualification
           export SPOOKYFOLIO_KEY_PASSWORD="$SPOOKYFOLIO_KEYSTORE_PASSWORD"
 
@@ -199,6 +209,17 @@ jobs:
           done
           sha256sum "$apk"
           python3 scripts/check-gradle-verification.py
+          # Exercise the actual Lint engine with the A3 dependencies.
+          (
+            cd android
+            ./gradlew --no-daemon --no-parallel --max-workers=1 \
+              --no-configuration-cache --console=plain \
+              --dependency-verification=strict \
+              -Dorg.gradle.jvmargs=-Xmx3g \
+              :app:lintRelease
+          ) 2>&1 | tee "$RUNNER_TEMP/android-lint-release.log"
+
+          echo "Android Lint release execution: PASS"
           echo "Qualified source: $(git rev-parse HEAD)"
           echo "Disposable-key release qualification passed; no APK uploaded or published."
           rm -f "$apk"
