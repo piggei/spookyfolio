@@ -12,6 +12,9 @@ on:
       - 'scripts/test_gradle_verification.py'
       - 'scripts/check-native-privacy.py'
       - 'scripts/audit-android-classpath.init.gradle'
+      - 'scripts/audit-android-lint.init.gradle'
+      - 'scripts/check-android-lint-graph.py'
+      - 'scripts/test_android_lint_graph.py'
       - 'scripts/report-missing-gradle-hashes.py'
       - '.github/workflows/android-native-ci.yml'
 
@@ -39,6 +42,7 @@ jobs:
         run: |
           python3 scripts/check-gradle-verification.py
           python3 scripts/test_gradle_verification.py -v
+          python3 scripts/test_android_lint_graph.py -v
           python3 scripts/check-native-privacy.py
 
       - name: Validate Gradle wrapper JAR
@@ -105,7 +109,8 @@ jobs:
                 -Dorg.gradle.jvmargs=-Xmx3g \
                 "-Dsf.audit.androidDir=$PWD" \
                 --init-script ../scripts/audit-android-classpath.init.gradle \
-                :app:sfAuditRuntime
+                --init-script ../scripts/audit-android-lint.init.gradle \
+                sfAuditLint :app:sfAuditRuntime
             ) 2>&1 | tee "$log"; then
               break
             fi
@@ -149,6 +154,10 @@ jobs:
           print("Actual runtime coordinates:", len(runtime))
           PY
 
+      - name: Validate resolved Android Lint artifacts
+        run: |
+          python3 scripts/check-android-lint-graph.py "$RUNNER_TEMP/android-classpath.log"
+
       - name: Build and verify with disposable signing key
         shell: bash
         run: |
@@ -160,7 +169,8 @@ jobs:
           # No repository/environment signing secrets or counter allocation.
           unset SPOOKYFOLIO_KEYSTORE_BASE64
           export SPOOKYFOLIO_KEYSTORE_PATH="$tmp/qualification.p12"
-          export SPOOKYFOLIO_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          SPOOKYFOLIO_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          export SPOOKYFOLIO_KEYSTORE_PASSWORD
           export SPOOKYFOLIO_KEY_ALIAS=qualification
           export SPOOKYFOLIO_KEY_PASSWORD="$SPOOKYFOLIO_KEYSTORE_PASSWORD"
 
@@ -199,9 +209,82 @@ jobs:
           done
           sha256sum "$apk"
           python3 scripts/check-gradle-verification.py
-          echo "Qualified source: $(git rev-parse HEAD)"
+          echo "Qualified APK source: $(git rev-parse HEAD)"
           echo "Disposable-key release qualification passed; no APK uploaded or published."
           rm -f "$apk"
+
+      - name: Set up Java 21 for Android Lint
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.5.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Qualify Android Lint under Java 21
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Lint's JavaDoc parser uses Java 21 collection APIs.
+          # APK compilation and application bytecode remain on Java 17.
+          java -version
+
+          (
+            cd android
+            ./gradlew --no-daemon --no-parallel --max-workers=1 \
+              --no-configuration-cache --console=plain \
+              --dependency-verification=strict \
+              "-Dorg.gradle.java.home=$JAVA_HOME" \
+              -Dorg.gradle.jvmargs=-Xmx3g \
+              "-Dsf.audit.androidDir=$PWD" \
+              --init-script ../scripts/audit-android-classpath.init.gradle \
+              --init-script ../scripts/audit-android-lint.init.gradle \
+              sfAuditLint :app:sfAuditRuntime
+          ) 2>&1 | tee "$RUNNER_TEMP/android-classpath-java21.log"
+
+          python3 scripts/check-android-lint-graph.py "$RUNNER_TEMP/android-classpath-java21.log"
+
+          python3 - "$RUNNER_TEMP" <<'PYTHON'
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+
+          def inventory(name):
+              rows = set()
+              for line in (root / name).read_text().splitlines():
+                  if not line.startswith(("SF_AUDIT\t", "SF_LINT\t")):
+                      continue
+                  _, kind, _, _ = line.split("\t", 3)
+                  assert kind not in {"UNRESOLVED", "MISSING"}, line
+                  if kind in {"GAV", "COUNT", "FILES"}:
+                      rows.add(line)
+              assert rows, name
+              return rows
+
+          java17 = inventory("android-classpath.log")
+          java21 = inventory("android-classpath-java21.log")
+
+          assert java17 == java21, (
+              sorted(java17 - java21),
+              sorted(java21 - java17),
+          )
+
+          print("Java 17 and Java 21 graph equality: PASS")
+          PYTHON
+
+          (
+            cd android
+            ./gradlew --no-daemon --no-parallel --max-workers=1 \
+              --no-configuration-cache --console=plain \
+              --dependency-verification=strict \
+              "-Dorg.gradle.java.home=$JAVA_HOME" \
+              -Dorg.gradle.jvmargs=-Xmx3g \
+              :app:lintRelease
+          ) 2>&1 | tee "$RUNNER_TEMP/android-lint-release.log"
+
+          python3 scripts/check-gradle-verification.py
+          echo "Android Lint release execution: PASS"
+          echo "Qualified source: $(git rev-parse HEAD)"
 
       - name: Report missing Gradle checksums (diagnostic only)
         if: failure()
@@ -209,4 +292,6 @@ jobs:
         run: |
           python3 scripts/report-missing-gradle-hashes.py \
             "$RUNNER_TEMP/android-classpath.log" \
-            "$RUNNER_TEMP/android-release.log"
+            "$RUNNER_TEMP/android-release.log" \
+            "$RUNNER_TEMP/android-classpath-java21.log" \
+            "$RUNNER_TEMP/android-lint-release.log"

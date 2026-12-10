@@ -1,0 +1,72 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+def expectedRoot =
+    new File(System.getProperty("sf.audit.androidDir")).canonicalFile
+
+gradle.beforeProject { project ->
+    if (project.rootDir.canonicalFile != expectedRoot) {
+        return
+    }
+
+    project.tasks.register("sfAuditLint") {
+        doLast {
+            def configs = project.configurations.findAll {
+                it.name.toLowerCase(java.util.Locale.ROOT).contains("lint")
+            }
+
+            configs.sort { it.name }.each { cfg ->
+                def scope = project.path + ":" + cfg.name
+
+                println("SF_LINT\tCONFIG\t" +
+                    scope + "\t" + cfg.canBeResolved)
+
+                if (cfg.name != "androidLintTool" ||
+                    !cfg.canBeResolved) {
+                    return
+                }
+
+                def files = cfg.files
+                if (files.isEmpty() || files.any { !it.isFile() }) {
+                    throw new GradleException(
+                        "Missing Lint artifacts: " + scope
+                    )
+                }
+
+                println("SF_LINT\tFILES\t" +
+                    scope + "\t" + files.size())
+
+                def result = cfg.incoming.resolutionResult
+
+                def unresolved = result.allDependencies.findAll {
+                    it instanceof UnresolvedDependencyResult
+                }
+
+                unresolved.each {
+                    println("SF_LINT\tUNRESOLVED\t" +
+                        scope + "\t" + it.attempted.displayName)
+                }
+
+                if (!unresolved.isEmpty()) {
+                    throw new GradleException(
+                        "Unresolved dependencies: " + scope
+                    )
+                }
+
+                def gavs = result.allComponents.findAll {
+                    it.id instanceof ModuleComponentIdentifier
+                }.collect {
+                    def id = it.id
+                    id.group + ":" + id.module + ":" + id.version
+                }.toSet().sort()
+
+                println("SF_LINT\tCOUNT\t" +
+                    scope + "\t" + gavs.size())
+
+                gavs.each {
+                    println("SF_LINT\tGAV\t" + scope + "\t" + it)
+                }
+            }
+        }
+    }
+}
