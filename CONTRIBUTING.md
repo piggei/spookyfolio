@@ -11,8 +11,8 @@ Ghostfolio-NG.
   reproducible bugs and sufficiently scoped enhancements.
 - Never attach real access tokens, authentication responses, signing keys,
   private server addresses or personal financial records to reports.
-- For security vulnerabilities, avoid posting exploit details in public Issues;
-  contact the maintainer privately before public disclosure.
+- Report security vulnerabilities through the [private reporting form](https://github.com/piggei/spookyfolio/security/advisories/new);
+  follow the [security policy](SECURITY.md) instead of posting exploit details publicly.
 
 ## Development workflow
 

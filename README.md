@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.5.2`, with consistent chart styling, adaptive allocation visibility, localization in 14 languages and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application and has not undergone a comprehensive security audit.
+> **Status:** source version `0.5.2`, with consistent chart styling, adaptive allocation visibility, localization in 14 languages and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -106,7 +106,7 @@ Changing language preserves the current session, navigation, loaded views, filte
 
 ## Current navigation
 
-The AppBar displays the application version without the build number. The About page displays the installed version and build number, including a Debug indicator for debug packages. Its **three-dot dropdown menu** selects the main section, highlights the current section and does not include a Refresh action.
+The AppBar displays the application version without the build number. The About page displays the installed version and build number, including a Debug or Profile indicator based on the actual Flutter build mode. Its **three-dot dropdown menu** selects the main section, highlights the current section and does not include a Refresh action.
 
 | Main section | Subsections |
 |---|---|
@@ -126,7 +126,7 @@ Join the [Spookyfolio community](https://github.com/piggei/spookyfolio/discussio
 - [Open an issue](https://github.com/piggei/spookyfolio/issues/new/choose): report a reproducible bug, request a specific feature or suggest a translation improvement.
 - [Contributing guidelines](CONTRIBUTING.md): learn how to contribute safely.
 
-Please search existing issues and discussions first, and redact private server addresses, credentials and personal financial information before sharing screenshots or diagnostic information.
+Please search existing issues and discussions first, and redact private server addresses, credentials and personal financial information before sharing screenshots or diagnostic information. For vulnerabilities, use the [private reporting form](https://github.com/piggei/spookyfolio/security/advisories/new) and follow the [security policy](SECURITY.md).
 
 ## Development prerequisites
 
@@ -162,7 +162,7 @@ Build outputs and local SDK paths are not committed. Android builds use the Grad
 
 ## Configuration and security
 
-Spookyfolio uses the configured Ghostfolio server URL and its authentication endpoints. Do not commit security tokens, API keys, local environment files, signing keys, or personal portfolio data. Before reporting a bug, redact server addresses and financial data when needed.
+Spookyfolio uses the configured Ghostfolio server URL and its authentication endpoints. Prefer HTTPS even on a local network. HTTP is retained for literal private/loopback IPv4 addresses for compatibility and can expose credentials and financial data, including during automatic session restoration. See [connection security](docs/connection-security.md). Do not commit security tokens, API keys, local environment files, signing keys or personal portfolio data. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
