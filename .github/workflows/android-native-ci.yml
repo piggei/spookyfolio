@@ -208,6 +208,5 @@ jobs:
         timeout-minutes: 5
         run: |
           python3 scripts/report-missing-gradle-hashes.py \
-            --artifact 'com.google.guava:guava-parent:33.3.1-jre:guava-parent-33.3.1-jre.pom' \
             "$RUNNER_TEMP/android-classpath.log" \
             "$RUNNER_TEMP/android-release.log"
