@@ -12,6 +12,7 @@ on:
       - 'scripts/test_gradle_verification.py'
       - 'scripts/check-native-privacy.py'
       - 'scripts/audit-android-classpath.init.gradle'
+      - 'scripts/report-missing-gradle-hashes.py'
       - '.github/workflows/android-native-ci.yml'
 
 permissions:
@@ -102,7 +103,7 @@ jobs:
               "-Dsf.audit.androidDir=$PWD" \
               --init-script ../scripts/audit-android-classpath.init.gradle \
               :app:sfAuditRuntime
-          ) | tee "$RUNNER_TEMP/android-classpath.log"
+          ) 2>&1 | tee "$RUNNER_TEMP/android-classpath.log"
           python3 - "$RUNNER_TEMP/android-classpath.log" <<'PY'
           import re
           import sys
@@ -160,7 +161,7 @@ jobs:
           export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process -Dorg.gradle.dependency.verification=strict"
           flutter build apk --release --no-pub \
             --target-platform android-arm,android-arm64,android-x64 \
-            --build-number=39
+            --build-number=39 2>&1 | tee "$RUNNER_TEMP/android-release.log"
 
           apk=build/app/outputs/flutter-apk/app-release.apk
           tools="$ANDROID_HOME/build-tools/36.0.0"
@@ -187,3 +188,11 @@ jobs:
           echo "Qualified source: $(git rev-parse HEAD)"
           echo "Disposable-key release qualification passed; no APK uploaded or published."
           rm -f "$apk"
+
+      - name: Report missing Gradle checksums (diagnostic only)
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          python3 scripts/report-missing-gradle-hashes.py \
+            "$RUNNER_TEMP/android-classpath.log" \
+            "$RUNNER_TEMP/android-release.log"
