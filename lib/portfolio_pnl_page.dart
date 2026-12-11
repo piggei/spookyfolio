@@ -154,7 +154,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   Future<void> _loadDaily() async {
     final history = _read;
     if (_percent || history == null || history.data == null ||
-        history.data!.points.isEmpty || _legacyDaily) return;
+        history.data!.points.isEmpty || _legacyDaily) {
+      return;
+    }
     final period = _calendar.dailyRange(_series?.firstHistoricalDate);
     if (period == null) {
       setState(() {
