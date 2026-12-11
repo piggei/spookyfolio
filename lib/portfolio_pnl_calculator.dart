@@ -109,9 +109,10 @@ class PnlSeries {
     var start = period.start;
     final inception = firstHistoricalDate;
     final observed = _firstObserved;
-    if (inception != null && observed != null &&
-        !inception.isBefore(start) && observed.isAfter(start)) {
-      start = observed;
+    if (inception != null && observed != null && !inception.isBefore(start)) {
+      // Only pre-inception dates (and the baseline itself) can be ignored.
+      // An absent day after a known baseline is a gap, not pre-history.
+      start = inception.add(_day);
     }
     if (start.isAfter(end)) return null;
     double? total;

@@ -37,6 +37,7 @@ class GhostfolioProfile {
     this.permissions = const [],
     this.scopes = const [],
     this.isRestrictedView = true,
+    this.isZenView = false,
     this.portfolioTargets = const PortfolioTargetsSettings.notConfigured(),
   });
   final String id;
@@ -46,6 +47,10 @@ class GhostfolioProfile {
   final List<String> permissions;
   final List<String> scopes;
   final bool isRestrictedView;
+  final bool isZenView;
+
+  bool get canReadPnl => !isRestrictedView && !isZenView &&
+      scopes.contains('portfolio:read:values');
   final PortfolioTargetsSettings portfolioTargets;
 
   bool get canReadTargetValues =>
@@ -102,6 +107,7 @@ class GhostfolioProfile {
       permissions: validatedStrings(json['permissions']),
       scopes: validatedStrings(json['scopes']),
       isRestrictedView: settings['isRestrictedView'] == true,
+      isZenView: settings['viewMode'] == 'ZEN',
       baseCurrency: settings['baseCurrency'] is String
           ? settings['baseCurrency'] as String
           : null,
@@ -316,7 +322,8 @@ class PortfolioHistory {
             date: date,
             calendarDate: item['date'] as String,
             netPerformanceWithCurrencyEffect: _optionalNumber(
-              item, 'netPerformanceWithCurrencyEffect',
+              item,
+              'netPerformanceWithCurrencyEffect',
             ),
             value: _optionalNumber(item, 'value'),
             totalInvestmentValueWithCurrencyEffect: _optionalNumber(
@@ -990,7 +997,9 @@ class PortfolioClient {
     final client = _clientFactory();
     try {
       final result = await _fetchJson(
-        client, uri, jwt,
+        client,
+        uri,
+        jwt,
         periods: periods,
       ).timeout(_timeout);
       return parsePnlPercentages(result, periods);
@@ -1047,7 +1056,9 @@ class PortfolioClient {
       ..headers[HttpHeaders.authorizationHeader] = 'Bearer $jwt';
     if (periods != null) {
       request.headers[HttpHeaders.contentTypeHeader] = 'application/json';
-      request.body = jsonEncode({'periods': periods.map((p) => p.toJson()).toList()});
+      request.body = jsonEncode({
+        'periods': periods.map((p) => p.toJson()).toList(),
+      });
     }
     final response = await client.send(request);
     if (response.statusCode == 401 || response.statusCode == 403) {

@@ -28,6 +28,33 @@ void main() {
     expect(amount('2024-03-01', '2024-03-04'), isNull);
   });
 
+  test('initial baseline is not profit; a later missing day invalidates the total', () {
+    final today = DateTime.utc(2024, 3, 5);
+    final period = PnlPeriod(DateTime.utc(2024, 3), today);
+    final complete = PnlSeries(history([
+      ('2024-03-03', 100),
+      ('2024-03-04', 105),
+      ('2024-03-05', 103),
+    ]));
+    expect(complete.amount(period, today), 3);
+    final gap = PnlSeries(history([
+      ('2024-03-02', 100),
+      ('2024-03-04', 105),
+      ('2024-03-05', 103),
+    ]));
+    expect(gap.amount(period, today), isNull);
+  });
+
+  test('duplicate dates invalidate the adjacent deltas', () {
+    final series = PnlSeries(history([
+      ('2024-03-01', 100),
+      ('2024-03-02', 105),
+      ('2024-03-02', 110),
+      ('2024-03-03', 115),
+    ]));
+    expect(series.isEmpty, isTrue);
+  });
+
   test('weeks clipped to month and no future percentage periods', () {
     final today = DateTime.utc(2024, 3, 15);
     final calendar = PnlCalendar(PnlView.weekly, today, today);

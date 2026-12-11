@@ -1,0 +1,220 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:spookyfolio/app_localization_delegates.dart';
+import 'package:spookyfolio/mobile_shell.dart';
+import 'package:spookyfolio/portfolio_client.dart';
+import 'package:spookyfolio/portfolio_pnl_models.dart';
+import 'package:spookyfolio/portfolio_pnl_page.dart';
+
+class PnlApi {
+  final requests = <http.Request>[];
+  bool zen = false;
+  bool oldServer = false;
+  bool restricted = false;
+  Completer<http.Response>? pendingPercent;
+  final today = pnlToday();
+
+  http.Response response(Object data) => http.Response(jsonEncode(data), 200,
+      headers: {'content-type': 'application/json'});
+
+  late final client = PortfolioClient(clientFactory: () => MockClient((request) async {
+    requests.add(request);
+    switch (request.url.path) {
+      case '/api/v1/user':
+        return response({
+          'id': request.headers['authorization'],
+          'scopes': ['portfolio:read:values', 'account:read'],
+          'settings': {
+            'baseCurrency': 'EUR',
+            'performanceCalculationType': 'ROAI',
+            'isRestrictedView': restricted,
+            'viewMode': zen ? 'ZEN' : 'DEFAULT',
+          },
+        });
+      case '/api/v1/portfolio/details':
+        return response({'holdings': []});
+      case '/api/v1/accounts':
+        return response({'accounts': [
+          {'id': '11111111-1111-1111-1111-111111111111',
+            'name': 'Broker EUR', 'currency': 'EUR'},
+        ]});
+      case '/api/v2/portfolio/performance':
+        return response({
+          'chart': [
+            for (var index = 3; index >= 0; index--)
+              {
+                'date': pnlKey(today.subtract(Duration(days: index))),
+                'netPerformanceWithCurrencyEffect': 100 - index * 10,
+                'netPerformanceInPercentageWithCurrencyEffect': .01,
+              },
+          ],
+        });
+      case '/api/v2/portfolio/performance/calendar':
+        if (oldServer) return http.Response('', 404);
+        final pending = pendingPercent;
+        if (pending != null) return pending.future;
+        final json = jsonDecode(request.body) as Map<String, dynamic>;
+        return response([
+          for (final period in json['periods'] as List)
+            {...(period as Map<String, dynamic>), 'percentage': 1.25},
+        ]);
+      default:
+        throw StateError('Unexpected endpoint');
+    }
+  }));
+
+  List<http.Request> get histories => requests.where((r) =>
+      r.url.path == '/api/v2/portfolio/performance').toList();
+  List<http.Request> get percentages => requests.where((r) =>
+      r.url.path.endsWith('/performance/calendar')).toList();
+}
+
+Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+  supportedLocales: const [Locale('en'), Locale('it')],
+  locale: locale,
+  home: MobileShell(
+    serverUrl: 'https://example.test', jwt: jwt, isGhostfolioNg: ng,
+    client: api.client, onSignOut: () async {},
+  ),
+);
+
+Future<void> select(WidgetTester tester, String name) async {
+  await tester.tap(find.byKey(ValueKey('destination-$name')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapKey(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('PnL is NG-only, lazy, unfiltered and independent of Dashboard range', (tester) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(api.histories, hasLength(1));
+    expect(api.percentages, isEmpty);
+    await tester.tap(find.byTooltip('Select account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Broker EUR'));
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['accounts'], isNotNull);
+    final ytd = find.widgetWithText(ChoiceChip, 'YTD');
+    await tester.ensureVisible(ytd);
+    await tester.tap(ytd);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+
+    await select(tester, 'pnl');
+    expect(find.byKey(const ValueKey('pnl-page')), findsOneWidget);
+    expect(api.histories.last.url.queryParameters, {'range': 'max'});
+    expect(find.byTooltip('Select account'), findsNothing);
+    final count = api.histories.length;
+    await tapKey(tester, 'pnl-view-last30');
+    expect(api.histories, hasLength(count));
+    await tapKey(tester, 'pnl-unit-percent');
+    expect(api.percentages, hasLength(1));
+    expect(api.percentages.single.url.queryParameters, isEmpty);
+    final totalFinder = find.byKey(const ValueKey('pnl-total'));
+    await tester.scrollUntilVisible(totalFinder, 100,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('pnl-page')),
+          matching: find.byType(Scrollable),
+        ));
+    final total = tester.widget<Text>(totalFinder);
+    expect(total.data, '+1.25%');
+    await select(tester, 'overview');
+    expect(find.byTooltip('Select account'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
+    await select(tester, 'pnl');
+    expect(api.histories, hasLength(count));
+    expect(api.percentages, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('older NG server keeps monetary mode available', (tester) async {
+    final api = PnlApi()..oldServer = true;
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    await tapKey(tester, 'pnl-unit-percent');
+    expect(find.text('This server does not support calendar returns.'), findsOneWidget);
+    await tapKey(tester, 'pnl-unit-money');
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('pnl-total')), 100,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('pnl-page')),
+          matching: find.byType(Scrollable),
+        ));
+    expect(find.byKey(const ValueKey('pnl-total')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ZEN and restricted sessions never fetch PnL data', (tester) async {
+    for (final zen in [true, false]) {
+      final api = PnlApi()
+        ..zen = zen
+        ..restricted = !zen;
+      await tester.pumpWidget(app(api, jwt: zen ? 'zen' : 'restricted'));
+      await tester.pumpAndSettle();
+      final count = api.histories.length;
+      await select(tester, 'pnl');
+      expect(api.histories, hasLength(count));
+      expect(api.percentages, isEmpty);
+      expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
+      expect(find.text('Calendar values are unavailable in this restricted view.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('five narrow Italian Dashboard destinations keep icon centers aligned', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(app(PnlApi(), locale: const Locale('it')));
+    await tester.pumpAndSettle();
+    final centers = <Offset>[];
+    for (final name in ['overview', 'investedEarned', 'pnl', 'allocations', 'goals']) {
+      final destination = find.byKey(ValueKey('destination-$name'));
+      final icon = find.descendant(of: destination, matching: find.byType(Icon)).first;
+      final center = tester.getCenter(icon);
+      expect(center.dx, closeTo(tester.getCenter(destination).dx, 1));
+      centers.add(center);
+    }
+    for (final center in centers) {
+      expect(center.dy, closeTo(centers.first.dy, 1));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('session replacement drops pending calendar results and destination', (tester) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    api.pendingPercent = Completer<http.Response>();
+    final chip = find.byKey(const ValueKey('pnl-unit-percent'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.percentages, hasLength(1));
+    await tester.pumpWidget(app(api, ng: false, jwt: 'new'));
+    api.pendingPercent!.complete(api.response([]));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -637,6 +637,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(destination('goals'), findsNothing);
+    expect(destination('pnl'), findsNothing);
     expect(destination('allocations'), findsOneWidget);
     expect(api.profiles, 2);
     expect(api.catalogs, 0);
@@ -658,7 +659,7 @@ void main() {
       navigation.destinations.cast<NavigationDestination>().map(
         (item) => item.label,
       ),
-      ['Overview', 'Invested vs Earned', 'Allocations', 'Goals'],
+      ['Overview', 'Invested vs Earned', 'PnL', 'Allocations', 'Goals'],
     );
 
     expect(api.profiles, 2);
@@ -965,12 +966,12 @@ void main() {
       find.byKey(const ValueKey('subsections-dashboard')),
     );
 
-    expect(navigation.selectedIndex, 3);
+    expect(navigation.selectedIndex, 4);
     expect(goalsContent, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('four NG destinations fit a narrow smartphone', (tester) async {
+  testWidgets('five NG destinations fit a narrow smartphone', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
 
