@@ -25,95 +25,122 @@ class PnlApi {
   final today = pnlToday();
   double dailyAmount = 10;
 
-  http.Response response(Object data) => http.Response(jsonEncode(data), 200,
-      headers: {'content-type': 'application/json'});
+  http.Response response(Object data) => http.Response(
+    jsonEncode(data),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
 
-  late final client = PortfolioClient(clientFactory: () => MockClient((request) async {
-    requests.add(request);
-    switch (request.url.path) {
-      case '/api/v1/user':
-        return response({
-          'id': request.headers['authorization'],
-          'scopes': ['portfolio:read:values', 'account:read'],
-          'settings': {
-            'baseCurrency': 'EUR',
-            'performanceCalculationType': 'ROAI',
-            'isRestrictedView': restricted,
-            'viewMode': zen ? 'ZEN' : 'DEFAULT',
-          },
-        });
-      case '/api/v1/portfolio/details':
-        return response({'holdings': []});
-      case '/api/v1/accounts':
-        return response({'accounts': [
-          {'id': '11111111-1111-1111-1111-111111111111',
-            'name': 'Broker EUR', 'currency': 'EUR'},
-        ]});
-      case '/api/v2/portfolio/performance':
-        return response({
-          'chart': [
-            for (var index = 3; index >= 0; index--)
-              if (!sparseHistory || index != 1)
+  late final client = PortfolioClient(
+    clientFactory: () => MockClient((request) async {
+      requests.add(request);
+      switch (request.url.path) {
+        case '/api/v1/user':
+          return response({
+            'id': request.headers['authorization'],
+            'scopes': ['portfolio:read:values', 'account:read'],
+            'settings': {
+              'baseCurrency': 'EUR',
+              'performanceCalculationType': 'ROAI',
+              'isRestrictedView': restricted,
+              'viewMode': zen ? 'ZEN' : 'DEFAULT',
+            },
+          });
+        case '/api/v1/portfolio/details':
+          return response({'holdings': []});
+        case '/api/v1/accounts':
+          return response({
+            'accounts': [
               {
-                'date': pnlKey(today.subtract(Duration(days: index))),
-                'netPerformanceWithCurrencyEffect': 100 - index * dailyAmount,
-                'netPerformanceInPercentageWithCurrencyEffect': .01,
+                'id': '11111111-1111-1111-1111-111111111111',
+                'name': 'Broker EUR',
+                'currency': 'EUR',
               },
-          ],
-        });
-      case '/api/v2/portfolio/performance/daily':
-        if (oldServer || dailyError != null) {
-          return http.Response('', dailyError ?? 404);
-        }
-        final pending = pendingDaily;
-        if (pending != null) return pending.future;
-        final json = jsonDecode(request.body) as Map<String, dynamic>;
-        final start = pnlDate(json['startDate'] as String)!;
-        final end = pnlDate(json['endDate'] as String)!;
-        return response({
-          ...json, 'userId': request.headers['authorization'], 'baseCurrency': 'EUR',
-          'days': [
-            for (var date = start; !date.isAfter(end);
-                date = date.add(const Duration(days: 1)))
-              {'date': pnlKey(date), 'pnl': {
-                'status': unavailableToday && date == today
-                    ? 'unavailable' : 'available',
-                'dailyPnl': unavailableToday && date == today
-                    ? null : dailyAmount.toString(),
-              }},
-          ],
-        });
-      case '/api/v2/portfolio/performance/calendar':
-        if (oldServer) return http.Response('', 404);
-        final pending = pendingPercent;
-        if (pending != null) return pending.future;
-        final json = jsonDecode(request.body) as Map<String, dynamic>;
-        return response([
-          for (final period in json['periods'] as List)
-            {...(period as Map<String, dynamic>), 'percentage': 1.25},
-        ]);
-      default:
-        throw StateError('Unexpected endpoint');
-    }
-  }));
+            ],
+          });
+        case '/api/v2/portfolio/performance':
+          return response({
+            'chart': [
+              for (var index = 3; index >= 0; index--)
+                if (!sparseHistory || index != 1)
+                  {
+                    'date': pnlKey(today.subtract(Duration(days: index))),
+                    'netPerformanceWithCurrencyEffect':
+                        100 - index * dailyAmount,
+                    'netPerformanceInPercentageWithCurrencyEffect': .01,
+                  },
+            ],
+          });
+        case '/api/v2/portfolio/performance/daily':
+          if (oldServer || dailyError != null) {
+            return http.Response('', dailyError ?? 404);
+          }
+          final pending = pendingDaily;
+          if (pending != null) return pending.future;
+          final json = jsonDecode(request.body) as Map<String, dynamic>;
+          final start = pnlDate(json['startDate'] as String)!;
+          final end = pnlDate(json['endDate'] as String)!;
+          return response({
+            ...json,
+            'userId': request.headers['authorization'],
+            'baseCurrency': 'EUR',
+            'days': [
+              for (
+                var date = start;
+                !date.isAfter(end);
+                date = date.add(const Duration(days: 1))
+              )
+                {
+                  'date': pnlKey(date),
+                  'pnl': {
+                    'status': unavailableToday && date == today
+                        ? 'unavailable'
+                        : 'available',
+                    'dailyPnl': unavailableToday && date == today
+                        ? null
+                        : dailyAmount.toString(),
+                  },
+                },
+            ],
+          });
+        case '/api/v2/portfolio/performance/calendar':
+          if (oldServer) return http.Response('', 404);
+          final pending = pendingPercent;
+          if (pending != null) return pending.future;
+          final json = jsonDecode(request.body) as Map<String, dynamic>;
+          return response([
+            for (final period in json['periods'] as List)
+              {...(period as Map<String, dynamic>), 'percentage': 1.25},
+          ]);
+        default:
+          throw StateError('Unexpected endpoint');
+      }
+    }),
+  );
 
-  List<http.Request> get histories => requests.where((r) =>
-      r.url.path == '/api/v2/portfolio/performance').toList();
-  List<http.Request> get dailyRequests => requests.where((r) =>
-      r.url.path.endsWith('/performance/daily')).toList();
-  List<http.Request> get percentages => requests.where((r) =>
-      r.url.path.endsWith('/performance/calendar')).toList();
+  List<http.Request> get histories => requests
+      .where((r) => r.url.path == '/api/v2/portfolio/performance')
+      .toList();
+  List<http.Request> get dailyRequests =>
+      requests.where((r) => r.url.path.endsWith('/performance/daily')).toList();
+  List<http.Request> get percentages => requests
+      .where((r) => r.url.path.endsWith('/performance/calendar'))
+      .toList();
 }
 
-Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) => MaterialApp(
-  localizationsDelegates: appLocalizationDelegates,
-  supportedLocales: const [Locale('en'), Locale('it')],
-  locale: locale,
-  home: MobileShell(
-    serverUrl: 'https://example.test', jwt: jwt, isGhostfolioNg: ng,
-    client: api.client, onSignOut: () async {},
-  ),
-);
+Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) =>
+    MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+      supportedLocales: const [Locale('en'), Locale('it')],
+      locale: locale,
+      home: MobileShell(
+        serverUrl: 'https://example.test',
+        jwt: jwt,
+        isGhostfolioNg: ng,
+        client: api.client,
+        onSignOut: () async {},
+      ),
+    );
 
 Future<void> select(WidgetTester tester, String name) async {
   await tester.tap(find.byKey(ValueKey('destination-$name')));
@@ -128,63 +155,80 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('PnL is NG-only, lazy, unfiltered and independent of Dashboard range', (tester) async {
-    final api = PnlApi();
-    await tester.pumpWidget(app(api));
-    await tester.pumpAndSettle();
-    expect(find.byType(PortfolioPnlPage), findsNothing);
-    expect(api.histories, hasLength(1));
-    expect(api.percentages, isEmpty);
-    await tester.tap(find.byTooltip('Select account'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Broker EUR'));
-    await tester.pumpAndSettle();
-    expect(api.histories.last.url.queryParameters['accounts'], isNotNull);
-    final ytd = find.widgetWithText(ChoiceChip, 'YTD');
-    await tester.ensureVisible(ytd);
-    await tester.tap(ytd);
-    await tester.pumpAndSettle();
-    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+  testWidgets(
+    'PnL is NG-only, lazy, unfiltered and independent of Dashboard range',
+    (tester) async {
+      final api = PnlApi();
+      await tester.pumpWidget(app(api));
+      await tester.pumpAndSettle();
+      expect(find.byType(PortfolioPnlPage), findsNothing);
+      expect(api.histories, hasLength(1));
+      expect(api.percentages, isEmpty);
+      await tester.tap(find.byTooltip('Select account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Broker EUR'));
+      await tester.pumpAndSettle();
+      expect(api.histories.last.url.queryParameters['accounts'], isNotNull);
+      final ytd = find.widgetWithText(ChoiceChip, 'YTD');
+      await tester.ensureVisible(ytd);
+      await tester.tap(ytd);
+      await tester.pumpAndSettle();
+      expect(api.histories.last.url.queryParameters['range'], 'ytd');
 
-    await select(tester, 'pnl');
-    expect(find.byKey(const ValueKey('pnl-page')), findsOneWidget);
-    expect(api.histories.last.url.queryParameters, {'range': 'max'});
-    expect(api.dailyRequests, hasLength(1));
-    expect(api.dailyRequests.single.url.queryParameters, isEmpty);
-    expect(find.byTooltip('Select account'), findsNothing);
-    final count = api.histories.length;
-    await tapKey(tester, 'pnl-view-last30');
-    expect(api.histories, hasLength(count));
-    await tapKey(tester, 'pnl-unit-percent');
-    expect(api.percentages, hasLength(1));
-    expect(api.percentages.single.url.queryParameters, isEmpty);
-    final totalFinder = find.byKey(const ValueKey('pnl-total'));
-    await tester.scrollUntilVisible(totalFinder, 100,
+      await select(tester, 'pnl');
+      expect(find.byKey(const ValueKey('pnl-page')), findsOneWidget);
+      expect(api.histories.last.url.queryParameters, {'range': 'max'});
+      expect(api.dailyRequests, hasLength(1));
+      expect(api.dailyRequests.single.url.queryParameters, isEmpty);
+      expect(find.byTooltip('Select account'), findsNothing);
+      final count = api.histories.length;
+      await tapKey(tester, 'pnl-view-last30');
+      expect(api.histories, hasLength(count));
+      await tapKey(tester, 'pnl-unit-percent');
+      expect(api.percentages, hasLength(1));
+      expect(api.percentages.single.url.queryParameters, isEmpty);
+      final totalFinder = find.byKey(const ValueKey('pnl-total'));
+      await tester.scrollUntilVisible(
+        totalFinder,
+        100,
         scrollable: find.descendant(
           of: find.byKey(const ValueKey('pnl-page')),
           matching: find.byType(Scrollable),
-        ));
-    final total = tester.widget<Text>(totalFinder);
-    expect(total.data, '+1.25%');
-    await select(tester, 'overview');
-    expect(find.byTooltip('Select account'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
-    await select(tester, 'pnl');
-    expect(api.histories, hasLength(count));
-    expect(api.percentages, hasLength(1));
-    expect(tester.takeException(), isNull);
-  });
+        ),
+      );
+      final total = tester.widget<Text>(totalFinder);
+      expect(total.data, '+1.25%');
+      await select(tester, 'overview');
+      expect(find.byTooltip('Select account'), findsOneWidget);
+      expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
+      await select(tester, 'pnl');
+      expect(api.histories, hasLength(count));
+      expect(api.percentages, hasLength(1));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('daily NAV covers each view without reloading MAX history', (tester) async {
+  testWidgets('daily NAV covers each view without reloading MAX history', (
+    tester,
+  ) async {
     final api = PnlApi()..sparseHistory = true;
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
     await select(tester, 'pnl');
     final historyCount = api.histories.length;
     final inception = api.today.subtract(const Duration(days: 3));
-    for (final view in [PnlView.daily, PnlView.weekly, PnlView.monthly, PnlView.last30]) {
+    for (final view in [
+      PnlView.daily,
+      PnlView.weekly,
+      PnlView.monthly,
+      PnlView.last30,
+    ]) {
       if (view != PnlView.daily) await tapKey(tester, 'pnl-view-${view.name}');
-      final range = PnlCalendar(view, api.today, api.today).dailyRange(inception)!;
+      final range = PnlCalendar(
+        view,
+        api.today,
+        api.today,
+      ).dailyRange(inception)!;
       expect(jsonDecode(api.dailyRequests.last.body), range.toJson());
       expect(api.histories, hasLength(historyCount));
     }
@@ -192,7 +236,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('daily NAV errors never fall back to cumulative history', (tester) async {
+  testWidgets('daily NAV errors never fall back to cumulative history', (
+    tester,
+  ) async {
     final api = PnlApi()..dailyError = 500;
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
@@ -210,14 +256,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.dailyRequests, hasLength(2));
     final cell = find.byKey(ValueKey('pnl-cell-${pnlKey(api.today)}'));
-    await tester.scrollUntilVisible(cell, 100,
-        scrollable: find.descendant(
-          of: find.byKey(const ValueKey('pnl-page')),
-          matching: find.byType(Scrollable),
-        ));
+    await tester.scrollUntilVisible(
+      cell,
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('pnl-page')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     final value = find.descendant(of: cell, matching: find.byType(FittedBox));
-    expect(tester.widget<Text>(find.descendant(
-        of: value, matching: find.byType(Text))).data, '—');
+    expect(
+      tester
+          .widget<Text>(find.descendant(of: value, matching: find.byType(Text)))
+          .data,
+      '—',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -227,19 +280,27 @@ void main() {
     await tester.pumpAndSettle();
     await select(tester, 'pnl');
     await tapKey(tester, 'pnl-unit-percent');
-    expect(find.text('This server does not support calendar returns.'), findsOneWidget);
+    expect(
+      find.text('This server does not support calendar returns.'),
+      findsOneWidget,
+    );
     await tapKey(tester, 'pnl-unit-money');
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('pnl-total')), 100,
-        scrollable: find.descendant(
-          of: find.byKey(const ValueKey('pnl-page')),
-          matching: find.byType(Scrollable),
-        ));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('pnl-total')),
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('pnl-page')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.byKey(const ValueKey('pnl-total')), findsOneWidget);
     expect(api.dailyRequests, hasLength(1));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ZEN and restricted sessions never fetch PnL data', (tester) async {
+  testWidgets('ZEN and restricted sessions never fetch PnL data', (
+    tester,
+  ) async {
     for (final zen in [true, false]) {
       final api = PnlApi()
         ..zen = zen
@@ -252,73 +313,101 @@ void main() {
       expect(api.percentages, isEmpty);
       expect(api.dailyRequests, isEmpty);
       expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-      expect(find.text('Calendar values are unavailable in this restricted view.'), findsOneWidget);
+      expect(
+        find.text('Calendar values are unavailable in this restricted view.'),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }
   });
 
-  testWidgets('five narrow Italian Dashboard destinations keep icon centers aligned', (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app(PnlApi(), locale: const Locale('it')));
-    await tester.pumpAndSettle();
-    expect(find.text('Guadagni'), findsOneWidget);
-    expect(find.text('Investito e guadagnato'), findsNothing);
-    final centers = <Offset>[];
-    for (final name in ['overview', 'investedEarned', 'pnl', 'allocations', 'goals']) {
-      final destination = find.byKey(ValueKey('destination-$name'));
-      final icon = find.descendant(of: destination, matching: find.byType(Icon)).first;
-      final center = tester.getCenter(icon);
-      expect(center.dx, closeTo(tester.getCenter(destination).dx, 1));
-      centers.add(center);
-    }
-    for (final center in centers) {
-      expect(center.dy, closeTo(centers.first.dy, 1));
-    }
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'five narrow Italian Dashboard destinations keep icon centers aligned',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(app(PnlApi(), locale: const Locale('it')));
+      await tester.pumpAndSettle();
+      expect(find.text('Guadagni'), findsOneWidget);
+      expect(find.text('Investito e guadagnato'), findsNothing);
+      final centers = <Offset>[];
+      for (final name in [
+        'overview',
+        'investedEarned',
+        'pnl',
+        'allocations',
+        'goals',
+      ]) {
+        final destination = find.byKey(ValueKey('destination-$name'));
+        final icon = find
+            .descendant(of: destination, matching: find.byType(Icon))
+            .first;
+        final center = tester.getCenter(icon);
+        expect(center.dx, closeTo(tester.getCenter(destination).dx, 1));
+        centers.add(center);
+      }
+      for (final center in centers) {
+        expect(center.dy, closeTo(centers.first.dy, 1));
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('daily values retain all digits at narrow Italian screen widths', (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final api = PnlApi()
-      ..dailyAmount = 549.37
-      ..sparseHistory = true;
-    await tester.pumpWidget(app(api, locale: const Locale('it')));
-    await tester.pumpAndSettle();
-    await select(tester, 'pnl');
-    final cell = find.byKey(ValueKey('pnl-cell-${pnlKey(api.today)}'));
-    await tester.scrollUntilVisible(cell, 100,
+  testWidgets(
+    'daily values retain all digits at narrow Italian screen widths',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = PnlApi()
+        ..dailyAmount = 549.37
+        ..sparseHistory = true;
+      await tester.pumpWidget(app(api, locale: const Locale('it')));
+      await tester.pumpAndSettle();
+      await select(tester, 'pnl');
+      final cell = find.byKey(ValueKey('pnl-cell-${pnlKey(api.today)}'));
+      await tester.scrollUntilVisible(
+        cell,
+        100,
         scrollable: find.descendant(
           of: find.byKey(const ValueKey('pnl-page')),
           matching: find.byType(Scrollable),
-        ));
-    final fitted = find.descendant(of: cell, matching: find.byType(FittedBox));
-    expect(fitted, findsOneWidget);
-    final value = tester.widget<Text>(
-      find.descendant(of: fitted, matching: find.byType(Text)),
-    );
-    expect(value.data, '+549,37');
-    expect(value.overflow, TextOverflow.visible);
-    expect(value.softWrap, isFalse);
-    await tester.tap(cell);
-    await tester.pumpAndSettle();
-    final detail = find.text('+549,37 EUR');
-    await tester.scrollUntilVisible(detail, 100,
+        ),
+      );
+      final fitted = find.descendant(
+        of: cell,
+        matching: find.byType(FittedBox),
+      );
+      expect(fitted, findsOneWidget);
+      final value = tester.widget<Text>(
+        find.descendant(of: fitted, matching: find.byType(Text)),
+      );
+      expect(value.data, '+549,37');
+      expect(value.overflow, TextOverflow.visible);
+      expect(value.softWrap, isFalse);
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      final detail = find.text('+549,37 EUR');
+      await tester.scrollUntilVisible(
+        detail,
+        100,
         scrollable: find.descendant(
           of: find.byKey(const ValueKey('pnl-page')),
           matching: find.byType(Scrollable),
-        ));
-    expect(detail, findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+        ),
+      );
+      expect(detail, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('session replacement drops pending Daily NAV results', (tester) async {
+  testWidgets('session replacement drops pending Daily NAV results', (
+    tester,
+  ) async {
     final api = PnlApi();
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
@@ -336,23 +425,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('session replacement drops pending calendar results and destination', (tester) async {
-    final api = PnlApi();
-    await tester.pumpWidget(app(api));
-    await tester.pumpAndSettle();
-    await select(tester, 'pnl');
-    api.pendingPercent = Completer<http.Response>();
-    final chip = find.byKey(const ValueKey('pnl-unit-percent'));
-    await tester.ensureVisible(chip);
-    await tester.tap(chip);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(api.percentages, hasLength(1));
-    await tester.pumpWidget(app(api, ng: false, jwt: 'new'));
-    api.pendingPercent!.complete(api.response([]));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'session replacement drops pending calendar results and destination',
+    (tester) async {
+      final api = PnlApi();
+      await tester.pumpWidget(app(api));
+      await tester.pumpAndSettle();
+      await select(tester, 'pnl');
+      api.pendingPercent = Completer<http.Response>();
+      final chip = find.byKey(const ValueKey('pnl-unit-percent'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(api.percentages, hasLength(1));
+      await tester.pumpWidget(app(api, ng: false, jwt: 'new'));
+      api.pendingPercent!.complete(api.response([]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

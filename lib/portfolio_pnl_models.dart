@@ -19,10 +19,12 @@ DateTime pnlToday([DateTime? now]) {
 
 class PnlPeriod {
   PnlPeriod(this.start, this.end) {
-    if (!start.isUtc || !end.isUtc ||
+    if (!start.isUtc ||
+        !end.isUtc ||
         start != DateTime.utc(start.year, start.month, start.day) ||
         end != DateTime.utc(end.year, end.month, end.day) ||
-        start.isAfter(end) || end.difference(start).inDays > 366) {
+        start.isAfter(end) ||
+        end.difference(start).inDays > 366) {
       throw const FormatException('Invalid calendar period');
     }
   }
@@ -44,7 +46,8 @@ class PnlPeriod {
 }
 
 void validatePnlPeriods(List<PnlPeriod> periods) {
-  if (periods.isEmpty || periods.length > 55 ||
+  if (periods.isEmpty ||
+      periods.length > 55 ||
       periods.toSet().length != periods.length) {
     throw const FormatException('Invalid calendar periods');
   }
@@ -57,7 +60,8 @@ void validatePnlPeriods(List<PnlPeriod> periods) {
 }
 
 Map<PnlPeriod, double?> parsePnlPercentages(
-  Object? json, List<PnlPeriod> requested,
+  Object? json,
+  List<PnlPeriod> requested,
 ) {
   if (json is! List || json.length != requested.length) {
     throw const FormatException('Invalid calendar response');
@@ -66,7 +70,8 @@ Map<PnlPeriod, double?> parsePnlPercentages(
   final expected = requested.toSet();
   for (final item in json) {
     if (item is! Map<String, dynamic> ||
-        item['startDate'] is! String || item['endDate'] is! String) {
+        item['startDate'] is! String ||
+        item['endDate'] is! String) {
       throw const FormatException('Invalid calendar result');
     }
     final start = pnlDate(item['startDate'] as String);
@@ -76,7 +81,8 @@ Map<PnlPeriod, double?> parsePnlPercentages(
     }
     final period = PnlPeriod(start, end);
     final value = item['percentage'];
-    if (!expected.contains(period) || result.containsKey(period) ||
+    if (!expected.contains(period) ||
+        result.containsKey(period) ||
         (value != null && (value is! num || !value.isFinite))) {
       throw const FormatException('Invalid calendar result value');
     }
@@ -87,7 +93,8 @@ Map<PnlPeriod, double?> parsePnlPercentages(
 
 /// Daily NAV amounts are authoritative monetary deltas, not cumulative data.
 Map<DateTime, double?>? parseDailyPnl(
-  Object? json, PnlPeriod requested, {
+  Object? json,
+  PnlPeriod requested, {
   required String userId,
   required String currency,
 }) {
@@ -102,20 +109,24 @@ Map<DateTime, double?>? parseDailyPnl(
   }
   final result = <DateTime, double?>{};
   for (final item in json['days'] as List) {
-    if (item is! Map<String, dynamic> || item['date'] is! String ||
+    if (item is! Map<String, dynamic> ||
+        item['date'] is! String ||
         item['pnl'] is! Map<String, dynamic>) {
       throw const FormatException('Invalid daily PnL observation');
     }
     final date = pnlDate(item['date'] as String);
-    if (date == null || date.isBefore(requested.start) ||
-        date.isAfter(requested.end) || result.containsKey(date)) {
+    if (date == null ||
+        date.isBefore(requested.start) ||
+        date.isAfter(requested.end) ||
+        result.containsKey(date)) {
       throw const FormatException('Invalid daily PnL date');
     }
     final pnl = item['pnl'] as Map<String, dynamic>;
     final raw = pnl['dailyPnl'];
     if (pnl['status'] == 'unavailable' && raw == null) {
       result[date] = null;
-    } else if (pnl['status'] == 'available' && raw is String &&
+    } else if (pnl['status'] == 'available' &&
+        raw is String &&
         RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(raw)) {
       final amount = double.tryParse(raw);
       if (amount == null || !amount.isFinite) {

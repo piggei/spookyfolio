@@ -48,7 +48,8 @@ void traceFinancialContextChange(
     return;
   }
   final identity = before.id != after.id;
-  final restriction = before.isRestrictedView != after.isRestrictedView ||
+  final restriction =
+      before.isRestrictedView != after.isRestrictedView ||
       before.isZenView != after.isZenView;
   final scopes = !_sameStrings(before.scopes, after.scopes);
   final permissions = !_sameAuthorizingPermissions(before, after);

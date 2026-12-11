@@ -10,10 +10,13 @@ import 'portfolio_pnl_calculator.dart';
 import 'portfolio_pnl_models.dart';
 
 typedef PnlHistoryRead = Future<FinancialRead<PortfolioHistory?>> Function();
-typedef PnlDailyRead = Future<FinancialRead<Map<DateTime, double?>?>>
-    Function(PnlPeriod period);
-typedef PnlPercentageRead = Future<FinancialRead<Map<PnlPeriod, double?>?>>
-    Function(List<PnlPeriod> periods);
+typedef PnlDailyRead = Future<FinancialRead<Map<DateTime, double?>?>> Function(
+  PnlPeriod period,
+);
+typedef PnlPercentageRead =
+    Future<FinancialRead<Map<PnlPeriod, double?>?>> Function(
+      List<PnlPeriod> periods,
+    );
 
 class PortfolioPnlPage extends StatefulWidget {
   const PortfolioPnlPage({
@@ -58,8 +61,8 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   int _historyRequest = 0;
   int _percentRequest = 0;
 
-  PnlCalendar get _calendar => PnlCalendar(_view, _reference, _today,
-      fullWeeks: !_legacyDaily);
+  PnlCalendar get _calendar =>
+      PnlCalendar(_view, _reference, _today, fullWeeks: !_legacyDaily);
 
   @override
   void initState() {
@@ -106,8 +109,11 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   void _scheduleLoad() {
     if (!widget.active || _read != null || _failure != null || _loading) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.active && _read == null &&
-          _failure == null && !_loading) {
+      if (mounted &&
+          widget.active &&
+          _read == null &&
+          _failure == null &&
+          !_loading) {
         _reload();
       }
     });
@@ -124,7 +130,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     final revision = widget.revision;
     try {
       final read = await widget.loadHistory();
-      if (!mounted || request != _historyRequest || revision != widget.revision) {
+      if (!mounted ||
+          request != _historyRequest ||
+          revision != widget.revision) {
         return;
       }
       final history = read.data;
@@ -141,7 +149,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
         }
       }
     } catch (error) {
-      if (!mounted || request != _historyRequest || revision != widget.revision) {
+      if (!mounted ||
+          request != _historyRequest ||
+          revision != widget.revision) {
         return;
       }
       setState(() {
@@ -153,8 +163,11 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
 
   Future<void> _loadDaily() async {
     final history = _read;
-    if (_percent || history == null || history.data == null ||
-        history.data!.points.isEmpty || _legacyDaily) {
+    if (_percent ||
+        history == null ||
+        history.data == null ||
+        history.data!.points.isEmpty ||
+        _legacyDaily) {
       return;
     }
     final period = _calendar.dailyRange(_series?.firstHistoricalDate);
@@ -168,8 +181,11 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     }
     final request = ++_dailyRequest;
     final revision = widget.revision;
-    bool current() => mounted && request == _dailyRequest &&
-        revision == widget.revision && identical(history, _read);
+    bool current() =>
+        mounted &&
+        request == _dailyRequest &&
+        revision == widget.revision &&
+        identical(history, _read);
     setState(() {
       _loadingDaily = true;
       _dailySeries = null;
@@ -178,7 +194,8 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     try {
       final read = await widget.loadDaily(period);
       if (!current()) return;
-      if (!sameFinancialContext(history.profile, read.profile) || read.data == null) {
+      if (!sameFinancialContext(history.profile, read.profile) ||
+          read.data == null) {
         setState(() {
           _reset();
           _failure = const PortfolioDisplayFailure(
@@ -188,7 +205,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
         return;
       }
       setState(() {
-        _dailySeries = PnlSeries.daily(read.data!, _series?.firstHistoricalDate);
+        _dailySeries = PnlSeries.daily(
+          read.data!,
+          _series?.firstHistoricalDate,
+        );
         _loadingDaily = false;
       });
     } catch (error) {
@@ -202,8 +222,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
           _loadingDaily = false;
           // Compatibility only for unsupported routes, never for a failed
           // valuation, malformed response or a missing individual day.
-          _legacyDaily = failure.statusCode == 404 ||
-              failure.statusCode == 405 || failure.statusCode == 501;
+          _legacyDaily =
+              failure.statusCode == 404 ||
+              failure.statusCode == 405 ||
+              failure.statusCode == 501;
           if (!_legacyDaily) _dailyFailure = failure;
         }
       });
@@ -212,7 +234,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
 
   Future<void> _loadPercentages() async {
     final history = _read;
-    if (!_percent || history == null || history.data == null ||
+    if (!_percent ||
+        history == null ||
+        history.data == null ||
         history.data!.points.isEmpty) {
       return;
     }
@@ -227,11 +251,14 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     });
     try {
       final read = await widget.loadPercentages(periods);
-      if (!mounted || request != _percentRequest ||
-          revision != widget.revision || !identical(history, _read)) {
+      if (!mounted ||
+          request != _percentRequest ||
+          revision != widget.revision ||
+          !identical(history, _read)) {
         return;
       }
-      if (!sameFinancialContext(history.profile, read.profile) || read.data == null) {
+      if (!sameFinancialContext(history.profile, read.profile) ||
+          read.data == null) {
         setState(() {
           _reset();
           _failure = const PortfolioDisplayFailure(
@@ -245,8 +272,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
         _loadingPercent = false;
       });
     } catch (error) {
-      if (!mounted || request != _percentRequest ||
-          revision != widget.revision || !identical(history, _read)) {
+      if (!mounted ||
+          request != _percentRequest ||
+          revision != widget.revision ||
+          !identical(history, _read)) {
         return;
       }
       final failure = PortfolioDisplayFailure.from(error);
@@ -256,8 +285,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
           _failure = failure;
         } else {
           _loadingPercent = false;
-          _percentUnavailable = failure.statusCode == 404 ||
-              failure.statusCode == 405 || failure.statusCode == 501;
+          _percentUnavailable =
+              failure.statusCode == 404 ||
+              failure.statusCode == 405 ||
+              failure.statusCode == 501;
           _percentFailure = failure;
         }
       });
@@ -283,8 +314,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
 
   void _navigate(int direction) {
     setState(() {
-      _reference = DateTime.utc(_reference.year,
-          _reference.month + direction * (_view == PnlView.monthly ? 12 : 1));
+      _reference = DateTime.utc(
+        _reference.year,
+        _reference.month + direction * (_view == PnlView.monthly ? 12 : 1),
+      );
       _selected = null;
       _percentages = null;
       _percentFailure = null;
@@ -324,7 +357,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     if (elapsed == null) return null;
     if (_percent) return _percentages?[elapsed];
     if (_legacyDaily) {
-      return _read?.data?.hasErrors == true ? null : _series?.amount(period, _today);
+      return _read?.data?.hasErrors == true
+          ? null
+          : _series?.amount(period, _today);
     }
     return _dailySeries?.amount(period, _today);
   }
@@ -348,8 +383,12 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
 
   // Use the entire cell width. Fit the formatted value, never truncate
   // its sign or digits. Large currency amounts can use compact notation.
-  Widget _cellValue(BuildContext context, double? value, Color color,
-      {required bool daily}) {
+  Widget _cellValue(
+    BuildContext context,
+    double? value,
+    Color color, {
+    required bool daily,
+  }) {
     final theme = Theme.of(context);
     return SizedBox(
       width: double.infinity,
@@ -373,7 +412,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   String _dateRange(BuildContext context, PnlPeriod period) {
     final format = DisplayFormat.of(context);
     final start = format.date(period.start);
-    return period.start == period.end ? start : '$start – ${format.date(period.end)}';
+    return period.start == period.end
+        ? start
+        : '$start – ${format.date(period.end)}';
   }
 
   String _label(BuildContext context, PnlView view) {
@@ -394,14 +435,17 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     final label = daily
         ? NumberFormat.decimalPattern(format.name).format(cell.period.start.day)
         : _view == PnlView.monthly
-            ? DateFormat.MMM(format.name).format(cell.period.start)
-            : _dateRange(context, cell.period);
+        ? DateFormat.MMM(format.name).format(cell.period.start)
+        : _dateRange(context, cell.period);
     final positive = theme.brightness == Brightness.dark
-        ? const Color(0xFF81C995) : const Color(0xFF176B36);
+        ? const Color(0xFF81C995)
+        : const Color(0xFF176B36);
     final negative = theme.colorScheme.error;
     final color = value == null || value == 0
         ? theme.colorScheme.onSurfaceVariant
-        : value > 0 ? positive : negative;
+        : value > 0
+        ? positive
+        : negative;
     final background = value == null || value == 0
         ? theme.colorScheme.surfaceContainerHighest
         : color.withValues(alpha: .13);
@@ -416,22 +460,29 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
         child: InkWell(
           key: ValueKey('pnl-cell-${pnlKey(cell.period.start)}'),
           borderRadius: BorderRadius.circular(8),
-          onTap: disabled ? null : () => setState(() => _selected = cell.period),
+          onTap: disabled
+              ? null
+              : () => setState(() => _selected = cell.period),
           child: Container(
             constraints: const BoxConstraints(minHeight: 55),
             padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 6),
             decoration: BoxDecoration(
               color: cell.outside ? theme.colorScheme.surface : background,
               borderRadius: BorderRadius.circular(8),
-              border: selected ? Border.all(color: theme.colorScheme.primary) : null,
+              border: selected
+                  ? Border.all(color: theme.colorScheme.primary)
+                  : null,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(label, maxLines: daily ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall),
+                Text(
+                  label,
+                  maxLines: daily ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall,
+                ),
                 const SizedBox(height: 4),
                 _cellValue(context, value, color, daily: daily),
               ],
@@ -444,7 +495,11 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
 
   Widget _grid(BuildContext context, PnlCalendar calendar) {
     final daily = _view == PnlView.daily || _view == PnlView.last30;
-    final columns = daily ? 7 : _view == PnlView.monthly ? 3 : 1;
+    final columns = daily
+        ? 7
+        : _view == PnlView.monthly
+        ? 3
+        : 1;
     final cells = calendar.cells;
     final format = DisplayFormat.of(context);
     return Column(
@@ -453,12 +508,16 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
           Row(
             children: [
               for (var index = 0; index < 7; index++)
-                Expanded(child: Text(
-                  DateFormat.E(format.name).format(DateTime.utc(2024, 1, 1 + index)),
-                  textAlign: TextAlign.center, maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
-                )),
+                Expanded(
+                  child: Text(
+                    DateFormat.E(format.name)
+                        .format(DateTime.utc(2024, 1, 1 + index)),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
             ],
           ),
         for (var index = 0; index < cells.length; index += columns)
@@ -468,12 +527,14 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var column = 0; column < columns; column++)
-                  Expanded(child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: daily ? 1 : 2),
-                    child: index + column < cells.length
-                        ? _cell(context, cells[index + column])
-                        : const SizedBox.shrink(),
-                  )),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: daily ? 1 : 2),
+                      child: index + column < cells.length
+                          ? _cell(context, cells[index + column])
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -491,13 +552,14 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     final title = _view == PnlView.last30
         ? _dateRange(context, calendar.period)
         : _view == PnlView.monthly
-            ? DateFormat.y(format.name).format(calendar.reference)
-            : DateFormat.yMMMM(format.name).format(calendar.reference);
+        ? DateFormat.y(format.name).format(calendar.reference)
+        : DateFormat.yMMMM(format.name).format(calendar.reference);
     final next = _view == PnlView.monthly
         ? DateTime.utc(_reference.year + 1)
         : DateTime.utc(_reference.year, _reference.month + 1);
     final inception = _series?.firstHistoricalDate;
-    final canGoBack = inception == null || calendar.period.start.isAfter(inception);
+    final canGoBack =
+        inception == null || calendar.period.start.isAfter(inception);
     final showCalendar = history != null && history.points.isNotEmpty;
     return RefreshIndicator(
       key: const ValueKey('pnl-pull-refresh'),
@@ -521,28 +583,35 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
             Text(l10n.pnlNoHistory),
           if (showCalendar) ...[
             Wrap(
-              spacing: 4, runSpacing: 4,
+              spacing: 4,
+              runSpacing: 4,
               children: [
                 for (final view in PnlView.values)
                   ChoiceChip(
                     key: ValueKey('pnl-view-${view.name}'),
                     label: Text(_label(context, view)),
                     selected: _view == view,
-                    onSelected: _loadingValues ? null : (_) => _changeView(view),
+                    onSelected: _loadingValues
+                        ? null
+                        : (_) => _changeView(view),
                   ),
               ],
             ),
             Wrap(
               spacing: 6,
               children: [
-                ChoiceChip(key: const ValueKey('pnl-unit-money'),
-                    label: Text(_read!.baseCurrency!),
-                    selected: !_percent,
-                    onSelected: _loadingValues ? null : (_) => _changeUnit(false)),
-                ChoiceChip(key: const ValueKey('pnl-unit-percent'),
-                    label: const Text('%'),
-                    selected: _percent,
-                    onSelected: _loadingValues ? null : (_) => _changeUnit(true)),
+                ChoiceChip(
+                  key: const ValueKey('pnl-unit-money'),
+                  label: Text(_read!.baseCurrency!),
+                  selected: !_percent,
+                  onSelected: _loadingValues ? null : (_) => _changeUnit(false),
+                ),
+                ChoiceChip(
+                  key: const ValueKey('pnl-unit-percent'),
+                  label: const Text('%'),
+                  selected: _percent,
+                  onSelected: _loadingValues ? null : (_) => _changeUnit(true),
+                ),
               ],
             ),
             if (_view == PnlView.last30)
@@ -553,15 +622,24 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
                   IconButton(
                     key: const ValueKey('pnl-previous'),
                     tooltip: l10n.pnlPrevious,
-                    onPressed: _loadingValues || !canGoBack ? null : () => _navigate(-1),
+                    onPressed: _loadingValues || !canGoBack
+                        ? null
+                        : () => _navigate(-1),
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  Expanded(child: Text(title, textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium)),
+                  Expanded(
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
                   IconButton(
                     key: const ValueKey('pnl-next'),
                     tooltip: l10n.pnlNext,
-                    onPressed: _loadingValues || next.isAfter(_today) ? null : () => _navigate(1),
+                    onPressed: _loadingValues || next.isAfter(_today)
+                        ? null
+                        : () => _navigate(1),
                     icon: const Icon(Icons.chevron_right),
                   ),
                 ],
@@ -570,24 +648,36 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
               const Center(child: CircularProgressIndicator())
             else if (!_percent && _dailyFailure != null) ...[
               Text(_dailyFailure!.message(l10n, history: true)),
-              OutlinedButton(onPressed: _loadDaily, child: Text(l10n.commonRetry)),
-            ] else if (!_percent && _legacyDaily && _read?.data?.hasErrors == true)
+              OutlinedButton(
+                onPressed: _loadDaily,
+                child: Text(l10n.commonRetry),
+              ),
+            ] else if (!_percent &&
+                _legacyDaily &&
+                _read?.data?.hasErrors == true)
               Text(l10n.pnlIncomplete)
             else if (_percentFailure != null) ...[
-              Text(_percentUnavailable
-                  ? l10n.pnlPercentUnsupported
-                  : _percentFailure!.message(l10n, history: true)),
+              Text(
+                _percentUnavailable
+                    ? l10n.pnlPercentUnsupported
+                    : _percentFailure!.message(l10n, history: true),
+              ),
               if (!_percentUnavailable)
-                OutlinedButton(onPressed: _loadPercentages, child: Text(l10n.commonRetry)),
+                OutlinedButton(
+                  onPressed: _loadPercentages,
+                  child: Text(l10n.commonRetry),
+                ),
             ] else ...[
               _grid(context, calendar),
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.pnlPeriodTotal),
-                trailing: Text(_format(context, _value(calendar.period)),
-                    key: const ValueKey('pnl-total'),
-                    style: theme.textTheme.titleMedium),
+                trailing: Text(
+                  _format(context, _value(calendar.period)),
+                  key: const ValueKey('pnl-total'),
+                  style: theme.textTheme.titleMedium,
+                ),
               ),
               if (_selected != null)
                 Card(
@@ -601,10 +691,12 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
                     ),
                   ),
                 ),
-              if (!_percent && (_legacyDaily ? _series : _dailySeries)?.isEmpty == true)
+              if (!_percent &&
+                  (_legacyDaily ? _series : _dailySeries)?.isEmpty == true)
                 Text(l10n.chartNoMonetaryHistory),
             ],
-            if (_percent) Text(l10n.pnlPercentNote, style: theme.textTheme.bodySmall),
+            if (_percent)
+              Text(l10n.pnlPercentNote, style: theme.textTheme.bodySmall),
             Text(l10n.pnlMissingNote, style: theme.textTheme.bodySmall),
           ],
         ],

@@ -24,8 +24,11 @@ class PortfolioPnlService {
   }) async {
     if (!profile.canReadPnl) return null;
     return client.getDailyPnl(
-      serverUrl: serverUrl, jwt: jwt, period: period,
-      userId: profile.id, currency: profile.baseCurrency!,
+      serverUrl: serverUrl,
+      jwt: jwt,
+      period: period,
+      userId: profile.id,
+      currency: profile.baseCurrency!,
     );
   }
 
@@ -38,7 +41,9 @@ class PortfolioPnlService {
     if (!profile.canReadPnl) return null;
     if (periods.isEmpty) return const {};
     return client.getCalendarPercentages(
-      serverUrl: serverUrl, jwt: jwt, periods: periods,
+      serverUrl: serverUrl,
+      jwt: jwt,
+      periods: periods,
     );
   }
 }

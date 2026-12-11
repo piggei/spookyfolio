@@ -12,10 +12,14 @@ class PnlCell {
 }
 
 class PnlCalendar {
-  PnlCalendar(this.view, DateTime reference, this.today, {this.fullWeeks = true})
-    : reference = view == PnlView.last30
-          ? today
-          : DateTime.utc(reference.year, reference.month, 1);
+  PnlCalendar(
+    this.view,
+    DateTime reference,
+    this.today, {
+    this.fullWeeks = true,
+  }) : reference = view == PnlView.last30
+           ? today
+           : DateTime.utc(reference.year, reference.month, 1);
 
   final PnlView view;
   final DateTime reference;
@@ -27,9 +31,13 @@ class PnlCalendar {
       DateTime.utc(reference.year, reference.month + 1, 0);
 
   PnlPeriod get period => switch (view) {
-    PnlView.last30 => PnlPeriod(today.subtract(const Duration(days: 29)), today),
+    PnlView.last30 => PnlPeriod(
+      today.subtract(const Duration(days: 29)),
+      today,
+    ),
     PnlView.monthly => PnlPeriod(
-      DateTime.utc(reference.year), DateTime.utc(reference.year, 12, 31),
+      DateTime.utc(reference.year),
+      DateTime.utc(reference.year, 12, 31),
     ),
     _ => PnlPeriod(_monthStart, _monthEnd),
   };
@@ -38,25 +46,42 @@ class PnlCalendar {
     if (view == PnlView.monthly) {
       return [
         for (var month = 1; month <= 12; month++)
-          PnlCell(PnlPeriod(DateTime.utc(reference.year, month),
-              DateTime.utc(reference.year, month + 1, 0))),
+          PnlCell(
+            PnlPeriod(
+              DateTime.utc(reference.year, month),
+              DateTime.utc(reference.year, month + 1, 0),
+            ),
+          ),
       ];
     }
     final range = period;
-    final monday = range.start.subtract(Duration(days: range.start.weekday - 1));
+    final monday = range.start.subtract(
+      Duration(days: range.start.weekday - 1),
+    );
     final sunday = range.end.add(Duration(days: 7 - range.end.weekday));
     final result = <PnlCell>[];
-    for (var day = monday; !day.isAfter(sunday);
-        day = day.add(Duration(days: view == PnlView.weekly ? 7 : 1))) {
+    for (
+      var day = monday;
+      !day.isAfter(sunday);
+      day = day.add(Duration(days: view == PnlView.weekly ? 7 : 1))
+    ) {
       if (view == PnlView.weekly) {
         final end = day.add(const Duration(days: 6));
-        result.add(PnlCell(PnlPeriod(
-          !fullWeeks && day.isBefore(range.start) ? range.start : day,
-          !fullWeeks && end.isAfter(range.end) ? range.end : end,
-        )));
+        result.add(
+          PnlCell(
+            PnlPeriod(
+              !fullWeeks && day.isBefore(range.start) ? range.start : day,
+              !fullWeeks && end.isAfter(range.end) ? range.end : end,
+            ),
+          ),
+        );
       } else {
-        result.add(PnlCell(PnlPeriod(day, day),
-          outside: day.isBefore(range.start) || day.isAfter(range.end)));
+        result.add(
+          PnlCell(
+            PnlPeriod(day, day),
+            outside: day.isBefore(range.start) || day.isAfter(range.end),
+          ),
+        );
       }
     }
     return result;
@@ -127,7 +152,7 @@ class PnlSeries {
   // Server amounts are already daily deltas, including inception day
   // when available. Never subtract consecutive observations again.
   PnlSeries.daily(Map<DateTime, double?> days, this.firstHistoricalDate)
-      : _serverDaily = true {
+    : _serverDaily = true {
     for (final entry in days.entries) {
       final value = entry.value;
       if (value != null && value.isFinite) _days[entry.key] = value;

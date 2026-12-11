@@ -659,7 +659,7 @@ void main() {
       navigation.destinations.cast<NavigationDestination>().map(
         (item) => item.label,
       ),
-      ['Overview', 'Invested vs Earned', 'PnL', 'Allocations', 'Goals'],
+      ['Overview', 'Earnings', 'PnL', 'Allocations', 'Goals'],
     );
 
     expect(api.profiles, 2);

@@ -698,8 +698,13 @@ class _MobileShellState extends State<MobileShell>
   // PnL has its own unfiltered MAX history. Never use the Dashboard range
   // or its account-filtered snapshot for a portfolio-wide calendar.
   Future<FinancialRead<T>> _readPnl<T>(
-    Future<T> Function(PortfolioPnlService service, GhostfolioProfile profile,
-        String serverUrl, String jwt) readData,
+    Future<T> Function(
+      PortfolioPnlService service,
+      GhostfolioProfile profile,
+      String serverUrl,
+      String jwt,
+    )
+    readData,
   ) async {
     final session = _sessionRevision;
     final financial = _financialRevision;
@@ -749,21 +754,32 @@ class _MobileShellState extends State<MobileShell>
     return read;
   }
 
-  Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() =>
-      _readPnl((service, profile, server, jwt) =>
-          service.history(profile: profile, serverUrl: server, jwt: jwt));
+  Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() => _readPnl(
+    (service, profile, server, jwt) =>
+        service.history(profile: profile, serverUrl: server, jwt: jwt),
+  );
 
   Future<FinancialRead<Map<DateTime, double?>?>> _loadPnlDaily(
     PnlPeriod period,
-  ) => _readPnl((service, profile, server, jwt) => service.daily(
-    profile: profile, serverUrl: server, jwt: jwt, period: period,
-  ));
+  ) => _readPnl(
+    (service, profile, server, jwt) => service.daily(
+      profile: profile,
+      serverUrl: server,
+      jwt: jwt,
+      period: period,
+    ),
+  );
 
   Future<FinancialRead<Map<PnlPeriod, double?>?>> _loadPnlPercentages(
     List<PnlPeriod> periods,
-  ) => _readPnl((service, profile, server, jwt) => service.percentages(
-    profile: profile, serverUrl: server, jwt: jwt, periods: periods,
-  ));
+  ) => _readPnl(
+    (service, profile, server, jwt) => service.percentages(
+      profile: profile,
+      serverUrl: server,
+      jwt: jwt,
+      periods: periods,
+    ),
+  );
 
   void _changeRange(String range) {
     if (range == _range) return;
@@ -940,7 +956,9 @@ class _MobileShellState extends State<MobileShell>
                                     ),
                                   _Destination.pnl => PortfolioPnlPage(
                                     revision: _pnlRevision,
-                                    active: _navigation.destination == _Destination.pnl,
+                                    active:
+                                        _navigation.destination ==
+                                        _Destination.pnl,
                                     loadHistory: _loadPnlHistory,
                                     loadDaily: _loadPnlDaily,
                                     loadPercentages: _loadPnlPercentages,

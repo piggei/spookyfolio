@@ -49,7 +49,9 @@ class GhostfolioProfile {
   final bool isRestrictedView;
   final bool isZenView;
 
-  bool get canReadPnl => !isRestrictedView && !isZenView &&
+  bool get canReadPnl =>
+      !isRestrictedView &&
+      !isZenView &&
       scopes.contains('portfolio:read:values');
   final PortfolioTargetsSettings portfolioTargets;
 
@@ -992,14 +994,15 @@ class PortfolioClient {
     if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
       throw const FormatException('Invalid session token');
     }
-    final uri = ServerClient.infoUri(serverUrl).replace(
-      path: '/api/v2/portfolio/performance/daily',
-      query: '',
-    );
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v2/portfolio/performance/daily', query: '');
     final client = _clientFactory();
     try {
       final result = await _fetchJson(
-        client, uri, jwt, body: period.toJson(),
+        client,
+        uri,
+        jwt,
+        body: period.toJson(),
       ).timeout(_timeout);
       return parseDailyPnl(result, period, userId: userId, currency: currency);
     } finally {
@@ -1017,10 +1020,8 @@ class PortfolioClient {
     if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
       throw const FormatException('Invalid session token');
     }
-    final uri = ServerClient.infoUri(serverUrl).replace(
-      path: '/api/v2/portfolio/performance/calendar',
-      query: '',
-    );
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v2/portfolio/performance/calendar', query: '');
     final client = _clientFactory();
     try {
       final result = await _fetchJson(
