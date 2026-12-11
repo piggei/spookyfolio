@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -70,7 +70,7 @@ jobs:
           python3 scripts/test_native_privacy.py -v
 
       - name: Validate Gradle wrapper JAR
-        uses: gradle/actions/wrapper-validation@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Test Android build numbering and promotion
         run: |
@@ -98,3 +98,130 @@ jobs:
 
       - name: Test
         run: flutter test --no-pub --concurrency=1
+
+  artifact-transport:
+    name: Artifact transport qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Prepare disposable artifact fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transport-source"
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import zipfile
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "transport-source"
+
+          with zipfile.ZipFile(root / "payload.zip", "w") as archive:
+              archive.writestr("fixture.txt", "Spookyfolio transport test\n")
+
+          (root / "manifest.json").write_text(
+              json.dumps({"fixture": True, "production": False}) + "\n"
+          )
+          PYTHON
+
+      - name: Upload disposable fixture
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transport-test-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transport-source/
+          if-no-files-found: error
+          archive: true
+          retention-days: 1
+
+      - name: Wait for artifact REST download readiness
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+
+          url="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_ID}/zip"
+
+          for attempt in $(seq 1 10); do
+            status=$(curl \
+              --silent \
+              --show-error \
+              --connect-timeout 5 \
+              --max-time 10 \
+              --output /dev/null \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${GH_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              "$url")
+
+            printf 'Artifact REST readiness attempt %s: HTTP %s\n' \
+              "$attempt" "$status"
+
+            case "$status" in
+              302)
+                echo "Artifact REST download readiness: PASS"
+                exit 0
+                ;;
+              404)
+                if [ "$attempt" -lt 10 ]; then
+                  sleep 6
+                fi
+                ;;
+              *)
+                echo "Unexpected artifact REST response"
+                exit 1
+                ;;
+            esac
+          done
+
+          echo "Artifact REST download remained unavailable"
+          exit 1
+
+      - name: Download exact fixture by artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
+          path: ${{ runner.temp }}/transport-destination
+          merge-multiple: true
+          digest-mismatch: error
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+
+      - name: Verify artifact layout and exact bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          source = root / "transport-source"
+          destination = root / "transport-destination"
+
+          expected = {"payload.zip", "manifest.json"}
+
+          assert {p.name for p in source.iterdir()} == expected
+          assert {p.name for p in destination.iterdir()} == expected
+
+          for name in sorted(expected):
+              before = source / name
+              after = destination / name
+
+              assert after.is_file()
+              assert not after.is_symlink()
+              assert before.read_bytes() == after.read_bytes()
+
+              print(name, hashlib.sha256(after.read_bytes()).hexdigest())
+
+          print("Artifact transport layout and byte equality: PASS")
+          PYTHON
