@@ -84,7 +84,7 @@ Select any screenshot to view it at full resolution.
 - Optional account cash balance updates for eligible activities, with date and account restrictions aligned with standard Ghostfolio.
 - Account performance indicators using server-reported monetary change and percentage return, including FX.
 - NG Cash journals, manual operations, preferences, reconciliations and atomic server-side transfers.
-- Read-only Ghostfolio-NG PnL calendar (development source, qualification pending), with daily, weekly, monthly and rolling 30-day views, monetary values and server-calculated period returns. See [NG PnL](docs/portfolio-pnl.md).
+- Read-only Ghostfolio-NG PnL calendar (development source), with daily, weekly, monthly and rolling 30-day views, monetary values and server-calculated period returns. See [NG PnL](docs/portfolio-pnl.md).
 - Read-only Ghostfolio-NG portfolio Goals, including actual versus target allocations, tolerance, allocation drift and independent account selection. See [Portfolio Goals](docs/portfolio-goals.md).
 - Coordinated refresh after confirmed activity mutations and verified financial context changes.
 - Application localization in 14 languages, with persisted preferences available before login and in Settings.
@@ -111,7 +111,7 @@ The AppBar displays the application version without the build number. The About 
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Invested vs Earned, PnL (NG only), Allocations, Goals (NG only) |
+| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Goals (NG only) |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 

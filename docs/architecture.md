@@ -21,7 +21,7 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Invested vs Earned, PnL (NG only; development), Allocations, Goals (NG only) |
+| Dashboard | Overview, Earnings, PnL (NG only; development), Allocations, Goals (NG only) |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
@@ -56,7 +56,7 @@ Pull-to-refresh and mutation callbacks update the relevant data source; there is
 |---|---|
 | Overview, Invested vs Earned or Holdings | Reload the shared profile, portfolio details and performance history |
 | Allocations | Reload enriched portfolio details; preserve the current account and share compatible details with the shell |
-| PnL (NG only) | Reload the independently verified, unfiltered MAX history and current calendar percentage request if selected |
+| PnL (NG only) | Reload the independently verified, unfiltered MAX history and the current Daily NAV monetary interval or calendar percentage request |
 | Goals (NG only) | Reload the verified target profile, eligible account catalog and independently filtered portfolio details; no performance history request |
 | Accounts | Reload the account catalog through its retained page's pull-to-refresh |
 | Activity | Refresh the retained feed using its current filters |
@@ -177,7 +177,7 @@ The shared display formatting layer uses the direct intl dependency for locale-a
 
 ## Financial data invariants
 
-1. Display server-provided performance values and calculation method; do not calculate ROI, ROAI or PnL independently in the client. The NG PnL calendar aggregates server-reported monetary differences and requests period returns from NG; it does not calculate financial returns locally.
+1. Display server-provided performance values and calculation method; do not calculate ROI, ROAI or PnL independently in the client. The NG PnL calendar aggregates authoritative Daily NAV monetary amounts and requests period returns from NG. Only older NG servers without the Daily NAV endpoint use consecutive cumulative differences; unavailable values never trigger fallback.
 2. Preserve absent or restricted numbers as unavailable, not zero.
 3. Distinguish account cash in its own currency from holdings value in the portfolio base currency; never sum unlike currencies without a documented conversion.
 4. Use server-side account filtering for portfolio details, performance and Activity.
@@ -211,7 +211,7 @@ Activity and Cash operation cards keep date and type in a single Row; long type 
 
 ## NG PnL calendar (development)
 
-PnL is NG-only and portfolio-wide, independent of global range and account filters. Monetary calendar aggregation uses the server-reported cumulative monetary performance. Percentage mode uses the read-only NG calendar POST. Shared verified financial context, session and request revisions prevent obsolete results from being committed. The calendar retains state only in memory. See [NG PnL](portfolio-pnl.md) for limitations and qualification requirements.
+PnL is NG-only and portfolio-wide, independent of global range and account filters. Monetary calendar aggregation uses the read-only `POST /api/v2/portfolio/performance/daily` endpoint, with the MAX chart serving as an inception/navigation reference. A legacy cumulative-difference fallback is restricted to unsupported endpoint status codes. Percentage mode uses the read-only NG calendar POST. Shared verified financial context, session and request revisions prevent obsolete results from being committed. The calendar retains state only in memory. See [NG PnL](portfolio-pnl.md) for limitations and qualification requirements.
 
 ## NG Portfolio Goals
 

@@ -7,7 +7,7 @@ This roadmap separates implemented functionality from agreed development priorit
 ```text
 Dashboard
   Overview
-  Invested vs Earned
+  Earnings
   PnL (Ghostfolio-NG only; development)
   Allocations
   Goals (Ghostfolio-NG only)
@@ -46,8 +46,8 @@ Editing and explicitly confirmed deletion from the main feed are implemented and
 |---|---|
 | Overview | Implemented |
 | Allocations | Implemented |
-| Invested vs Earned | Implemented |
-| PnL (Ghostfolio-NG only) | Development, read-only; qualification pending |
+| Earnings (Invested vs Earned) | Implemented |
+| PnL (Ghostfolio-NG only) | Development, read-only; Daily NAV device comparison completed; release qualification pending |
 | Goals (Ghostfolio-NG only) | Implemented, read-only |
 
 The three standard Dashboard subsections use information and REST capabilities available in **standard Ghostfolio**. Goals and the PnL calendar are separate Ghostfolio-NG extensions. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
