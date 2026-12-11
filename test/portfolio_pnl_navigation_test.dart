@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/mobile_shell.dart';
 import 'package:spookyfolio/portfolio_client.dart';
+import 'package:spookyfolio/portfolio_pnl_calculator.dart';
 import 'package:spookyfolio/portfolio_pnl_models.dart';
 import 'package:spookyfolio/portfolio_pnl_page.dart';
 
@@ -17,6 +18,8 @@ class PnlApi {
   bool oldServer = false;
   int? dailyError;
   bool sparseHistory = false;
+  bool unavailableToday = false;
+  Completer<http.Response>? pendingDaily;
   bool restricted = false;
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
@@ -62,6 +65,8 @@ class PnlApi {
         if (oldServer || dailyError != null) {
           return http.Response('', dailyError ?? 404);
         }
+        final pending = pendingDaily;
+        if (pending != null) return pending.future;
         final json = jsonDecode(request.body) as Map<String, dynamic>;
         final start = pnlDate(json['startDate'] as String)!;
         final end = pnlDate(json['endDate'] as String)!;
@@ -71,7 +76,10 @@ class PnlApi {
             for (var date = start; !date.isAfter(end);
                 date = date.add(const Duration(days: 1)))
               {'date': pnlKey(date), 'pnl': {
-                'status': 'available', 'dailyPnl': dailyAmount.toString(),
+                'status': unavailableToday && date == today
+                    ? 'unavailable' : 'available',
+                'dailyPnl': unavailableToday && date == today
+                    ? null : dailyAmount.toString(),
               }},
           ],
         });
@@ -167,6 +175,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('daily NAV covers each view without reloading MAX history', (tester) async {
+    final api = PnlApi()..sparseHistory = true;
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    final historyCount = api.histories.length;
+    final inception = api.today.subtract(const Duration(days: 3));
+    for (final view in [PnlView.daily, PnlView.weekly, PnlView.monthly, PnlView.last30]) {
+      if (view != PnlView.daily) await tapKey(tester, 'pnl-view-${view.name}');
+      final range = PnlCalendar(view, api.today, api.today).dailyRange(inception)!;
+      expect(jsonDecode(api.dailyRequests.last.body), range.toJson());
+      expect(api.histories, hasLength(historyCount));
+    }
+    expect(api.dailyRequests, hasLength(4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('daily NAV errors never fall back to cumulative history', (tester) async {
+    final api = PnlApi()..dailyError = 500;
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    expect(api.dailyRequests, hasLength(1));
+    expect(find.byKey(const ValueKey('pnl-total')), findsNothing);
+    final retry = find.descendant(
+      of: find.byKey(const ValueKey('pnl-page')),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(retry, findsOneWidget);
+    api.dailyError = null;
+    api.unavailableToday = true;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(api.dailyRequests, hasLength(2));
+    final cell = find.byKey(ValueKey('pnl-cell-${pnlKey(api.today)}'));
+    await tester.scrollUntilVisible(cell, 100,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('pnl-page')),
+          matching: find.byType(Scrollable),
+        ));
+    final value = find.descendant(of: cell, matching: find.byType(FittedBox));
+    expect(tester.widget<Text>(find.descendant(
+        of: value, matching: find.byType(Text))).data, '—');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('older NG server keeps monetary mode available', (tester) async {
     final api = PnlApi()..oldServer = true;
     await tester.pumpWidget(app(api));
@@ -181,6 +235,7 @@ void main() {
           matching: find.byType(Scrollable),
         ));
     expect(find.byKey(const ValueKey('pnl-total')), findsOneWidget);
+    expect(api.dailyRequests, hasLength(1));
     expect(tester.takeException(), isNull);
   });
 
@@ -258,6 +313,24 @@ void main() {
           matching: find.byType(Scrollable),
         ));
     expect(detail, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('session replacement drops pending Daily NAV results', (tester) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    api.pendingDaily = Completer<http.Response>();
+    await tester.tap(find.byKey(const ValueKey('destination-pnl')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.dailyRequests, hasLength(1));
+    await tester.pumpWidget(app(api, ng: false, jwt: 'new'));
+    api.pendingDaily!.complete(api.response({}));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

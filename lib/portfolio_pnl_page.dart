@@ -569,7 +569,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
             else if (!_percent && _dailyFailure != null) ...[
               Text(_dailyFailure!.message(l10n, history: true)),
               OutlinedButton(onPressed: _loadDaily, child: Text(l10n.commonRetry)),
-            ] else if (!_percent && _legacyDaily && history!.hasErrors)
+            ] else if (!_percent && _legacyDaily && _read?.data?.hasErrors == true)
               Text(l10n.pnlIncomplete)
             else if (_percentFailure != null) ...[
               Text(_percentUnavailable

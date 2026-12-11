@@ -50,6 +50,12 @@ void main() {
     }));
     expect((await client.getDailyPnl(serverUrl: 'https://example.test',
         jwt: 'test-jwt', period: period, userId: 'user', currency: 'EUR'))?[date], 18.05);
+    expect(() => parseDailyPnl({...body, 'days': [
+      ...(body['days'] as List), ...(body['days'] as List),
+    ]}, period, userId: 'user', currency: 'EUR'), throwsFormatException);
+    expect(() => parseDailyPnl({...body, 'days': [
+      {'date': '2024-03-16', 'pnl': {'status': 'available', 'dailyPnl': '1'}},
+    ]}, period, userId: 'user', currency: 'EUR'), throwsFormatException);
     expect(() => parseDailyPnl(body, period, userId: 'other', currency: 'EUR'),
         throwsFormatException);
     expect(() => parseDailyPnl(body, period, userId: 'user', currency: 'USD'),
