@@ -135,7 +135,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   Future<void> _loadPercentages() async {
     final history = _read;
     if (!_percent || history == null || history.data == null ||
-        history.data!.hasErrors || history.data!.points.isEmpty) return;
+        history.data!.hasErrors || history.data!.points.isEmpty) {
+      return;
+    }
     final request = ++_percentRequest;
     final revision = widget.revision;
     final periods = _calendar.percentagePeriods;
@@ -148,7 +150,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     try {
       final read = await widget.loadPercentages(periods);
       if (!mounted || request != _percentRequest ||
-          revision != widget.revision || !identical(history, _read)) return;
+          revision != widget.revision || !identical(history, _read)) {
+        return;
+      }
       if (!sameFinancialContext(history.profile, read.profile) || read.data == null) {
         setState(() {
           _reset();
@@ -164,7 +168,9 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
       });
     } catch (error) {
       if (!mounted || request != _percentRequest ||
-          revision != widget.revision || !identical(history, _read)) return;
+          revision != widget.revision || !identical(history, _read)) {
+        return;
+      }
       final failure = PortfolioDisplayFailure.from(error);
       setState(() {
         if (failure.statusCode == 401 || failure.statusCode == 403) {
@@ -222,9 +228,8 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   double? _value(PnlPeriod period) {
     final elapsed = _calendar.elapsed(period);
     if (elapsed == null) return null;
-    return _percent
-        ? _percentages?[elapsed]
-        : _series?.amount(period, _today);
+    if (_percent) return _percentages?[elapsed];
+    return _series?.amount(period, _today);
   }
 
   String _format(BuildContext context, double? value, {bool compact = false}) {
