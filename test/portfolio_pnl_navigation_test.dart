@@ -18,6 +18,7 @@ class PnlApi {
   bool restricted = false;
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
+  double dailyAmount = 10;
 
   http.Response response(Object data) => http.Response(jsonEncode(data), 200,
       headers: {'content-type': 'application/json'});
@@ -49,7 +50,7 @@ class PnlApi {
             for (var index = 3; index >= 0; index--)
               {
                 'date': pnlKey(today.subtract(Duration(days: index))),
-                'netPerformanceWithCurrencyEffect': 100 - index * 10,
+                'netPerformanceWithCurrencyEffect': 100 - index * dailyAmount,
                 'netPerformanceInPercentageWithCurrencyEffect': .01,
               },
           ],
@@ -195,6 +196,41 @@ void main() {
     for (final center in centers) {
       expect(center.dy, closeTo(centers.first.dy, 1));
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('daily values retain all digits at narrow Italian screen widths', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = PnlApi()..dailyAmount = 549.37;
+    await tester.pumpWidget(app(api, locale: const Locale('it')));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    final cell = find.byKey(ValueKey('pnl-cell-${pnlKey(api.today)}'));
+    await tester.scrollUntilVisible(cell, 100,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('pnl-page')),
+          matching: find.byType(Scrollable),
+        ));
+    final fitted = find.descendant(of: cell, matching: find.byType(FittedBox));
+    expect(fitted, findsOneWidget);
+    final value = tester.widget<Text>(
+      find.descendant(of: fitted, matching: find.byType(Text)),
+    );
+    expect(value.data, '+549,37');
+    expect(value.overflow, TextOverflow.visible);
+    expect(value.softWrap, isFalse);
+    await tester.tap(cell);
+    await tester.pumpAndSettle();
+    final detail = find.text('+549,37 EUR');
+    await tester.scrollUntilVisible(detail, 100,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('pnl-page')),
+          matching: find.byType(Scrollable),
+        ));
+    expect(detail, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

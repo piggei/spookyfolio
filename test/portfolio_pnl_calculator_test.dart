@@ -45,14 +45,33 @@ void main() {
     expect(gap.amount(period, today), isNull);
   });
 
-  test('duplicate dates invalidate the adjacent deltas', () {
+  test('equal-date points preserve NG stable adjacent-pair semantics', () {
+    final today = DateTime.utc(2024, 3, 3);
+    final series = PnlSeries(history([
+      ('2024-03-03', 115),
+      ('2024-03-02', 105),
+      ('2024-03-01', 100),
+      ('2024-03-02', 110),
+    ]));
+    final day2 = DateTime.utc(2024, 3, 2);
+    expect(series.amount(PnlPeriod(day2, day2), today), 5);
+    expect(series.amount(PnlPeriod(today, today), today), 5);
+    expect(series.amount(PnlPeriod(day2, today), today), 10);
+  });
+
+  test('missing cumulative observations still invalidate adjacent days', () {
+    final today = DateTime.utc(2024, 3, 4);
     final series = PnlSeries(history([
       ('2024-03-01', 100),
-      ('2024-03-02', 105),
-      ('2024-03-02', 110),
+      ('2024-03-02', null),
       ('2024-03-03', 115),
+      ('2024-03-04', 117),
     ]));
-    expect(series.isEmpty, isTrue);
+    final day2 = DateTime.utc(2024, 3, 2);
+    final day3 = DateTime.utc(2024, 3, 3);
+    expect(series.amount(PnlPeriod(day2, day2), today), isNull);
+    expect(series.amount(PnlPeriod(day3, day3), today), isNull);
+    expect(series.amount(PnlPeriod(today, today), today), 2);
   });
 
   test('weeks clipped to month and no future percentage periods', () {

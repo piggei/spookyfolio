@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -249,6 +250,45 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
     return '$sign$money';
   }
 
+  // Use the entire cell width. Fit the formatted value, never truncate
+  // its sign or digits. Large currency amounts can use compact notation.
+  Widget _cellValue(BuildContext context, double? value, Color color,
+      {required bool daily}) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          _format(context, value, compact: true),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.visible,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontSize: daily ? 12 : 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Local debug-only diagnostic, with counts but no amounts or credentials.
+  String _missingObservation(PnlPeriod period) {
+    final points = _read?.data?.points ?? const <PortfolioPoint>[];
+    String status(DateTime date) {
+      final key = pnlKey(date);
+      final rows = points.where((point) => point.calendarDate == key);
+      final valid = rows.where(
+        (point) => point.netPerformanceWithCurrencyEffect?.isFinite == true,
+      ).length;
+      return '$key: $valid/${rows.length}';
+    }
+    return '${status(period.start.subtract(const Duration(days: 1)))} → '
+        '${status(period.start)}';
+  }
+
   String _dateRange(BuildContext context, PnlPeriod period) {
     final format = DisplayFormat.of(context);
     final start = format.date(period.start);
@@ -298,7 +338,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
           onTap: disabled ? null : () => setState(() => _selected = cell.period),
           child: Container(
             constraints: const BoxConstraints(minHeight: 55),
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 6),
             decoration: BoxDecoration(
               color: cell.outside ? theme.colorScheme.surface : background,
               borderRadius: BorderRadius.circular(8),
@@ -312,12 +352,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelSmall),
                 const SizedBox(height: 4),
-                Text(_format(context, value, compact: true),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: color, fontWeight: FontWeight.w600,
-                    )),
+                _cellValue(context, value, color, daily: daily),
               ],
             ),
           ),
@@ -353,7 +388,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
               children: [
                 for (var column = 0; column < columns; column++)
                   Expanded(child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    padding: EdgeInsets.symmetric(horizontal: daily ? 1 : 2),
                     child: index + column < cells.length
                         ? _cell(context, cells[index + column])
                         : const SizedBox.shrink(),
@@ -390,7 +425,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
       child: ListView(
         key: const ValueKey('pnl-page'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
         children: [
           Text(l10n.pnlTitle, style: theme.textTheme.titleLarge),
           Text(l10n.pnlWholePortfolio, style: theme.textTheme.bodySmall),
@@ -475,7 +510,17 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
                 Card(
                   child: ListTile(
                     title: Text(_dateRange(context, _selected!)),
-                    subtitle: Text(_format(context, _value(_selected!))),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_format(context, _value(_selected!))),
+                        if (kDebugMode && !_percent &&
+                            _selected!.start == _selected!.end &&
+                            _value(_selected!) == null)
+                          Text(_missingObservation(_selected!),
+                              key: const ValueKey('pnl-missing-observation')),
+                      ],
+                    ),
                     trailing: IconButton(
                       tooltip: l10n.commonCancel,
                       icon: const Icon(Icons.close),

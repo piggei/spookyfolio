@@ -76,23 +76,34 @@ class PnlCalendar {
 /// No estimates from portfolio value, deposits or cumulative percentages.
 class PnlSeries {
   PnlSeries(PortfolioHistory history) {
-    final points = <DateTime, double?>{};
-    final duplicates = <DateTime>{};
-    for (final point in history.points) {
+    final points = <({DateTime date, double? amount, int index})>[];
+    for (var index = 0; index < history.points.length; index++) {
+      final point = history.points[index];
       final date = pnlDate(point.calendarDate);
       if (date == null) continue;
-      if (points.containsKey(date)) duplicates.add(date);
-      points[date] = point.netPerformanceWithCurrencyEffect;
+      points.add((
+        date: date,
+        amount: point.netPerformanceWithCurrencyEffect,
+        index: index,
+      ));
     }
-    final dates = points.keys.toList()..sort();
-    firstHistoricalDate = dates.isEmpty ? null : dates.first;
-    for (final date in dates) {
-      final previous = date.subtract(_day);
-      final a = points[previous];
-      final b = points[date];
-      if (!duplicates.contains(date) && !duplicates.contains(previous) &&
-          a != null && b != null && (b - a).isFinite) {
-        _days[date] = b - a;
+    // Preserve NG web's stable date sort and adjacent-pair semantics.
+    // Same-day pairs are skipped; valid neighboring pairs remain visible.
+    points.sort((a, b) {
+      final order = a.date.compareTo(b.date);
+      return order == 0 ? a.index.compareTo(b.index) : order;
+    });
+    firstHistoricalDate = points.isEmpty ? null : points.first.date;
+    for (var index = 1; index < points.length; index++) {
+      final previous = points[index - 1];
+      final current = points[index];
+      final a = previous.amount;
+      final b = current.amount;
+      if (current.date == previous.date.add(_day) &&
+          a != null &&
+          b != null &&
+          (b - a).isFinite) {
+        _days[current.date] = b - a;
       }
     }
     final observed = _days.keys.toList()..sort();
