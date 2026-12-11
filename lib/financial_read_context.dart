@@ -25,6 +25,7 @@ bool _sameAuthorizingPermissions(
 bool sameReadAuthorization(GhostfolioProfile first, GhostfolioProfile second) =>
     first.id == second.id &&
     first.isRestrictedView == second.isRestrictedView &&
+    first.isZenView == second.isZenView &&
     _sameStrings(first.scopes, second.scopes) &&
     _sameAuthorizingPermissions(first, second);
 
@@ -47,7 +48,9 @@ void traceFinancialContextChange(
     return;
   }
   final identity = before.id != after.id;
-  final restriction = before.isRestrictedView != after.isRestrictedView;
+  final restriction =
+      before.isRestrictedView != after.isRestrictedView ||
+      before.isZenView != after.isZenView;
   final scopes = !_sameStrings(before.scopes, after.scopes);
   final permissions = !_sameAuthorizingPermissions(before, after);
   final presentation =

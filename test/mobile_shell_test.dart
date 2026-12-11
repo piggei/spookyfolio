@@ -974,7 +974,7 @@ void main() {
             .destinations
             .cast<NavigationDestination>()
             .map((destination) => destination.label),
-        ['Overview', 'Invested vs Earned', 'Allocations'],
+        ['Overview', 'Earnings', 'Allocations'],
       );
     },
   );

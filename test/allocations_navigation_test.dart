@@ -516,7 +516,7 @@ void main() {
             .destinations
             .cast<NavigationDestination>()
             .map((d) => d.label),
-        ['Overview', 'Invested vs Earned', 'Allocations'],
+        ['Overview', 'Earnings', 'Allocations'],
       );
       await allocations(tester);
       expect(api.allocationRequests, hasLength(1));

@@ -23,6 +23,9 @@ import 'invested_earned_chart.dart';
 import 'allocations_page.dart';
 import 'portfolio_targets_page.dart';
 import 'portfolio_targets_service.dart';
+import 'portfolio_pnl_models.dart';
+import 'portfolio_pnl_page.dart';
+import 'portfolio_pnl_service.dart';
 
 /// Hierarchical shell. Navigation shares a snapshot and retains visited pages.
 class MobileShell extends StatefulWidget {
@@ -83,6 +86,7 @@ class _MobileShellState extends State<MobileShell>
   bool _goalsRequested = false;
   String? _goalsAccountId;
   int _goalsRevision = 0;
+  int _pnlRevision = 0;
   final _menuController = MenuController();
   bool _menuOpen = false;
   bool _allocationsRequested = false;
@@ -117,6 +121,7 @@ class _MobileShellState extends State<MobileShell>
       _gestureGoals = null;
       _goalsAccountId = null;
       _goalsRevision++;
+      _pnlRevision++;
       _allocationsRequested = false;
       _allocationsData = null;
       _range = 'max';
@@ -148,6 +153,7 @@ class _MobileShellState extends State<MobileShell>
   void activityDataInvalidated() {
     if (widget.sessionLease?.isValid != true) return;
     _accountsFuture = null;
+    _pnlRevision++;
     _refresh();
     _invalidateGoals();
   }
@@ -165,7 +171,10 @@ class _MobileShellState extends State<MobileShell>
     final financialChanged = !sameFinancialContext(previous, profile);
     final targetsChanged = !sameTargetsContext(previous, profile);
 
-    if (financialChanged) _financialRevision++;
+    if (financialChanged) {
+      _financialRevision++;
+      _pnlRevision++;
+    }
 
     if (source != 'goals' && (financialChanged || targetsChanged)) {
       _invalidateGoals();
@@ -209,6 +218,7 @@ class _MobileShellState extends State<MobileShell>
       _financialProfile = null;
       _authorizationRevision++;
       _financialRevision++;
+      _pnlRevision++;
       _lastSnapshot = null;
       _gestureSnapshot = null;
       _gestureAllocations = null;
@@ -685,6 +695,92 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
+  // PnL has its own unfiltered MAX history. Never use the Dashboard range
+  // or its account-filtered snapshot for a portfolio-wide calendar.
+  Future<FinancialRead<T>> _readPnl<T>(
+    Future<T> Function(
+      PortfolioPnlService service,
+      GhostfolioProfile profile,
+      String serverUrl,
+      String jwt,
+    )
+    readData,
+  ) async {
+    final session = _sessionRevision;
+    final financial = _financialRevision;
+    final revision = _pnlRevision;
+    final serverUrl = widget.serverUrl;
+    final jwt = widget.jwt;
+    final client = widget.client ?? PortfolioClient();
+    final service = PortfolioPnlService(client);
+
+    void ensureCurrent() {
+      _verifyRead(session, financial);
+      if (revision != _pnlRevision || !widget.isGhostfolioNg) {
+        throw const PortfolioApiException(
+          'PnL read superseded',
+          kind: PortfolioFailureKind.readSuperseded,
+        );
+      }
+    }
+
+    final read = await readFinancialContext<T>(
+      readProfile: () async {
+        ensureCurrent();
+        final profile = await client.getProfile(serverUrl: serverUrl, jwt: jwt);
+        ensureCurrent();
+        return profile;
+      },
+      onProfileObserved: (profile) {
+        ensureCurrent();
+        _observeAuthorization(profile, session, financial);
+        // Currency/method changes are invalidation boundaries even when the
+        // subsequent endpoint fails. Do not retain old monetary calendar data.
+        final previous = _financialProfile;
+        if (previous != null && !sameFinancialContext(previous, profile)) {
+          setState(() => _acceptFinancialContext(profile, source: 'pnl'));
+          ensureCurrent();
+        }
+      },
+      readData: (profile) {
+        ensureCurrent();
+        return readData(service, profile, serverUrl, jwt);
+      },
+      retryDelays: _contextRetryDelays,
+    );
+    ensureCurrent();
+    setState(() => _acceptFinancialContext(read.profile, source: 'pnl'));
+    ensureCurrent();
+    return read;
+  }
+
+  Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() => _readPnl(
+    (service, profile, server, jwt) =>
+        service.history(profile: profile, serverUrl: server, jwt: jwt),
+  );
+
+  Future<FinancialRead<Map<DateTime, double?>?>> _loadPnlDaily(
+    PnlPeriod period,
+  ) => _readPnl(
+    (service, profile, server, jwt) => service.daily(
+      profile: profile,
+      serverUrl: server,
+      jwt: jwt,
+      period: period,
+    ),
+  );
+
+  Future<FinancialRead<Map<PnlPeriod, double?>?>> _loadPnlPercentages(
+    List<PnlPeriod> periods,
+  ) => _readPnl(
+    (service, profile, server, jwt) => service.percentages(
+      profile: profile,
+      serverUrl: server,
+      jwt: jwt,
+      periods: periods,
+    ),
+  );
+
   void _changeRange(String range) {
     if (range == _range) return;
     setState(() {
@@ -711,7 +807,8 @@ class _MobileShellState extends State<MobileShell>
           title: const AppVersionTitle(),
           actions: [
             if (_navigation.section != _Section.settings &&
-                _navigation.destination != _Destination.goals)
+                _navigation.destination != _Destination.goals &&
+                _navigation.destination != _Destination.pnl)
               IconButton(
                 tooltip: AppLocalizations.of(context)!.accountSelect,
                 icon: const Icon(Icons.filter_list),
@@ -776,6 +873,7 @@ class _MobileShellState extends State<MobileShell>
               final showContentOverlay =
                   _navigation.section != _Section.settings &&
                   _navigation.destination != _Destination.goals &&
+                  _navigation.destination != _Destination.pnl &&
                   ((loading && !identical(_gestureSnapshot, _data)) ||
                       snapshot.hasError);
 
@@ -856,6 +954,15 @@ class _MobileShellState extends State<MobileShell>
                                         _allocationsData,
                                       ),
                                     ),
+                                  _Destination.pnl => PortfolioPnlPage(
+                                    revision: _pnlRevision,
+                                    active:
+                                        _navigation.destination ==
+                                        _Destination.pnl,
+                                    loadHistory: _loadPnlHistory,
+                                    loadDaily: _loadPnlDaily,
+                                    loadPercentages: _loadPnlPercentages,
+                                  ),
                                   _Destination.goals => PortfolioTargetsPage(
                                     future: _goalsData!,
                                     contextRevision:
@@ -1114,6 +1221,7 @@ class _MobileShellState extends State<MobileShell>
           _accountName = result.name;
         }
       }
+      _pnlRevision++;
       _refresh();
       _invalidateGoals();
     });
@@ -1346,6 +1454,7 @@ class _MobileShellState extends State<MobileShell>
 
     if (!_snapshotPending) {
       setState(() {
+        _pnlRevision++;
         _refresh();
         _gestureSnapshot = _data;
       });
@@ -1488,6 +1597,7 @@ enum _Destination {
   overview(Icons.dashboard_outlined),
   allocations(Icons.pie_chart_outline),
   goals(Icons.flag_outlined),
+  pnl(Icons.calendar_month_outlined),
   investedEarned(Icons.show_chart),
   holdings(Icons.account_balance_wallet_outlined),
   accounts(Icons.account_balance_outlined),
@@ -1503,9 +1613,10 @@ enum _Destination {
       context,
     )!.navigationAllocations,
     _Destination.goals => AppLocalizations.of(context)!.navigationGoals,
+    _Destination.pnl => AppLocalizations.of(context)!.navigationPnl,
     _Destination.investedEarned => AppLocalizations.of(
       context,
-    )!.navigationInvestedEarned,
+    )!.navigationEarnings,
     _Destination.holdings => AppLocalizations.of(context)!.navigationHoldings,
     _Destination.accounts => AppLocalizations.of(context)!.navigationAccounts,
     _Destination.activity => AppLocalizations.of(context)!.navigationActivity,
@@ -1556,6 +1667,7 @@ class _ShellNavigation {
       ? const [
           _Destination.overview,
           _Destination.investedEarned,
+          _Destination.pnl,
           _Destination.allocations,
           _Destination.goals,
         ]
@@ -1675,18 +1787,37 @@ class _SectionPagesState extends State<_SectionPages>
             ),
           ),
         ),
-        NavigationBar(
-          key: ValueKey('subsections-${widget.section.name}'),
-          selectedIndex: widget.selectedIndex,
-          onDestinationSelected: _tabs.animateTo,
-          destinations: [
-            for (final destination in destinations)
-              NavigationDestination(
-                key: ValueKey('destination-${destination.name}'),
-                icon: Icon(destination.icon),
-                label: destination.localizedLabel(context),
-              ),
-          ],
+        NavigationBarTheme(
+          data: widget.section == _Section.dashboard
+              ? NavigationBarTheme.of(context).copyWith(
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final theme = Theme.of(context);
+                    final selected = states.contains(WidgetState.selected);
+                    return (theme.textTheme.labelMedium ?? const TextStyle())
+                        .copyWith(
+                          fontSize: 11,
+                          height: 1.0,
+                          overflow: TextOverflow.ellipsis,
+                          color: selected
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.onSurfaceVariant,
+                        );
+                  }),
+                )
+              : NavigationBarTheme.of(context),
+          child: NavigationBar(
+            key: ValueKey('subsections-${widget.section.name}'),
+            selectedIndex: widget.selectedIndex,
+            onDestinationSelected: _tabs.animateTo,
+            destinations: [
+              for (final destination in destinations)
+                NavigationDestination(
+                  key: ValueKey('destination-${destination.name}'),
+                  icon: Icon(destination.icon),
+                  label: destination.localizedLabel(context),
+                ),
+            ],
+          ),
         ),
       ],
     );

@@ -10,6 +10,7 @@ import 'activity_models.dart';
 import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
 import 'portfolio_targets_models.dart';
+import 'portfolio_pnl_models.dart';
 
 enum PortfolioFailureKind {
   baseCurrencyUnavailable,
@@ -36,6 +37,7 @@ class GhostfolioProfile {
     this.permissions = const [],
     this.scopes = const [],
     this.isRestrictedView = true,
+    this.isZenView = false,
     this.portfolioTargets = const PortfolioTargetsSettings.notConfigured(),
   });
   final String id;
@@ -45,6 +47,12 @@ class GhostfolioProfile {
   final List<String> permissions;
   final List<String> scopes;
   final bool isRestrictedView;
+  final bool isZenView;
+
+  bool get canReadPnl =>
+      !isRestrictedView &&
+      !isZenView &&
+      scopes.contains('portfolio:read:values');
   final PortfolioTargetsSettings portfolioTargets;
 
   bool get canReadTargetValues =>
@@ -101,6 +109,7 @@ class GhostfolioProfile {
       permissions: validatedStrings(json['permissions']),
       scopes: validatedStrings(json['scopes']),
       isRestrictedView: settings['isRestrictedView'] == true,
+      isZenView: settings['viewMode'] == 'ZEN',
       baseCurrency: settings['baseCurrency'] is String
           ? settings['baseCurrency'] as String
           : null,
@@ -253,6 +262,8 @@ class PortfolioPoint {
     required this.date,
     this.value,
     this.returnWithCurrencyEffect,
+    this.netPerformanceWithCurrencyEffect,
+    this.calendarDate,
     this.totalInvestmentValueWithCurrencyEffect,
     this.valueWithCurrencyEffect,
     this.valueInPercentage,
@@ -261,6 +272,9 @@ class PortfolioPoint {
   final double? value;
   // Ratio reported by Ghostfolio; 0.05 means 5%.
   final double? returnWithCurrencyEffect;
+  final double? netPerformanceWithCurrencyEffect;
+  // Original civil date, not a local-time conversion of an instant.
+  final String? calendarDate;
   // Explicit monetary fields used by upstream Portfolio Evolution. Legacy value
   // and normalized valueInPercentage must never stand in for these fields.
   final double? totalInvestmentValueWithCurrencyEffect;
@@ -308,6 +322,11 @@ class PortfolioHistory {
           if (date == null) throw const FormatException('Invalid chart date');
           return PortfolioPoint(
             date: date,
+            calendarDate: item['date'] as String,
+            netPerformanceWithCurrencyEffect: _optionalNumber(
+              item,
+              'netPerformanceWithCurrencyEffect',
+            ),
             value: _optionalNumber(item, 'value'),
             totalInvestmentValueWithCurrencyEffect: _optionalNumber(
               item,
@@ -963,6 +982,60 @@ class PortfolioClient {
     return ActivityBatch.fromJson(json);
   }
 
+  /// Read-only Daily NAV POST, with an explicit bounded civil-date interval.
+  Future<Map<DateTime, double?>?> getDailyPnl({
+    required String serverUrl,
+    required String jwt,
+    required PnlPeriod period,
+    required String userId,
+    required String currency,
+  }) async {
+    validatePnlPeriods([period]);
+    if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException('Invalid session token');
+    }
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v2/portfolio/performance/daily', query: '');
+    final client = _clientFactory();
+    try {
+      final result = await _fetchJson(
+        client,
+        uri,
+        jwt,
+        body: period.toJson(),
+      ).timeout(_timeout);
+      return parseDailyPnl(result, period, userId: userId, currency: currency);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Read-only POST. Calendar percentages are already in percent units.
+  Future<Map<PnlPeriod, double?>> getCalendarPercentages({
+    required String serverUrl,
+    required String jwt,
+    required List<PnlPeriod> periods,
+  }) async {
+    validatePnlPeriods(periods);
+    if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException('Invalid session token');
+    }
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v2/portfolio/performance/calendar', query: '');
+    final client = _clientFactory();
+    try {
+      final result = await _fetchJson(
+        client,
+        uri,
+        jwt,
+        body: {'periods': periods.map((p) => p.toJson()).toList()},
+      ).timeout(_timeout);
+      return parsePnlPercentages(result, periods);
+    } finally {
+      client.close();
+    }
+  }
+
   Future<Map<String, dynamic>> _get(
     String serverUrl,
     String jwt,
@@ -992,10 +1065,27 @@ class PortfolioClient {
     Uri uri,
     String jwt,
   ) async {
-    final request = http.Request('GET', uri)
+    final data = await _fetchJson(client, uri, jwt);
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid API response');
+    }
+    return data;
+  }
+
+  Future<Object?> _fetchJson(
+    http.Client client,
+    Uri uri,
+    String jwt, {
+    Map<String, Object?>? body,
+  }) async {
+    final request = http.Request(body == null ? 'GET' : 'POST', uri)
       ..followRedirects = false
       ..headers[HttpHeaders.acceptHeader] = 'application/json'
       ..headers[HttpHeaders.authorizationHeader] = 'Bearer $jwt';
+    if (body != null) {
+      request.headers[HttpHeaders.contentTypeHeader] = 'application/json';
+      request.body = jsonEncode(body);
+    }
     final response = await client.send(request);
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw PortfolioApiException(
@@ -1028,10 +1118,6 @@ class PortfolioClient {
       }
       bytes.addAll(chunk);
     }
-    final data = jsonDecode(utf8.decode(bytes));
-    if (data is! Map<String, dynamic>) {
-      throw const FormatException('Invalid API response');
-    }
-    return data;
+    return jsonDecode(utf8.decode(bytes));
   }
 }
