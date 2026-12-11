@@ -265,6 +265,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(app(PnlApi(), locale: const Locale('it')));
     await tester.pumpAndSettle();
+    expect(find.text('Guadagni'), findsOneWidget);
+    expect(find.text('Investito e guadagnato'), findsNothing);
     final centers = <Offset>[];
     for (final name in ['overview', 'investedEarned', 'pnl', 'allocations', 'goals']) {
       final destination = find.byKey(ValueKey('destination-$name'));

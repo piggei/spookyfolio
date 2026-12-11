@@ -1598,7 +1598,7 @@ enum _Destination {
     _Destination.pnl => AppLocalizations.of(context)!.navigationPnl,
     _Destination.investedEarned => AppLocalizations.of(
       context,
-    )!.navigationInvestedEarned,
+    )!.navigationEarnings,
     _Destination.holdings => AppLocalizations.of(context)!.navigationHoldings,
     _Destination.accounts => AppLocalizations.of(context)!.navigationAccounts,
     _Destination.activity => AppLocalizations.of(context)!.navigationActivity,

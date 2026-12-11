@@ -1,7 +1,8 @@
 # NG profit and loss calendar
 
 Development feature for Ghostfolio NG only. It has a dedicated Dashboard
-destination after Invested vs Earned, before Allocations. The standard
+destination after Earnings, before Allocations. The Earnings navigation label
+is shortened in all locales; the Invested vs Earned page title is unchanged. The standard
 Ghostfolio and Cloud navigation remains unchanged.
 
 ## Financial contract
