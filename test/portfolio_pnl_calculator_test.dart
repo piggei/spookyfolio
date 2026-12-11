@@ -1,0 +1,50 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spookyfolio/portfolio_client.dart';
+import 'package:spookyfolio/portfolio_pnl_calculator.dart';
+import 'package:spookyfolio/portfolio_pnl_models.dart';
+
+PortfolioHistory history(List<(String, double?)> points) =>
+    PortfolioHistory.fromJson({
+      'chart': [
+        for (final (date, amount) in points)
+          {'date': date, 'netPerformanceWithCurrencyEffect': amount},
+      ],
+    });
+
+void main() {
+  test('monetary deltas, zero, missing and incomplete totals', () {
+    final series = PnlSeries(history([
+      ('2024-02-28', 100), ('2024-02-29', 110),
+      ('2024-03-01', 110), ('2024-03-03', 130),
+      ('2024-03-04', 125),
+    ]));
+    final today = DateTime.utc(2024, 3, 4);
+    double? amount(String start, String end) =>
+        series.amount(PnlPeriod(pnlDate(start)!, pnlDate(end)!), today);
+    expect(amount('2024-02-29', '2024-02-29'), 10);
+    expect(amount('2024-03-01', '2024-03-01'), 0);
+    expect(amount('2024-03-03', '2024-03-03'), isNull);
+    expect(amount('2024-03-04', '2024-03-04'), -5);
+    expect(amount('2024-03-01', '2024-03-04'), isNull);
+  });
+
+  test('weeks clipped to month and no future percentage periods', () {
+    final today = DateTime.utc(2024, 3, 15);
+    final calendar = PnlCalendar(PnlView.weekly, today, today);
+    expect(calendar.cells.first.period.start, DateTime.utc(2024, 3));
+    expect(calendar.cells.first.period.end, DateTime.utc(2024, 3, 3));
+    expect(calendar.cells.last.period.end, DateTime.utc(2024, 3, 31));
+    expect(calendar.percentagePeriods.every((p) => !p.end.isAfter(today)), isTrue);
+  });
+
+  test('calendar result preserves percent units and rejects foreign periods', () {
+    final date = DateTime.utc(2024, 1, 2);
+    final period = PnlPeriod(date, date);
+    expect(parsePnlPercentages([{
+      ...period.toJson(), 'percentage': 1.25,
+    }], [period])[period], 1.25);
+    expect(parsePnlPercentages([period.toJson()], [period])[period], isNull);
+    expect(() => parsePnlPercentages([], [period]), throwsFormatException);
+    expect(pnlDate('2024-02-30'), isNull);
+  });
+}
