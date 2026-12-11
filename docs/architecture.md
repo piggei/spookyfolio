@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.5.2 development source, including post-release security hardening, integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals and application localization.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.6.0 source, including security hardening, integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals, the NG PnL calendar and application localization.
 
 ## Main responsibilities
 
@@ -21,11 +21,11 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Earnings, PnL (NG only; development), Allocations, Goals (NG only) |
+| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Goals (NG only) |
 | Portfolio | Holdings, Accounts, Activity |
 | Settings | Preferences, About |
 
-The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders three subsections for standard Ghostfolio and five in the Ghostfolio-NG development source, using the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
+The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders three subsections for standard Ghostfolio and five for Ghostfolio-NG, using the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
 
 ### Definitions and state
 
@@ -209,7 +209,7 @@ Reviewed legacy balance mutations and the managed Cash reconciliation shortcut a
 Activity and Cash operation cards keep date and type in a single Row; long type labels ellipsize without moving to a second line. Activity Feed and Account Activity share ActivityCard with HoldingTransactions. Holding Cash is a position summary, not an operation list. Reviews place summary and messages before adjacent Back/confirmation controls with an 8 px gap, within the same scrollable content. Geometry regressions measure actual positions at Android-sized viewports, rather than assuming footer placement or checking widget existence alone.
 
 
-## NG PnL calendar (development)
+## NG PnL calendar
 
 PnL is NG-only and portfolio-wide, independent of global range and account filters. Monetary calendar aggregation uses the read-only `POST /api/v2/portfolio/performance/daily` endpoint, with the MAX chart serving as an inception/navigation reference. A legacy cumulative-difference fallback is restricted to unsupported endpoint status codes. Percentage mode uses the read-only NG calendar POST. Shared verified financial context, session and request revisions prevent obsolete results from being committed. The calendar retains state only in memory. See [NG PnL](portfolio-pnl.md) for limitations and qualification requirements.
 

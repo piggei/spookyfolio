@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.5.3`, a security maintenance update with hardened session management, native privacy and release integrity controls. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
+> **Status:** source version `0.6.0`, introducing a portfolio-wide PnL calendar for Ghostfolio-NG and compact Dashboard navigation labels. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -84,7 +84,7 @@ Select any screenshot to view it at full resolution.
 - Optional account cash balance updates for eligible activities, with date and account restrictions aligned with standard Ghostfolio.
 - Account performance indicators using server-reported monetary change and percentage return, including FX.
 - NG Cash journals, manual operations, preferences, reconciliations and atomic server-side transfers.
-- Read-only Ghostfolio-NG PnL calendar (development source), with daily, weekly, monthly and rolling 30-day views, monetary values and server-calculated period returns. See [NG PnL](docs/portfolio-pnl.md).
+- Read-only Ghostfolio-NG PnL calendar, with daily, weekly, monthly and rolling 30-day views, monetary values and server-calculated period returns. See [NG PnL](docs/portfolio-pnl.md).
 - Read-only Ghostfolio-NG portfolio Goals, including actual versus target allocations, tolerance, allocation drift and independent account selection. See [Portfolio Goals](docs/portfolio-goals.md).
 - Coordinated refresh after confirmed activity mutations and verified financial context changes.
 - Application localization in 14 languages, with persisted preferences available before login and in Settings.
@@ -117,7 +117,7 @@ The AppBar displays the application version without the build number. The About 
 
 A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard, Portfolio and Settings each retain their own subsections. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
 
-Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, NG Goals adds a fifteenth, and the development NG PnL calendar adds a sixteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
+Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, NG Goals adds a fifteenth, and the NG PnL calendar adds a sixteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
 ## Community & Discussions
 
@@ -170,6 +170,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
 - [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.6.0](docs/releases/0.6.0.md): NG PnL calendar, Daily NAV and compact navigation.
 - [Release notes for 0.5.3](docs/releases/0.5.3.md): security maintenance, native privacy and release integrity.
 - [Release notes for 0.5.2](docs/releases/0.5.2.md): chart consistency, adaptive allocation visibility and About page improvements.
 - [Release notes for 0.5.1](docs/releases/0.5.1.md): version display and Android release infrastructure.
@@ -197,4 +198,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ### Current scope
 
-Import/export and broker synchronization remain web-only. Advanced financial analysis remains future work. See the [Changelog](CHANGELOG.md) for the distinction between development qualification, Android device acceptance and signed release qualification.
+Import/export and broker synchronization remain web-only. Further advanced financial analysis beyond the NG PnL calendar remains future work. See the [Changelog](CHANGELOG.md) for the distinction between development qualification, Android device acceptance and signed release qualification.

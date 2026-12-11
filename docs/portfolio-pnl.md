@@ -1,6 +1,6 @@
 # NG profit and loss calendar
 
-Development feature for Ghostfolio NG only. It has a dedicated Dashboard
+Read-only feature for Ghostfolio NG only, introduced in Spookyfolio 0.6.0. It has a dedicated Dashboard
 destination after Earnings, before Allocations. The Earnings navigation label
 is shortened in all locales; the Invested vs Earned page title is unchanged.
 Standard Ghostfolio and Cloud retain the same destinations, with the shorter
@@ -49,8 +49,12 @@ superseded responses discarded. No persistent financial cache is introduced.
 
 ## Qualification
 
-The source implementation and automated test cases are not evidence of
-runtime or release qualification. Compare both units against NG on the
-same portfolio, especially Cash ledger and hidden/excluded account cases.
+The development candidate passed 1,627 Flutter tests, static analysis,
+Dart formatting, localization catalog checks and disposable-key Android
+release compilation. The maintainer confirmed the Daily NAV monetary
+calendar correction on the ARM64 debug candidate. This does not establish
+exhaustive parity across all portfolios, Cash ledger and hidden/excluded
+account configurations or percentage methods. Official signed qualification
+and device acceptance remain separate release gates.
 The backend calendar-percentage endpoint does not accept an account filter;
 support for filtered percentages is out of scope.
