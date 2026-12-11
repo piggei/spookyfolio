@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.6.0
+
+### Ghostfolio-NG PnL calendar
+
+- Add a dedicated, read-only portfolio-wide Dashboard calendar with daily,
+  weekly, monthly and rolling 30-day views.
+- Use authoritative Daily NAV monetary amounts from compatible NG servers.
+- Request period returns from NG; current percentage support is ROAI only.
+- Keep missing observations distinct from measured zero and reject incomplete
+  monetary totals. Use legacy cumulative differences only when the Daily NAV
+  endpoint is unsupported.
+- Load bounded monetary intervals, preserve independent Dashboard filters and
+  invalidate retained data on financial-context or session changes.
+- Scale cell values for narrow displays and show full amounts on selection.
+
+### Navigation and localization
+
+- Shorten the Invested vs Earned navigation label to Earnings across all 14
+  languages while retaining the page title and existing chart functionality.
+- Align the five NG Dashboard icons; standard Ghostfolio retains three tabs.
+
+### Development validation
+
+- All 1,627 Flutter tests, static analysis, formatting and localization checks
+  passed on the integrated feature candidate.
+- Android native CI with disposable signing passed.
+- The maintainer accepted the corrected monetary calendar on a physical Android
+  device using the Daily NAV debug candidate.
+- Official signed APK qualification and device acceptance remain separate steps.
+
+See the [0.6.0 release notes](docs/releases/0.6.0.md).
+
 ## 0.5.3
 
 ### Security and session management
