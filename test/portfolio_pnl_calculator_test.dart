@@ -74,13 +74,43 @@ void main() {
     expect(series.amount(PnlPeriod(today, today), today), 2);
   });
 
-  test('weeks clipped to month and no future percentage periods', () {
+  test('full ISO weeks, bounded request and no future percentage periods', () {
     final today = DateTime.utc(2024, 3, 15);
     final calendar = PnlCalendar(PnlView.weekly, today, today);
-    expect(calendar.cells.first.period.start, DateTime.utc(2024, 3));
+    expect(calendar.cells.first.period.start, DateTime.utc(2024, 2, 26));
+    expect(calendar.dailyRange(null), PnlPeriod(DateTime.utc(2024, 2, 26), today));
+    expect(calendar.period.start, DateTime.utc(2024, 3));
+    final legacy = PnlCalendar(PnlView.weekly, today, today, fullWeeks: false);
+    expect(legacy.cells.first.period.start, DateTime.utc(2024, 3));
     expect(calendar.cells.first.period.end, DateTime.utc(2024, 3, 3));
     expect(calendar.cells.last.period.end, DateTime.utc(2024, 3, 31));
     expect(calendar.percentagePeriods.every((p) => !p.end.isAfter(today)), isTrue);
+  });
+
+  test('server daily amounts are not differenced and missing days invalidate totals', () {
+    final first = DateTime.utc(2026, 11, 9);
+    final second = DateTime.utc(2026, 11, 10);
+    final third = DateTime.utc(2026, 11, 11);
+    final series = PnlSeries.daily({first: 549.53, second: 18.05, third: 418.69}, first);
+    expect(series.amount(PnlPeriod(second, second), third), 18.05);
+    expect(series.amount(PnlPeriod(third, third), third), 418.69);
+    expect(series.amount(PnlPeriod(first, third), third), closeTo(986.27, .000001));
+    final missing = PnlSeries.daily({first: 0, second: null, third: 10}, first);
+    expect(missing.amount(PnlPeriod(first, first), third), 0);
+    expect(missing.amount(PnlPeriod(first, third), third), isNull);
+  });
+
+  test('daily ranges match month, annual and rolling windows', () {
+    final today = DateTime.utc(2026, 12, 11);
+    final november = DateTime.utc(2026, 11);
+    expect(PnlCalendar(PnlView.daily, november, today).dailyRange(null),
+        PnlPeriod(november, DateTime.utc(2026, 11, 30)));
+    expect(PnlCalendar(PnlView.weekly, november, today).dailyRange(null),
+        PnlPeriod(DateTime.utc(2026, 10, 26), DateTime.utc(2026, 12, 6)));
+    expect(PnlCalendar(PnlView.monthly, november, today).dailyRange(null),
+        PnlPeriod(DateTime.utc(2026), today));
+    expect(PnlCalendar(PnlView.last30, november, today).dailyRange(null),
+        PnlPeriod(DateTime.utc(2026, 11, 12), today));
   });
 
   test('calendar result preserves percent units and rejects foreign periods', () {

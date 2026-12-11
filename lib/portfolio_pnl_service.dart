@@ -16,6 +16,19 @@ class PortfolioPnlService {
     return client.getHistory(serverUrl: serverUrl, jwt: jwt, range: 'max');
   }
 
+  Future<Map<DateTime, double?>?> daily({
+    required GhostfolioProfile profile,
+    required String serverUrl,
+    required String jwt,
+    required PnlPeriod period,
+  }) async {
+    if (!profile.canReadPnl) return null;
+    return client.getDailyPnl(
+      serverUrl: serverUrl, jwt: jwt, period: period,
+      userId: profile.id, currency: profile.baseCurrency!,
+    );
+  }
+
   Future<Map<PnlPeriod, double?>?> percentages({
     required GhostfolioProfile profile,
     required String serverUrl,

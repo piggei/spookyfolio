@@ -31,6 +31,37 @@ void main() {
     expect(result[period], 0.75);
   });
 
+  test('daily NAV POST uses exact range and validates currency and identity', () async {
+    final body = {
+      ...period.toJson(), 'userId': 'user', 'baseCurrency': 'EUR',
+      'days': [{'date': pnlKey(date), 'pnl': {
+        'status': 'available', 'dailyPnl': '18.05',
+      }}],
+    };
+    final client = PortfolioClient(clientFactory: () => MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v2/portfolio/performance/daily');
+      expect(request.url.queryParameters, isEmpty);
+      expect(request.followRedirects, isFalse);
+      expect(request.headers['authorization'], 'Bearer test-jwt');
+      expect(jsonDecode(request.body), period.toJson());
+      return http.Response(jsonEncode(body), 200,
+          headers: {'content-type': 'application/json'});
+    }));
+    expect((await client.getDailyPnl(serverUrl: 'https://example.test',
+        jwt: 'test-jwt', period: period, userId: 'user', currency: 'EUR'))?[date], 18.05);
+    expect(() => parseDailyPnl(body, period, userId: 'other', currency: 'EUR'),
+        throwsFormatException);
+    expect(() => parseDailyPnl(body, period, userId: 'user', currency: 'USD'),
+        throwsFormatException);
+    expect(parseDailyPnl({...body, 'days': [
+      {'date': pnlKey(date), 'pnl': {'status': 'unavailable', 'dailyPnl': null}},
+    ]}, period, userId: 'user', currency: 'EUR')?[date], isNull);
+    expect(() => parseDailyPnl({...body, 'days': [
+      {'date': pnlKey(date), 'pnl': {'status': 'available', 'dailyPnl': 'NaN'}},
+    ]}, period, userId: 'user', currency: 'EUR'), throwsFormatException);
+  });
+
   test('unexpected or duplicate calendar periods are rejected', () {
     final next = PnlPeriod(date.add(const Duration(days: 1)),
         date.add(const Duration(days: 1)));
@@ -70,6 +101,8 @@ void main() {
     for (final profile in [zen, const GhostfolioProfile(id: 'user')]) {
       expect(await service.history(profile: profile,
           serverUrl: 'https://example.test', jwt: 'test-jwt'), isNull);
+      expect(await service.daily(profile: profile,
+          serverUrl: 'https://example.test', jwt: 'test-jwt', period: period), isNull);
       expect(await service.percentages(profile: profile,
           serverUrl: 'https://example.test', jwt: 'test-jwt', periods: [period]),
           isNull);

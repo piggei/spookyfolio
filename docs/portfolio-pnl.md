@@ -9,15 +9,15 @@ Ghostfolio and Cloud navigation remains unchanged.
 The calendar is portfolio-wide, independently of the global account filter
 and performance range. It loads a separate authenticated
 `GET /api/v2/portfolio/performance?range=max` history lazily.
-Monetary PnL uses consecutive civil-day differences of
-`chart[].netPerformanceWithCurrencyEffect`. Never substitute portfolio value,
-investments, or cumulative percentage differences. Match NG web's stable
-date sort and adjacent pairs, ignoring same-date pairs without suppressing valid
-neighboring days. Missing days, invalid dates, missing amounts, and incomplete
-observed periods are not zero.
-The day before a period is the baseline. Before the first historical point,
-there is no result; a missing day after inception invalidates the monetary total.
-Future dates do not contribute.
+Current NG releases use authenticated read-only
+`POST /api/v2/portfolio/performance/daily` with bounded startDate/endDate.
+The MAX chart is only an inception/navigation reference, not the monetary
+source. Use the server's available dailyPnl decimal strings; validate identity,
+base currency, requested dates and status. Missing/unavailable days are not zero.
+Only unsupported endpoint status (404/405/501) permits legacy consecutive
+cumulative differences; other failures must not trigger fallback. Period
+totals require complete elapsed days after known inception. Future dates
+do not contribute.
 
 For percentage mode, the read-only authenticated
 `POST /api/v2/portfolio/performance/calendar` sends the visible elapsed periods
@@ -29,13 +29,12 @@ currency conversion is attempted.
 
 ## Presentation and state
 
-Daily and rolling 30-day views use a Monday–Sunday grid; weekly periods are
-clipped to the selected month; monthly view uses the selected calendar year.
+Daily and rolling 30-day views use a Monday–Sunday grid; weekly periods
+cover full ISO weeks (legacy fallback retains clipped weeks); the total
+remains the selected month. Monthly view uses the selected calendar year.
 Cells use the available width and scale formatted values instead of
 ellipsis. Large monetary values use compact notation. Tap a cell for its
 full formatted value. Missing values use a dash; measured zero remains zero.
-Debug builds show finite/total point counts for the two dates of a missing
-selected monetary day, without logging or exposing raw financial values.
 Currency and regional formatting follow existing application conventions.
 The navigation labels remain localized.
 

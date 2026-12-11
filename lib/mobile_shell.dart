@@ -753,6 +753,12 @@ class _MobileShellState extends State<MobileShell>
       _readPnl((service, profile, server, jwt) =>
           service.history(profile: profile, serverUrl: server, jwt: jwt));
 
+  Future<FinancialRead<Map<DateTime, double?>?>> _loadPnlDaily(
+    PnlPeriod period,
+  ) => _readPnl((service, profile, server, jwt) => service.daily(
+    profile: profile, serverUrl: server, jwt: jwt, period: period,
+  ));
+
   Future<FinancialRead<Map<PnlPeriod, double?>?>> _loadPnlPercentages(
     List<PnlPeriod> periods,
   ) => _readPnl((service, profile, server, jwt) => service.percentages(
@@ -936,6 +942,7 @@ class _MobileShellState extends State<MobileShell>
                                     revision: _pnlRevision,
                                     active: _navigation.destination == _Destination.pnl,
                                     loadHistory: _loadPnlHistory,
+                                    loadDaily: _loadPnlDaily,
                                     loadPercentages: _loadPnlPercentages,
                                   ),
                                   _Destination.goals => PortfolioTargetsPage(

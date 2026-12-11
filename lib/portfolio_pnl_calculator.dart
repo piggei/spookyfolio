@@ -12,7 +12,7 @@ class PnlCell {
 }
 
 class PnlCalendar {
-  PnlCalendar(this.view, DateTime reference, this.today)
+  PnlCalendar(this.view, DateTime reference, this.today, {this.fullWeeks = true})
     : reference = view == PnlView.last30
           ? today
           : DateTime.utc(reference.year, reference.month, 1);
@@ -20,6 +20,7 @@ class PnlCalendar {
   final PnlView view;
   final DateTime reference;
   final DateTime today;
+  final bool fullWeeks;
 
   DateTime get _monthStart => DateTime.utc(reference.year, reference.month);
   DateTime get _monthEnd =>
@@ -50,8 +51,8 @@ class PnlCalendar {
       if (view == PnlView.weekly) {
         final end = day.add(const Duration(days: 6));
         result.add(PnlCell(PnlPeriod(
-          day.isBefore(range.start) ? range.start : day,
-          end.isAfter(range.end) ? range.end : end,
+          !fullWeeks && day.isBefore(range.start) ? range.start : day,
+          !fullWeeks && end.isAfter(range.end) ? range.end : end,
         )));
       } else {
         result.add(PnlCell(PnlPeriod(day, day),
@@ -65,6 +66,19 @@ class PnlCalendar {
       ? null
       : PnlPeriod(period.start, period.end.isAfter(today) ? today : period.end);
 
+  // Weekly cells cover complete ISO weeks; the total remains the month.
+  PnlPeriod? dailyRange(DateTime? inception) {
+    var start = period.start;
+    var end = period.end;
+    if (view == PnlView.weekly && fullWeeks) {
+      start = cells.first.period.start;
+      end = cells.last.period.end;
+    }
+    if (inception != null && inception.isAfter(start)) start = inception;
+    if (end.isAfter(today)) end = today;
+    return start.isAfter(end) ? null : PnlPeriod(start, end);
+  }
+
   List<PnlPeriod> get percentagePeriods => {
     for (final cell in cells)
       if (!cell.outside && elapsed(cell.period) != null) elapsed(cell.period)!,
@@ -75,7 +89,7 @@ class PnlCalendar {
 /// Mirrors the NG monetary helper: deltas only on consecutive civil days.
 /// No estimates from portfolio value, deposits or cumulative percentages.
 class PnlSeries {
-  PnlSeries(PortfolioHistory history) {
+  PnlSeries(PortfolioHistory history) : _serverDaily = false {
     final points = <({DateTime date, double? amount, int index})>[];
     for (var index = 0; index < history.points.length; index++) {
       final point = history.points[index];
@@ -110,7 +124,20 @@ class PnlSeries {
     _firstObserved = observed.isEmpty ? null : observed.first;
   }
 
+  // Server amounts are already daily deltas, including inception day
+  // when available. Never subtract consecutive observations again.
+  PnlSeries.daily(Map<DateTime, double?> days, this.firstHistoricalDate)
+      : _serverDaily = true {
+    for (final entry in days.entries) {
+      final value = entry.value;
+      if (value != null && value.isFinite) _days[entry.key] = value;
+    }
+    final observed = _days.keys.toList()..sort();
+    _firstObserved = observed.isEmpty ? null : observed.first;
+  }
+
   final _days = <DateTime, double>{};
+  final bool _serverDaily;
   DateTime? firstHistoricalDate;
   DateTime? _firstObserved;
   bool get isEmpty => _days.isEmpty;
@@ -123,7 +150,7 @@ class PnlSeries {
     if (inception != null && observed != null && !inception.isBefore(start)) {
       // Only pre-inception dates (and the baseline itself) can be ignored.
       // An absent day after a known baseline is a gap, not pre-history.
-      start = inception.add(_day);
+      start = _serverDaily ? inception : inception.add(_day);
     }
     if (start.isAfter(end)) return null;
     double? total;

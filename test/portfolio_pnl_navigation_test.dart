@@ -15,6 +15,8 @@ class PnlApi {
   final requests = <http.Request>[];
   bool zen = false;
   bool oldServer = false;
+  int? dailyError;
+  bool sparseHistory = false;
   bool restricted = false;
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
@@ -48,11 +50,29 @@ class PnlApi {
         return response({
           'chart': [
             for (var index = 3; index >= 0; index--)
+              if (!sparseHistory || index != 1)
               {
                 'date': pnlKey(today.subtract(Duration(days: index))),
                 'netPerformanceWithCurrencyEffect': 100 - index * dailyAmount,
                 'netPerformanceInPercentageWithCurrencyEffect': .01,
               },
+          ],
+        });
+      case '/api/v2/portfolio/performance/daily':
+        if (oldServer || dailyError != null) {
+          return http.Response('', dailyError ?? 404);
+        }
+        final json = jsonDecode(request.body) as Map<String, dynamic>;
+        final start = pnlDate(json['startDate'] as String)!;
+        final end = pnlDate(json['endDate'] as String)!;
+        return response({
+          ...json, 'userId': request.headers['authorization'], 'baseCurrency': 'EUR',
+          'days': [
+            for (var date = start; !date.isAfter(end);
+                date = date.add(const Duration(days: 1)))
+              {'date': pnlKey(date), 'pnl': {
+                'status': 'available', 'dailyPnl': dailyAmount.toString(),
+              }},
           ],
         });
       case '/api/v2/portfolio/performance/calendar':
@@ -71,6 +91,8 @@ class PnlApi {
 
   List<http.Request> get histories => requests.where((r) =>
       r.url.path == '/api/v2/portfolio/performance').toList();
+  List<http.Request> get dailyRequests => requests.where((r) =>
+      r.url.path.endsWith('/performance/daily')).toList();
   List<http.Request> get percentages => requests.where((r) =>
       r.url.path.endsWith('/performance/calendar')).toList();
 }
@@ -119,6 +141,8 @@ void main() {
     await select(tester, 'pnl');
     expect(find.byKey(const ValueKey('pnl-page')), findsOneWidget);
     expect(api.histories.last.url.queryParameters, {'range': 'max'});
+    expect(api.dailyRequests, hasLength(1));
+    expect(api.dailyRequests.single.url.queryParameters, isEmpty);
     expect(find.byTooltip('Select account'), findsNothing);
     final count = api.histories.length;
     await tapKey(tester, 'pnl-view-last30');
@@ -171,6 +195,7 @@ void main() {
       await select(tester, 'pnl');
       expect(api.histories, hasLength(count));
       expect(api.percentages, isEmpty);
+      expect(api.dailyRequests, isEmpty);
       expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
       expect(find.text('Calendar values are unavailable in this restricted view.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -204,7 +229,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final api = PnlApi()..dailyAmount = 549.37;
+    final api = PnlApi()
+      ..dailyAmount = 549.37
+      ..sparseHistory = true;
     await tester.pumpWidget(app(api, locale: const Locale('it')));
     await tester.pumpAndSettle();
     await select(tester, 'pnl');

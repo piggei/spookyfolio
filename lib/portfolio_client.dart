@@ -980,6 +980,33 @@ class PortfolioClient {
     return ActivityBatch.fromJson(json);
   }
 
+  /// Read-only Daily NAV POST, with an explicit bounded civil-date interval.
+  Future<Map<DateTime, double?>?> getDailyPnl({
+    required String serverUrl,
+    required String jwt,
+    required PnlPeriod period,
+    required String userId,
+    required String currency,
+  }) async {
+    validatePnlPeriods([period]);
+    if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException('Invalid session token');
+    }
+    final uri = ServerClient.infoUri(serverUrl).replace(
+      path: '/api/v2/portfolio/performance/daily',
+      query: '',
+    );
+    final client = _clientFactory();
+    try {
+      final result = await _fetchJson(
+        client, uri, jwt, body: period.toJson(),
+      ).timeout(_timeout);
+      return parseDailyPnl(result, period, userId: userId, currency: currency);
+    } finally {
+      client.close();
+    }
+  }
+
   /// Read-only POST. Calendar percentages are already in percent units.
   Future<Map<PnlPeriod, double?>> getCalendarPercentages({
     required String serverUrl,
@@ -1000,7 +1027,7 @@ class PortfolioClient {
         client,
         uri,
         jwt,
-        periods: periods,
+        body: {'periods': periods.map((p) => p.toJson()).toList()},
       ).timeout(_timeout);
       return parsePnlPercentages(result, periods);
     } finally {
@@ -1048,17 +1075,15 @@ class PortfolioClient {
     http.Client client,
     Uri uri,
     String jwt, {
-    List<PnlPeriod>? periods,
+    Map<String, Object?>? body,
   }) async {
-    final request = http.Request(periods == null ? 'GET' : 'POST', uri)
+    final request = http.Request(body == null ? 'GET' : 'POST', uri)
       ..followRedirects = false
       ..headers[HttpHeaders.acceptHeader] = 'application/json'
       ..headers[HttpHeaders.authorizationHeader] = 'Bearer $jwt';
-    if (periods != null) {
+    if (body != null) {
       request.headers[HttpHeaders.contentTypeHeader] = 'application/json';
-      request.body = jsonEncode({
-        'periods': periods.map((p) => p.toJson()).toList(),
-      });
+      request.body = jsonEncode(body);
     }
     final response = await client.send(request);
     if (response.statusCode == 401 || response.statusCode == 403) {

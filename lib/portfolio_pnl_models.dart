@@ -84,3 +84,47 @@ Map<PnlPeriod, double?> parsePnlPercentages(
   }
   return Map.unmodifiable(result);
 }
+
+/// Daily NAV amounts are authoritative monetary deltas, not cumulative data.
+Map<DateTime, double?>? parseDailyPnl(
+  Object? json, PnlPeriod requested, {
+  required String userId,
+  required String currency,
+}) {
+  if (json == null) return null;
+  if (json is! Map<String, dynamic> ||
+      json['userId'] != userId ||
+      json['baseCurrency'] != currency ||
+      json['startDate'] != pnlKey(requested.start) ||
+      json['endDate'] != pnlKey(requested.end) ||
+      json['days'] is! List) {
+    throw const FormatException('Invalid daily PnL response context');
+  }
+  final result = <DateTime, double?>{};
+  for (final item in json['days'] as List) {
+    if (item is! Map<String, dynamic> || item['date'] is! String ||
+        item['pnl'] is! Map<String, dynamic>) {
+      throw const FormatException('Invalid daily PnL observation');
+    }
+    final date = pnlDate(item['date'] as String);
+    if (date == null || date.isBefore(requested.start) ||
+        date.isAfter(requested.end) || result.containsKey(date)) {
+      throw const FormatException('Invalid daily PnL date');
+    }
+    final pnl = item['pnl'] as Map<String, dynamic>;
+    final raw = pnl['dailyPnl'];
+    if (pnl['status'] == 'unavailable' && raw == null) {
+      result[date] = null;
+    } else if (pnl['status'] == 'available' && raw is String &&
+        RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(raw)) {
+      final amount = double.tryParse(raw);
+      if (amount == null || !amount.isFinite) {
+        throw const FormatException('Invalid daily PnL amount');
+      }
+      result[date] = amount;
+    } else {
+      throw const FormatException('Invalid daily PnL status');
+    }
+  }
+  return Map.unmodifiable(result);
+}
