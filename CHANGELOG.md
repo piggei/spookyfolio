@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.5.3
+
+### Security and session management
+
+- Harden logout, credential removal and automatic session restoration.
+- Keep Settings and logout accessible when portfolio data is unavailable.
+- Invalidate stale financial data when authorization context changes.
+- Handle uncertain financial write outcomes without unsafe retries.
+- Bind connection verification results to the inspected server URL.
+- Accept valid JSON media types independently of capitalization.
+
+### Native privacy
+
+- Exclude application data from Android backup and device transfer.
+- Protect credential screens and re-obscure sensitive information
+  when the application becomes inactive.
+- Provide localized iOS local network permission descriptions.
+- Derive the About build-mode indicator from the actual Flutter build mode.
+
+### Build and distribution security
+
+- Upgrade Gradle and enforce SHA-256 dependency verification.
+- Harden Maven repository scope and build-time dependency resolution.
+- Remediate vulnerable Android Lint and Gradle classpath dependencies.
+- Update build-time Bouncy Castle to 1.87.
+- Strengthen iOS archive structure and platform validation.
+- Update pinned GitHub Actions to Node.js 24 compatible versions.
+- Disable release caches and enforce artifact digest verification.
+- Qualify artifact transport using disposable test fixtures.
+- Strengthen repository protection and private vulnerability reporting.
+
+### Development validation
+
+- All 1,605 Flutter tests passed on the integrated security baseline.
+- Android release compilation with a disposable signing key passed.
+- Android Lint execution and Java 17 / Java 21 graph equivalence passed.
+- Experimental iOS device and simulator compilation and archive checks passed.
+- All 1,531 registered Maven artifact checksums have provenance evidence.
+- The final OSV assessment returned no matches for the 309 assessed
+  Maven and Pub package/version coordinates.
+
+Official signed release qualification and physical device acceptance
+remain separate release steps.
+
+See the [0.5.3 release notes](docs/releases/0.5.3.md).
+
 ## 0.5.2
 
 ### Charts and application interface

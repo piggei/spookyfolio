@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.5.2`, with consistent chart styling, adaptive allocation visibility, localization in 14 languages and centrally numbered Android builds. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
+> **Status:** source version `0.5.3`, a security maintenance update with hardened session management, native privacy and release integrity controls. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -169,6 +169,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
 - [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.5.3](docs/releases/0.5.3.md): security maintenance, native privacy and release integrity.
 - [Release notes for 0.5.2](docs/releases/0.5.2.md): chart consistency, adaptive allocation visibility and About page improvements.
 - [Release notes for 0.5.1](docs/releases/0.5.1.md): version display and Android release infrastructure.
 - [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
