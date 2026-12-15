@@ -106,7 +106,7 @@ void main() {
     // Building or scrolling the review must never authorize or write.
     expect(profileReads, 0);
     expect(writes, 0);
-    expect(find.text('Activity validated. Ready to save.'), findsOneWidget);
+    expect(find.text('Activity validated. Ready to save.'), findsNothing);
     expect(find.byKey(const ValueKey('activity-create-save')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('activity-create-save')));

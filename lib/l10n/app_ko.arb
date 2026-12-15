@@ -955,5 +955,21 @@
   "cashNegativeFee": "수수료는 음수일 수 없습니다",
   "cashNotesLength": "메모는 2000자 이하여야 합니다",
   "cashClearClassification": "잔액 조정 전에 분류를 지우세요",
-  "cashDestinationsLoadFailed": "받는 계좌를 불러오지 못했습니다. 돌아가서 다시 시도하세요."
+  "cashDestinationsLoadFailed": "받는 계좌를 불러오지 못했습니다. 돌아가서 다시 시도하세요.",
+  "pnlChartTitle": "손익 차트",
+  "pnlChartPeriod": "차트 기간",
+  "pnlChartCalendar": "캘린더",
+  "pnlChartOneMonth": "1개월",
+  "pnlChartThreeMonths": "3개월",
+  "pnlChartSixMonths": "6개월",
+  "pnlChartCustom": "사용자 지정",
+  "pnlChartFrom": "시작일",
+  "pnlChartTo": "종료일",
+  "pnlChartFullWeeks": "캘린더에 표시된 전체 주",
+  "pnlChartInvalid": "포트폴리오 기록 내에서 유효한 날짜 범위를 선택하세요.",
+  "pnlChartUnavailable": "이 기간의 금액 기준 손익 데이터를 사용할 수 없습니다.",
+  "pnlChartUnsupported": "이 서버는 Daily NAV 차트를 지원하지 않습니다.",
+  "pnlChartGap": "누락된 일별 값은 0이 아닙니다. 첫 누락일부터 누적 손익을 사용할 수 없습니다.",
+  "pnlChartDaily": "일별 손익",
+  "pnlChartCumulative": "누적 손익"
 }

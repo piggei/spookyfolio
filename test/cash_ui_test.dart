@@ -284,7 +284,10 @@ void main() {
       expect(page.command.currencies, {contract.account: 'EUR'});
       expect(page.command.payload, {'expectedRevision': 3});
 
-      final status = find.byKey(const ValueKey('cash-review-status'));
+      expect(find.byKey(const ValueKey('cash-review-status')), findsNothing);
+      final status = find.text(l10n.cashDeleteNotice);
+      expect(status, findsOneWidget);
+
       final back = find.byKey(const ValueKey('cash-review-back'));
       final save = find.byKey(const ValueKey('cash-review-save'));
 

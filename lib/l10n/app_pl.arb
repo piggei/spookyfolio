@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Ujemna ekspozycja",
   "allocationNoCountryExposure": "Nie zgłoszono ekspozycji według kraju.",
   "allocationInspectCountry": "Sprawdź kraj",
-  "allocationChooseCountry": "Wybierz kraj"
+  "allocationChooseCountry": "Wybierz kraj",
+  "pnlChartTitle": "Wykresy zysków i strat",
+  "pnlChartPeriod": "Okres wykresu",
+  "pnlChartCalendar": "Kalendarz",
+  "pnlChartOneMonth": "1M",
+  "pnlChartThreeMonths": "3M",
+  "pnlChartSixMonths": "6M",
+  "pnlChartCustom": "Niestandardowy",
+  "pnlChartFrom": "Od",
+  "pnlChartTo": "Do",
+  "pnlChartFullWeeks": "Pełne tygodnie widoczne w kalendarzu",
+  "pnlChartInvalid": "Wybierz prawidłowy zakres dat w historii portfela.",
+  "pnlChartUnavailable": "Dane kwotowe PnL są niedostępne dla tego okresu.",
+  "pnlChartUnsupported": "Ten serwer nie obsługuje wykresów Daily NAV.",
+  "pnlChartGap": "Brakujące wartości dzienne nie oznaczają zera. Skumulowany wynik jest niedostępny od pierwszego dnia bez danych.",
+  "pnlChartDaily": "Dzienny PnL",
+  "pnlChartCumulative": "Skumulowany PnL"
 }

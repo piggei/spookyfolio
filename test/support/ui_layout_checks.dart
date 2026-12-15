@@ -67,7 +67,8 @@ void sameLine(WidgetTester tester, Finder date, Finder type) {
 
 Future<void> reviewGeometry(
   WidgetTester tester, {
-  required Finder status,
+  Finder? status,
+  Finder? absentStatus,
   required Finder back,
   required Finder action,
 }) async {
@@ -82,10 +83,19 @@ Future<void> reviewGeometry(
   await tester.pumpAndSettle();
   final card = find.byType(Card).first;
   expect(card, findsOneWidget);
-  expect(
-    tester.getRect(card).bottom,
-    lessThanOrEqualTo(tester.getRect(status).top),
-  );
+  expect(status != null || absentStatus != null, isTrue);
+
+  if (absentStatus != null) {
+    expect(absentStatus, findsNothing);
+  }
+
+  if (status != null) {
+    expect(status, findsOneWidget);
+    expect(
+      tester.getRect(card).bottom,
+      lessThanOrEqualTo(tester.getRect(status).top),
+    );
+  }
   Set<Widget> lineage(Finder target) {
     final element = tester.element(target);
     final widgets = Set<Widget>.identity()..add(element.widget);
@@ -113,10 +123,21 @@ Future<void> reviewGeometry(
   expect(spacing, isA<SizedBox>());
   expect((spacing as SizedBox).height, 8);
   expect(spacing.child, isNull);
-  final b = tester.getRect(back),
-      a = tester.getRect(action),
-      m = tester.getRect(status);
-  expect(m.bottom, lessThanOrEqualTo(b.top));
+  final b = tester.getRect(back), a = tester.getRect(action);
+
+  final cardBottom = tester.getRect(card).bottom;
+
+  expect(cardBottom, lessThanOrEqualTo(b.top));
+
+  if (status != null) {
+    expect(tester.getRect(status).bottom, lessThanOrEqualTo(b.top));
+  } else {
+    expect(
+      b.top - cardBottom,
+      lessThanOrEqualTo(24),
+      reason: 'Compact reviews must not retain an empty status area',
+    );
+  }
   expect(a.top - b.bottom, closeTo(8, .1));
   expect(a.left, closeTo(b.left, .1));
   expect(a.width, closeTo(b.width, .1));

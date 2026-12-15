@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.7.0
+
+### Ghostfolio-NG PnL dashboard
+
+- Add daily monetary PnL bars and a cumulative monetary PnL chart.
+- Provide calendar-linked, 1M, 3M, 6M, YTD, 1Y, MAX and custom
+  chart periods.
+- Support extended historical intervals through bounded sequential
+  Daily NAV requests.
+- Preserve missing observations and interrupt cumulative values
+  when a required daily observation is unavailable.
+- Keep chart amounts monetary independently of calendar percentage mode.
+- Reuse compatible calendar data and discard superseded responses.
+- Clearly identify both sections as portfolio-wide and improve
+  their vertical separation.
+
+### Charts and application interface
+
+- Extend the shared allocation palette from eight to ten colors.
+- Prevent identical colors on adjacent donut slices, including
+  the closing edge between the last and first slices.
+- Balance palette reuse and favor visually distinct neighboring colors.
+- Preserve neutral Cash colors and chart-to-legend correspondence.
+- Remove redundant ready-to-save messages from financial review
+  screens while preserving meaningful warnings and write safeguards.
+
+### Build and distribution security
+
+- Upgrade Flutter to 3.50.3 and Dart to 3.14.3.
+- Align all five Flutter, Android and iOS workflows.
+- Update 24 SHA-256 pins for the 12 Flutter Engine components.
+- Preserve strict Gradle dependency verification and the existing
+  application dependency lockfile.
+
+### Development validation
+
+- All 1,661 Flutter tests, static analysis and formatting checks passed.
+- The Gradle verification policy retains 845 components and
+  1,531 registered artifacts.
+- Android debug compilation and APK signature verification passed.
+- The maintainer accepted the complete feature candidate on a
+  physical Android device.
+- Official signed release qualification and experimental iOS
+  qualification remain separate release gates.
+
+See the [0.7.0 release notes](docs/releases/0.7.0.md).
+
 ## 0.6.0
 
 ### Ghostfolio-NG PnL calendar

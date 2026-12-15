@@ -24,6 +24,8 @@ class PnlApi {
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
   double dailyAmount = 10;
+  int historyDays = 3;
+  int? failDailyAfter;
 
   http.Response response(Object data) => http.Response(
     jsonEncode(data),
@@ -61,7 +63,7 @@ class PnlApi {
         case '/api/v2/portfolio/performance':
           return response({
             'chart': [
-              for (var index = 3; index >= 0; index--)
+              for (var index = historyDays; index >= 0; index--)
                 if (!sparseHistory || index != 1)
                   {
                     'date': pnlKey(today.subtract(Duration(days: index))),
@@ -72,6 +74,10 @@ class PnlApi {
             ],
           });
         case '/api/v2/portfolio/performance/daily':
+          if (failDailyAfter != null &&
+              dailyRequests.length > failDailyAfter!) {
+            return http.Response('', 500);
+          }
           if (oldServer || dailyError != null) {
             return http.Response('', dailyError ?? 404);
           }
@@ -389,9 +395,15 @@ void main() {
       expect(value.data, '+549,37');
       expect(value.overflow, TextOverflow.visible);
       expect(value.softWrap, isFalse);
+      await tester.ensureVisible(cell);
+      await tester.pumpAndSettle();
+      expect(cell.hitTestable(), findsOneWidget);
       await tester.tap(cell);
       await tester.pumpAndSettle();
-      final detail = find.text('+549,37 EUR');
+      final detail = find.descendant(
+        of: find.byKey(const ValueKey('pnl-cell-detail')),
+        matching: find.text('+549,37 EUR'),
+      );
       await tester.scrollUntilVisible(
         detail,
         100,

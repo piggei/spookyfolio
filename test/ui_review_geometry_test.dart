@@ -82,7 +82,7 @@ void main() {
       expect(find.text('Balance'), findsOneWidget);
       await reviewGeometry(
         tester,
-        status: find.byKey(const ValueKey('cash-review-status')),
+        absentStatus: find.byKey(const ValueKey('cash-review-status')),
         back: find.byKey(const ValueKey('cash-review-back')),
         action: find.byKey(const ValueKey('cash-review-save')),
       );
@@ -122,7 +122,12 @@ void main() {
           );
           await reviewGeometry(
             tester,
-            status: find.byKey(const ValueKey('account-write-status')),
+            status: operation == 'delete'
+                ? find.byKey(const ValueKey('account-write-status'))
+                : null,
+            absentStatus: operation != 'delete'
+                ? find.byKey(const ValueKey('account-write-status'))
+                : null,
             back: find.byKey(const ValueKey('account-review-back')),
             action: find.byKey(const ValueKey('account-write-confirm')),
           );
@@ -190,7 +195,12 @@ void main() {
               : 'activity-delete';
           await reviewGeometry(
             tester,
-            status: find.byKey(ValueKey('$prefix-status')),
+            status: operation == 'delete'
+                ? find.byKey(ValueKey('$prefix-status'))
+                : null,
+            absentStatus: operation != 'delete'
+                ? find.byKey(ValueKey('$prefix-status'))
+                : null,
             back: operation == 'delete'
                 ? find.byKey(const ValueKey('activity-delete-back'))
                 : find.widgetWithText(OutlinedButton, 'Back to editor'),
@@ -290,7 +300,13 @@ void main() {
           );
           await reviewGeometry(
             tester,
-            status: find.byKey(const ValueKey('cash-review-status')),
+            status: operation == 'delete'
+                ? find.text(
+                    'This manual event will be permanently deleted. '
+                    'Balances will be rebuilt by the server.',
+                  )
+                : null,
+            absentStatus: find.byKey(const ValueKey('cash-review-status')),
             back: find.byKey(const ValueKey('cash-review-back')),
             action: find.byKey(const ValueKey('cash-review-save')),
           );
@@ -338,7 +354,8 @@ void main() {
           );
           await reviewGeometry(
             tester,
-            status: find.byKey(const ValueKey('balance-review-status')),
+            status: find.byKey(const ValueKey('balance-review-information')),
+            absentStatus: find.byKey(const ValueKey('balance-review-status')),
             back: find.byKey(const ValueKey('balance-review-back')),
             action: find.byKey(const ValueKey('balance-review-save')),
           );

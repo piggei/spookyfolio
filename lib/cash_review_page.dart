@@ -276,22 +276,29 @@ class CashReviewPageState extends State<CashReviewPage> {
                   ),
                 ),
               if (widget.destructive) Text(_l10n.cashDeleteNotice),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               if (_busy) const LinearProgressIndicator(),
-              Text(
-                !_valid
-                    ? _l10n.commonSessionExpired
-                    : _completed
-                    ? _l10n.cashCompleted
-                    : _unknown
-                    ? _l10n.cashResultUncertain
-                    : _error == null
-                    ? _l10n.cashReviewPrompt
-                    : localizedCashFailure(_l10n, _error),
-                key: const ValueKey('cash-review-status'),
-              ),
+              if (!_valid || _completed || _unknown || _error != null || _busy)
+                Text(
+                  !_valid
+                      ? _l10n.commonSessionExpired
+                      : _completed
+                      ? _l10n.cashCompleted
+                      : _unknown
+                      ? _l10n.cashResultUncertain
+                      : _error == null
+                      ? _l10n.accountSaving
+                      : localizedCashFailure(_l10n, _error),
+                  key: const ValueKey('cash-review-status'),
+                ),
               if (_confirm) Text(_l10n.cashNegativeNotice),
-              const SizedBox(height: 20),
+              if (!_valid ||
+                  _completed ||
+                  _unknown ||
+                  _error != null ||
+                  _busy ||
+                  _confirm)
+                const SizedBox(height: 12),
               if (!_busy && !_completed && !_unknown) ...[
                 OutlinedButton(
                   key: const ValueKey('cash-review-back'),

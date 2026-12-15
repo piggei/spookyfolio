@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.6.0`, introducing a portfolio-wide PnL calendar for Ghostfolio-NG and compact Dashboard navigation labels. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
+> **Status:** source version `0.7.0`, extending Ghostfolio-NG PnL with daily and cumulative charts, improving allocation chart colors and compacting financial review screens. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -77,6 +77,7 @@ Select any screenshot to view it at full resolution.
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
 - Dashboard Overview, Allocations and Invested vs Earned, using server-reported values and a shared performance range.
 - Holdings with an allocation chart and read-only holding details and transactions.
+- Allocation and holdings donut charts use a ten-color palette with circular adjacency-aware color assignment.
 - Accounts overview and account details with Overview, Balances and Activity subsections, plus authorized creation, editing and explicitly confirmed deletion. Accounts with linked activities cannot be deleted.
 - Reviewed historical account balance creation, fixed-date editing and deletion for traditional accounts; managed NG Daily Balances reuse Cash reconciliation. See [historical balances](docs/historical-balances.md).
 - Paginated Activity with transaction details, remote asset lookup and a temporary asset filter.
@@ -84,7 +85,7 @@ Select any screenshot to view it at full resolution.
 - Optional account cash balance updates for eligible activities, with date and account restrictions aligned with standard Ghostfolio.
 - Account performance indicators using server-reported monetary change and percentage return, including FX.
 - NG Cash journals, manual operations, preferences, reconciliations and atomic server-side transfers.
-- Read-only Ghostfolio-NG PnL calendar, with daily, weekly, monthly and rolling 30-day views, monetary values and server-calculated period returns. See [NG PnL](docs/portfolio-pnl.md).
+- Read-only Ghostfolio-NG PnL dashboard, with daily, weekly, monthly and rolling 30-day calendar views, server-calculated period returns and daily and cumulative monetary charts with independent period selection. PnL covers the entire portfolio. See [NG PnL](docs/portfolio-pnl.md).
 - Read-only Ghostfolio-NG portfolio Goals, including actual versus target allocations, tolerance, allocation drift and independent account selection. See [Portfolio Goals](docs/portfolio-goals.md).
 - Coordinated refresh after confirmed activity mutations and verified financial context changes.
 - Application localization in 14 languages, with persisted preferences available before login and in Settings.
@@ -170,6 +171,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
 - [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.7.0](docs/releases/0.7.0.md): PnL charts, improved donut colors and compact financial reviews.
 - [Release notes for 0.6.0](docs/releases/0.6.0.md): NG PnL calendar, Daily NAV and compact navigation.
 - [Release notes for 0.5.3](docs/releases/0.5.3.md): security maintenance, native privacy and release integrity.
 - [Release notes for 0.5.2](docs/releases/0.5.2.md): chart consistency, adaptive allocation visibility and About page improvements.
@@ -177,7 +179,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
 - [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
-- [NG PnL calendar](docs/portfolio-pnl.md): financial contracts, presentation, scope and qualification requirements.
+- [NG PnL dashboard](docs/portfolio-pnl.md): financial contracts, presentation, scope and qualification requirements.
 - [Release notes for 0.3.0](docs/releases/0.3.0.md): new features, improvements and known limitations.
 - [Architecture](docs/architecture.md): API, session, filtering and data ownership.
 - [Roadmap](docs/roadmap.md): implemented navigation, agreed priorities and future work.
@@ -198,4 +200,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ### Current scope
 
-Import/export and broker synchronization remain web-only. Further advanced financial analysis beyond the NG PnL calendar remains future work. See the [Changelog](CHANGELOG.md) for the distinction between development qualification, Android device acceptance and signed release qualification.
+Import/export and broker synchronization remain web-only. Account-filtered PnL requires future NG backend support. Further advanced financial analysis remains future work. See the [Changelog](CHANGELOG.md) for the distinction between development qualification, Android device acceptance and signed release qualification.

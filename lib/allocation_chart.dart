@@ -160,8 +160,9 @@ class _AllocationChartState extends State<AllocationChart> {
 
   Color _colorFor(AllocationBucket bucket) {
     final scheme = Theme.of(context).colorScheme;
-    if (bucket.id == unknownAllocation) return scheme.outline;
-    if (bucket.value != null && bucket.value! < 0) return scheme.error;
+    if (bucket.value != null && bucket.value! < 0) {
+      return scheme.error;
+    }
     return _colors[bucket.id] ?? _bucketColor(scheme, bucket);
   }
 
@@ -308,7 +309,10 @@ class _AllocationChartState extends State<AllocationChart> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    _colors = _allocateBucketColors(data.buckets);
+    _colors = _allocateBucketColors(
+      data.buckets,
+      Theme.of(context).colorScheme,
+    );
     final shown = _showAll ? data.buckets : data.buckets.take(5);
     return AllocationPanel(
       id: widget.id,
@@ -363,16 +367,26 @@ class _AllocationChartState extends State<AllocationChart> {
   }
 }
 
-Map<String, Color> _allocateBucketColors(List<AllocationBucket> buckets) =>
-    ChartStyle.assignColors(
-      buckets
-          .where(
-            (bucket) =>
-                bucket.id != unknownAllocation &&
-                (bucket.value == null || bucket.value! >= 0),
-          )
-          .map((bucket) => bucket.id),
-    );
+Map<String, Color> _allocateBucketColors(
+  List<AllocationBucket> buckets,
+  ColorScheme scheme,
+) {
+  // Only actual positive slices take part in color assignment.
+  final parts = buckets.where((bucket) {
+    final value = bucket.value;
+    return value != null && value.isFinite && value > 0;
+  }).toList();
+
+  final colors = ChartStyle.assignDonutColors(
+    parts.map((bucket) => bucket.id).toList(),
+    neutralColors: {
+      for (var i = 0; i < parts.length; i++)
+        if (parts[i].id == unknownAllocation) i: scheme.outline,
+    },
+  );
+
+  return {for (var i = 0; i < parts.length; i++) parts[i].id: colors[i]};
+}
 
 Color _bucketColor(ColorScheme scheme, AllocationBucket bucket) {
   if (bucket.id == unknownAllocation) return scheme.outline;

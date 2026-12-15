@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Від'ємна експозиція",
   "allocationNoCountryExposure": "Експозицію за країнами не надано.",
   "allocationInspectCountry": "Переглянути країну",
-  "allocationChooseCountry": "Вибрати країну"
+  "allocationChooseCountry": "Вибрати країну",
+  "pnlChartTitle": "Графіки прибутків і збитків",
+  "pnlChartPeriod": "Період графіка",
+  "pnlChartCalendar": "Календар",
+  "pnlChartOneMonth": "1 міс.",
+  "pnlChartThreeMonths": "3 міс.",
+  "pnlChartSixMonths": "6 міс.",
+  "pnlChartCustom": "Власний",
+  "pnlChartFrom": "Від",
+  "pnlChartTo": "До",
+  "pnlChartFullWeeks": "Повні тижні, показані в календарі",
+  "pnlChartInvalid": "Виберіть допустимий діапазон дат у межах історії портфеля.",
+  "pnlChartUnavailable": "Грошові дані PnL за цей період недоступні.",
+  "pnlChartUnsupported": "Цей сервер не підтримує графіки Daily NAV.",
+  "pnlChartGap": "Відсутні денні значення не дорівнюють нулю. Накопичений PnL недоступний від першого дня без даних.",
+  "pnlChartDaily": "Денний PnL",
+  "pnlChartCumulative": "Накопичений PnL"
 }

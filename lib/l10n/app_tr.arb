@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Negatif pozisyon",
   "allocationNoCountryExposure": "Ülke bazında pozisyon bildirilmemiş.",
   "allocationInspectCountry": "Bir ülkeyi incele",
-  "allocationChooseCountry": "Ülke seç"
+  "allocationChooseCountry": "Ülke seç",
+  "pnlChartTitle": "Kâr ve zarar grafikleri",
+  "pnlChartPeriod": "Grafik dönemi",
+  "pnlChartCalendar": "Takvim",
+  "pnlChartOneMonth": "1A",
+  "pnlChartThreeMonths": "3A",
+  "pnlChartSixMonths": "6A",
+  "pnlChartCustom": "Özel",
+  "pnlChartFrom": "Başlangıç",
+  "pnlChartTo": "Bitiş",
+  "pnlChartFullWeeks": "Takvimde gösterilen tam haftalar",
+  "pnlChartInvalid": "Portföy geçmişi içinde geçerli bir tarih aralığı seçin.",
+  "pnlChartUnavailable": "Bu dönem için parasal PnL verileri kullanılamıyor.",
+  "pnlChartUnsupported": "Bu sunucu Daily NAV grafiklerini desteklemiyor.",
+  "pnlChartGap": "Eksik günlük değerler sıfır değildir. İlk eksik günden itibaren birikimli kâr ve zarar hesaplanamaz.",
+  "pnlChartDaily": "Günlük PnL",
+  "pnlChartCumulative": "Birikimli PnL"
 }

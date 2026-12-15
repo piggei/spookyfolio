@@ -219,7 +219,7 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               Text(
                 _delete
                     ? _l10n.balanceDeleteNotice
@@ -229,23 +229,24 @@ class BalanceReviewPageState extends State<BalanceReviewPage> {
                 key: const ValueKey('balance-review-information'),
               ),
               if (_busy) const LinearProgressIndicator(),
-              Text(
-                !_valid
-                    ? _l10n.commonSessionExpired
-                    : _completed
-                    ? (_delete ? _l10n.balanceDeleted : _l10n.balanceSaved)
-                    : _unknown
-                    ? _l10n.balanceUncertain
-                    : _error == null
-                    ? _l10n.balanceReviewBeforeSave
-                    : localizedAccountBalanceFailure(
-                        _l10n,
-                        _error,
-                        balance: true,
-                      ),
-                key: const ValueKey('balance-review-status'),
-              ),
-              const SizedBox(height: 20),
+              if (!_valid || _completed || _unknown || _error != null || _busy)
+                Text(
+                  !_valid
+                      ? _l10n.commonSessionExpired
+                      : _completed
+                      ? (_delete ? _l10n.balanceDeleted : _l10n.balanceSaved)
+                      : _unknown
+                      ? _l10n.balanceUncertain
+                      : _error == null
+                      ? _l10n.accountSaving
+                      : localizedAccountBalanceFailure(
+                          _l10n,
+                          _error,
+                          balance: true,
+                        ),
+                  key: const ValueKey('balance-review-status'),
+                ),
+              const SizedBox(height: 12),
               if (!_busy && !_completed && !_unknown) ...[
                 OutlinedButton(
                   key: const ValueKey('balance-review-back'),

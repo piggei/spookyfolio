@@ -955,5 +955,21 @@
   "cashNegativeFee": "费用不能为负数",
   "cashNotesLength": "备注不得超过 2000 个字符",
   "cashClearClassification": "请在对账前清除分类",
-  "cashDestinationsLoadFailed": "无法加载目标账户。请返回并重试。"
+  "cashDestinationsLoadFailed": "无法加载目标账户。请返回并重试。",
+  "pnlChartTitle": "盈亏图表",
+  "pnlChartPeriod": "图表期间",
+  "pnlChartCalendar": "日历",
+  "pnlChartOneMonth": "1个月",
+  "pnlChartThreeMonths": "3个月",
+  "pnlChartSixMonths": "6个月",
+  "pnlChartCustom": "自定义",
+  "pnlChartFrom": "起始日期",
+  "pnlChartTo": "结束日期",
+  "pnlChartFullWeeks": "日历中显示的完整周",
+  "pnlChartInvalid": "请选择投资组合历史范围内的有效日期区间。",
+  "pnlChartUnavailable": "此期间的货币盈亏数据不可用。",
+  "pnlChartUnsupported": "此服务器不支持 Daily NAV 图表。",
+  "pnlChartGap": "缺失的每日数据不等于零。从首个缺失日期起，累计盈亏不可用。",
+  "pnlChartDaily": "每日盈亏",
+  "pnlChartCumulative": "累计盈亏"
 }
