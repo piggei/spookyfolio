@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Negatives Engagement",
   "allocationNoCountryExposure": "Kein Länderengagement gemeldet.",
   "allocationInspectCountry": "Land untersuchen",
-  "allocationChooseCountry": "Land auswählen"
+  "allocationChooseCountry": "Land auswählen",
+  "pnlChartTitle": "Gewinn- und Verlustdiagramme",
+  "pnlChartPeriod": "Diagrammzeitraum",
+  "pnlChartCalendar": "Kalender",
+  "pnlChartOneMonth": "1M",
+  "pnlChartThreeMonths": "3M",
+  "pnlChartSixMonths": "6M",
+  "pnlChartCustom": "Benutzerdefiniert",
+  "pnlChartFrom": "Von",
+  "pnlChartTo": "Bis",
+  "pnlChartFullWeeks": "Im Kalender angezeigte vollständige Wochen",
+  "pnlChartInvalid": "Wähle einen gültigen Datumsbereich innerhalb der Portfoliohistorie.",
+  "pnlChartUnavailable": "Für diesen Zeitraum sind keine monetären PnL-Daten verfügbar.",
+  "pnlChartUnsupported": "Dieser Server unterstützt keine Daily-NAV-Diagramme.",
+  "pnlChartGap": "Fehlende Tageswerte sind nicht null. Ab dem ersten fehlenden Tag ist der kumulierte Gewinn oder Verlust nicht verfügbar.",
+  "pnlChartDaily": "Täglicher PnL",
+  "pnlChartCumulative": "Kumulierter PnL"
 }

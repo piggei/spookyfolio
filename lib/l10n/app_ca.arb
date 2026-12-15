@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Exposició negativa",
   "allocationNoCountryExposure": "No s'ha comunicat cap exposició per país.",
   "allocationInspectCountry": "Consulta un país",
-  "allocationChooseCountry": "Tria un país"
+  "allocationChooseCountry": "Tria un país",
+  "pnlChartTitle": "Gràfics de guanys i pèrdues",
+  "pnlChartPeriod": "Període del gràfic",
+  "pnlChartCalendar": "Calendari",
+  "pnlChartOneMonth": "1M",
+  "pnlChartThreeMonths": "3M",
+  "pnlChartSixMonths": "6M",
+  "pnlChartCustom": "Personalitzat",
+  "pnlChartFrom": "Des de",
+  "pnlChartTo": "Fins a",
+  "pnlChartFullWeeks": "Setmanes completes mostrades al calendari",
+  "pnlChartInvalid": "Selecciona un interval de dates vàlid dins de l’historial de la cartera.",
+  "pnlChartUnavailable": "Les dades monetàries de PnL no estan disponibles per a aquest període.",
+  "pnlChartUnsupported": "Aquest servidor no admet els gràfics Daily NAV.",
+  "pnlChartGap": "Els valors diaris absents no són zero. El PnL acumulat no està disponible a partir del primer dia sense dades.",
+  "pnlChartDaily": "PnL diari",
+  "pnlChartCumulative": "PnL acumulat"
 }

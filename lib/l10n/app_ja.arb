@@ -955,5 +955,21 @@
   "cashNegativeFee": "手数料をマイナスにすることはできません",
   "cashNotesLength": "メモは2000文字以内にしてください",
   "cashClearClassification": "残高調整の前に分類を解除してください",
-  "cashDestinationsLoadFailed": "振替先口座を読み込めませんでした。戻って再試行してください。"
+  "cashDestinationsLoadFailed": "振替先口座を読み込めませんでした。戻って再試行してください。",
+  "pnlChartTitle": "損益グラフ",
+  "pnlChartPeriod": "グラフの期間",
+  "pnlChartCalendar": "カレンダー",
+  "pnlChartOneMonth": "1か月",
+  "pnlChartThreeMonths": "3か月",
+  "pnlChartSixMonths": "6か月",
+  "pnlChartCustom": "カスタム",
+  "pnlChartFrom": "開始日",
+  "pnlChartTo": "終了日",
+  "pnlChartFullWeeks": "カレンダーに表示される週全体",
+  "pnlChartInvalid": "ポートフォリオの履歴内で有効な日付範囲を選択してください。",
+  "pnlChartUnavailable": "この期間の金額ベースの損益データは利用できません。",
+  "pnlChartUnsupported": "このサーバーはDaily NAVグラフに対応していません。",
+  "pnlChartGap": "欠損した日次データはゼロではありません。最初の欠損日以降の累積損益は利用できません。",
+  "pnlChartDaily": "日次損益",
+  "pnlChartCumulative": "累積損益"
 }

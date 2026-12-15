@@ -1355,5 +1355,21 @@
   "countryYT": "Mayotte",
   "countryZA": "South Africa",
   "countryZM": "Zambia",
-  "countryZW": "Zimbabwe"
+  "countryZW": "Zimbabwe",
+  "pnlChartTitle": "Profit and loss charts",
+  "pnlChartPeriod": "Chart period",
+  "pnlChartCalendar": "Calendar",
+  "pnlChartOneMonth": "1M",
+  "pnlChartThreeMonths": "3M",
+  "pnlChartSixMonths": "6M",
+  "pnlChartCustom": "Custom",
+  "pnlChartFrom": "From",
+  "pnlChartTo": "To",
+  "pnlChartFullWeeks": "Full weeks shown in the calendar",
+  "pnlChartInvalid": "Select a valid date range within portfolio history.",
+  "pnlChartUnavailable": "Monetary PnL data is unavailable for this period.",
+  "pnlChartUnsupported": "This server does not support Daily NAV charts.",
+  "pnlChartGap": "Missing daily values are not zero. Cumulative profit and loss is unavailable from the first missing day.",
+  "pnlChartDaily": "Daily PnL",
+  "pnlChartCumulative": "Cumulative PnL"
 }

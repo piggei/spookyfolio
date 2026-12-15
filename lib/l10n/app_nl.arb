@@ -955,5 +955,21 @@
   "allocationNegativeExposure": "Negatieve blootstelling",
   "allocationNoCountryExposure": "Geen blootstelling per land gemeld.",
   "allocationInspectCountry": "Land bekijken",
-  "allocationChooseCountry": "Kies een land"
+  "allocationChooseCountry": "Kies een land",
+  "pnlChartTitle": "Winst- en verliesgrafieken",
+  "pnlChartPeriod": "Grafiekperiode",
+  "pnlChartCalendar": "Kalender",
+  "pnlChartOneMonth": "1M",
+  "pnlChartThreeMonths": "3M",
+  "pnlChartSixMonths": "6M",
+  "pnlChartCustom": "Aangepast",
+  "pnlChartFrom": "Van",
+  "pnlChartTo": "Tot",
+  "pnlChartFullWeeks": "Volledige weken in de kalender",
+  "pnlChartInvalid": "Selecteer een geldig datumbereik binnen de portefeuillegeschiedenis.",
+  "pnlChartUnavailable": "Monetaire PnL-gegevens zijn niet beschikbaar voor deze periode.",
+  "pnlChartUnsupported": "Deze server ondersteunt geen Daily NAV-grafieken.",
+  "pnlChartGap": "Ontbrekende dagwaarden zijn niet nul. Cumulatieve winst en verlies zijn vanaf de eerste ontbrekende dag niet beschikbaar.",
+  "pnlChartDaily": "Dagelijkse PnL",
+  "pnlChartCumulative": "Cumulatieve PnL"
 }
