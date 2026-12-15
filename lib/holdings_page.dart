@@ -162,31 +162,36 @@ class AllocationDonut extends StatelessWidget {
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    // Stable per-asset colors. Cash is neutral; non-cash positions use
-    // distinct high-contrast hues, independent of the display sort order.
-    final assetKeys =
-        valid
-            .where(
-              (h) =>
-                  !(h.symbol == h.name &&
-                      RegExp(r'^[A-Z]{3}$').hasMatch(h.symbol)),
-            )
-            .map((h) => '${h.dataSource ?? ''}:${h.symbol}')
-            .toSet()
-            .toList()
-          ..sort();
-    final assigned = ChartStyle.assignColors(assetKeys);
+    // Assign colors in the same order used by the painter.
+    bool isCash(PortfolioHolding holding) =>
+        holding.symbol == holding.name &&
+        RegExp(r'^[A-Z]{3}$').hasMatch(holding.symbol);
+
     final cashColor = scheme.brightness == Brightness.dark
         ? const Color(0xFF8F98A7)
         : const Color(0xFF64748B);
-    final colors = <Color>[
-      for (final holding in valid)
-        holding.symbol == holding.name &&
-                RegExp(r'^[A-Z]{3}$').hasMatch(holding.symbol)
-            ? cashColor
-            : assigned['${holding.dataSource ?? ''}:${holding.symbol}'] ??
-                  scheme.primary,
-    ];
+
+    final remainder = math.max(0.0, 1 - sum);
+    final hasRemainder = remainder > 0.000001;
+
+    final allColors = ChartStyle.assignDonutColors(
+      [
+        for (final holding in valid)
+          '${holding.dataSource ?? ''}:${holding.symbol}',
+        if (hasRemainder) '',
+      ],
+      neutralColors: {
+        for (var i = 0; i < valid.length; i++)
+          if (isCash(valid[i])) i: cashColor,
+        if (hasRemainder) valid.length: scheme.surfaceContainerHighest,
+      },
+    );
+
+    final colors = allColors.take(valid.length).toList();
+    final remainderColor = hasRemainder
+        ? allColors.last
+        : scheme.surfaceContainerHighest;
+
     return Column(
       children: [
         Semantics(
@@ -198,8 +203,8 @@ class AllocationDonut extends StatelessWidget {
               painter: _DonutPainter(
                 values: valid.map((h) => h.allocation!).toList(),
                 colors: colors,
-                remainder: math.max(0, 1 - sum),
-                remainderColor: scheme.surfaceContainerHighest,
+                remainder: remainder,
+                remainderColor: remainderColor,
               ),
             ),
           ),
