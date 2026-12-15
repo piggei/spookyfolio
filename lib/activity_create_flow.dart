@@ -317,25 +317,27 @@ class ActivityCreateFlowState extends State<ActivityCreateFlow> {
         cashUpdateDescription: widget.request.cashUpdateDescription,
         cashDescription: widget.request.cashDescription,
         showBackToEditor: canReturnToEditor,
-        statusContent: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (sessionExpired)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  l10n.commonSessionExpiredReturn,
-                  key: const ValueKey('activity-create-session-expired'),
-                ),
+        statusContent: canSave
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (sessionExpired)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        l10n.commonSessionExpiredReturn,
+                        key: const ValueKey('activity-create-session-expired'),
+                      ),
+                    ),
+                  if (status != null)
+                    _ActivityCreateStatusPanel(
+                      status: status,
+                      canSave: canSave,
+                      challenge: effectiveCoordinator?.cashChallenge,
+                    ),
+                ],
               ),
-            if (status != null)
-              _ActivityCreateStatusPanel(
-                status: status,
-                canSave: canSave,
-                challenge: effectiveCoordinator?.cashChallenge,
-              ),
-          ],
-        ),
         bottomActions: (completed || canSave || canConfirmCash)
             ? Padding(
                 padding: EdgeInsets.zero,

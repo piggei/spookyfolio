@@ -271,7 +271,11 @@ void main() {
             save = find.byKey(const ValueKey('cash-review-save'));
         ordered(tester, [
           find.byKey(const ValueKey('cash-review-card')),
-          find.byKey(const ValueKey('cash-review-status')),
+          if (operation == 'DELETE')
+            find.text(
+              'This manual event will be permanently deleted. '
+              'Balances will be rebuilt by the server.',
+            ),
           back,
           save,
         ]);
@@ -280,7 +284,8 @@ void main() {
           closeTo(8, 0.01),
         );
         expect(tester.getSize(back).width, tester.getSize(save).width);
-        expect(find.text('Review before saving.'), findsOneWidget);
+        expect(find.text('Review before saving.'), findsNothing);
+        expect(find.byKey(const ValueKey('cash-review-status')), findsNothing);
         expect(
           find.text(operation == 'DELETE' ? 'Back to Cash' : 'Back to editor'),
           findsOneWidget,

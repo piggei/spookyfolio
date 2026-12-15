@@ -295,7 +295,7 @@ class ActivityCreateReviewPage extends StatelessWidget {
             ),
 
             ?statusContent,
-            const SizedBox(height: 20),
+            SizedBox(height: statusContent == null ? 12 : 20),
             if (showBackToEditor) ...[
               OutlinedButton(
                 key: const ValueKey('activity-review-back'),

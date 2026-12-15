@@ -56,7 +56,7 @@ void main() {
 
     expect(state.effectiveCoordinator, isNotNull);
     expect(state.effectiveCoordinator!.status, ActivityCreateStatus.idle);
-    expect(find.text('Activity validated. Ready to save.'), findsOneWidget);
+    expect(find.text('Activity validated. Ready to save.'), findsNothing);
   });
 
   testWidgets('normal rebuild preserves coordinator identity', (tester) async {

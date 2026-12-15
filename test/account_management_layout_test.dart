@@ -167,12 +167,21 @@ void main() {
           tester.getTopLeft(action).dy - tester.getBottomLeft(back).dy,
           closeTo(8, .1),
         );
-        expect(
-          tester
-              .getBottomLeft(find.byKey(const ValueKey('account-write-status')))
-              .dy,
-          lessThan(tester.getTopLeft(back).dy),
-        );
+        final status = find.byKey(const ValueKey('account-write-status'));
+
+        if (operation == 'delete') {
+          expect(status, findsOneWidget);
+          expect(
+            tester.getBottomLeft(status).dy,
+            lessThan(tester.getTopLeft(back).dy),
+          );
+        } else {
+          expect(status, findsNothing);
+          expect(
+            tester.getBottomLeft(find.byType(Card).first).dy,
+            lessThan(tester.getTopLeft(back).dy),
+          );
+        }
         expect(
           tester
               .widget<Scaffold>(find.byType(Scaffold).last)

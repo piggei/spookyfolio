@@ -85,8 +85,12 @@ Future<void> _mount(WidgetTester tester, Widget widget) async {
       ? find.byKey(const ValueKey('activity-create-session-expired'))
       : flow.serverUrl == null
       ? find.text('Back to editor')
-      : find.byKey(const ValueKey('activity-create-status'));
+      : find.byKey(const ValueKey('activity-create-save'));
   await revealReviewControl(tester, target);
+
+  if (flow.sessionLease?.isValid == true && flow.serverUrl != null) {
+    expect(find.byKey(const ValueKey('activity-create-status')), findsNothing);
+  }
 }
 
 void main() {

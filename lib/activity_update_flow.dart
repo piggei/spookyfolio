@@ -270,27 +270,33 @@ class ActivityUpdateFlowState extends State<ActivityUpdateFlow> {
         cashDescription: widget.request.cashDescription,
         originalAccountUnavailable: widget.originalAccountUnavailable,
         showBackToEditor: canSave,
-        statusContent: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (status == ActivityUpdateStatus.saving)
-                const LinearProgressIndicator(),
-              Text(message, key: const ValueKey('activity-update-status')),
-              if (status == ActivityUpdateStatus.cashConfirmationRequired) ...[
-                Text(
-                  l10n.activityCashAccountRevision(
-                    _challenge!.accountId,
-                    _challenge!.revision.toString(),
-                  ),
+        statusContent: canSave
+            ? null
+            : Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (status == ActivityUpdateStatus.saving)
+                      const LinearProgressIndicator(),
+                    Text(
+                      message,
+                      key: const ValueKey('activity-update-status'),
+                    ),
+                    if (status ==
+                        ActivityUpdateStatus.cashConfirmationRequired) ...[
+                      Text(
+                        l10n.activityCashAccountRevision(
+                          _challenge!.accountId,
+                          _challenge!.revision.toString(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(l10n.activityAcceptNegativeCash),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 8),
-                Text(l10n.activityAcceptNegativeCash),
-              ],
-            ],
-          ),
-        ),
+              ),
         bottomActions:
             canSave ||
                 canConfirm ||

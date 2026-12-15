@@ -511,6 +511,15 @@ class AccountReviewPageState extends State<AccountReviewPage> {
     } else {
       action = null;
     }
+    final compactReady =
+        valid &&
+        !_delete &&
+        !_blocked &&
+        !_attempted &&
+        !_busy &&
+        _status == 'ready' &&
+        _error == null;
+
     final status = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -533,9 +542,8 @@ class AccountReviewPageState extends State<AccountReviewPage> {
             padding: const EdgeInsets.all(16),
             children: [
               ?summary,
-              const SizedBox(height: 20),
-              status,
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              if (!compactReady) ...[status, const SizedBox(height: 12)],
               if (back != null) ...[back, const SizedBox(height: 8)],
               ?action,
             ],
