@@ -561,7 +561,7 @@ class _MobileShellState extends State<MobileShell>
     final session = _sessionRevision;
     final snapshotRevision = _snapshotRevision;
     final financialRevision = _financialRevision;
-    final range = _range;
+    final range = _navigation.zen ? 'max' : _range;
     final accountId = _accountId;
     final api = widget.client ?? PortfolioClient();
     final serverUrl = widget.serverUrl;
@@ -714,20 +714,20 @@ class _MobileShellState extends State<MobileShell>
   }
 
   void _invalidateGoals() {
-    if (!widget.isGhostfolioNg || !_navigation.showTargets || !_goalsRequested) return;
+    if (!widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets || !_goalsRequested) return;
     _gestureGoals = null;
     _requestGoals();
   }
 
   void _refreshGoals() {
-    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) return;
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets) return;
     setState(() {
       _requestGoals();
     });
   }
 
   void _changeGoalsAccount(String? accountId) {
-    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets || accountId == _goalsAccountId) {
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets || accountId == _goalsAccountId) {
       return;
     }
 
@@ -739,7 +739,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<void> _refreshGoalsFromGesture() async {
-    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) return;
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets) return;
 
     if (_gestureGoals != null && identical(_gestureGoals, _goalsData)) {
       try {
@@ -893,7 +893,7 @@ class _MobileShellState extends State<MobileShell>
   );
 
   void _changeRange(String range) {
-    if (range == _range) return;
+    if (_navigation.zen || range == _range) return;
     setState(() {
       _range = range;
       _refresh();
@@ -941,7 +941,7 @@ class _MobileShellState extends State<MobileShell>
                 _lastSnapshot = snapshot.requireData;
               }
 
-              final displayData = snapshot.hasData
+              final displayData = !loading && snapshot.hasData
                   ? snapshot.requireData
                   : _lastSnapshot;
 
@@ -1427,7 +1427,7 @@ class _MobileShellState extends State<MobileShell>
           InteractiveReturnChart(
             points: history!.points,
             contextRevision:
-                '$_sessionRevision:${_accountId ?? 'all'}:$_range:$_snapshotRevision',
+                '$_sessionRevision:${_accountId ?? 'all'}:${data.range}:$_snapshotRevision',
           ),
         const SizedBox(height: 22),
         Text(
@@ -1546,7 +1546,7 @@ class _MobileShellState extends State<MobileShell>
           InteractiveInvestedEarnedChart(
             history: data.history!,
             baseCurrency: data.profile.baseCurrency,
-            contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:$_range',
+            contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:${data.range}',
           ),
       ],
     ),
