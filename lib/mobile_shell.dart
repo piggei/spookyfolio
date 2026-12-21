@@ -689,8 +689,7 @@ class _MobileShellState extends State<MobileShell>
           revision != _goalsRevision ||
           financial != _financialRevision ||
           !widget.isGhostfolioNg ||
-          !_navigation.showTargets ||
-          _navigation.zen) {
+          !_navigation.showTargets) {
         throw const PortfolioApiException('Goals read superseded');
       }
     }
@@ -731,7 +730,6 @@ class _MobileShellState extends State<MobileShell>
 
   void _invalidateGoals() {
     if (!widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets ||
         !_goalsRequested) {
       return;
@@ -743,7 +741,6 @@ class _MobileShellState extends State<MobileShell>
   void _refreshGoals() {
     if (!mounted ||
         !widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets) {
       return;
     }
@@ -755,7 +752,6 @@ class _MobileShellState extends State<MobileShell>
   void _changeGoalsAccount(String? accountId) {
     if (!mounted ||
         !widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets ||
         accountId == _goalsAccountId) {
       return;
@@ -771,7 +767,6 @@ class _MobileShellState extends State<MobileShell>
   Future<void> _refreshGoalsFromGesture() async {
     if (!mounted ||
         !widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets) {
       return;
     }
@@ -1929,17 +1924,13 @@ class _ShellNavigation {
   }
 
   List<_Destination> destinationsFor(_Section section) =>
-      zen && section == _Section.dashboard
-      ? const [_Destination.overview]
-      : zen && section == _Section.portfolio
-      ? const [_Destination.holdings]
-      : isGhostfolioNg && section == _Section.dashboard
+      section == _Section.dashboard
       ? [
           _Destination.overview,
-          _Destination.investedEarned,
-          if (showPnl) _Destination.pnl,
+          if (!zen) _Destination.investedEarned,
+          if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
           _Destination.allocations,
-          if (showTargets) _Destination.goals,
+          if (isGhostfolioNg && showTargets) _Destination.goals,
         ]
       : section.destinations;
 

@@ -589,7 +589,17 @@ void main() {
       await tester.pumpWidget(app(api, ng: ng, jwt: 'zen-$ng'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('destination-goals')),
+        ng ? findsOneWidget : findsNothing,
+      );
+      expect(find.byKey(const ValueKey('destination-allocations')), findsOneWidget);
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-portfolio');
+      expect(find.byKey(const ValueKey('destination-activity')), findsOneWidget);
+      expect(find.byKey(const ValueKey('destination-accounts')), findsOneWidget);
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
       expect(
         find.byKey(const ValueKey('destination-investedEarned')),
         findsNothing,
