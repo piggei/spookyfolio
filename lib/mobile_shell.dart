@@ -109,6 +109,7 @@ class _MobileShellState extends State<MobileShell>
     super.initState();
     _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
     _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
+    _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
     widget.viewPreferences?.addListener(_onViewPreferencesChanged);
     _refresh();
   }
@@ -126,6 +127,7 @@ class _MobileShellState extends State<MobileShell>
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
       _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
+      _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
       _goalsRequested = false;
       _goalsData = null;
       _gestureGoals = null;
@@ -167,17 +169,53 @@ class _MobileShellState extends State<MobileShell>
     super.dispose();
   }
 
+  bool _localPresentation = false;
+
   void _onViewPreferencesChanged() {
     if (!mounted) return;
     final serverZen = (_authorizationProfile ?? _financialProfile)?.isZenView ?? false;
     final zen = widget.viewPreferences?.zenEnabled(serverZen) ?? serverZen;
-    if (_navigation.zen == zen) return;
+    final presentation = widget.viewPreferences?.forcePresentation ?? false;
+    final presentationChanged = _localPresentation != presentation;
+    if (_navigation.zen == zen && !presentationChanged) return;
     setState(() {
+      _localPresentation = presentation;
+      if (presentationChanged) {
+        _authorizationRevision++;
+        _financialRevision++;
+        _pnlRevision++;
+        _goalsRevision++;
+        _accountsRevision++;
+        _goalsRequested = false;
+        _goalsData = null;
+        _gestureGoals = null;
+        _goalsAccountId = null;
+        _allocationsRequested = false;
+        _allocationsData = null;
+        _gestureAllocations = null;
+        _accountsRequested = false;
+        _accountsFuture = null;
+        _navigation.selectSection(_Section.settings);
+        _navigation.selectSubsection(_Section.dashboard, 0);
+        _navigation.selectSubsection(_Section.portfolio, 0);
+      }
       _applyZen(zen);
       _lastSnapshot = null;
       _gestureSnapshot = null;
       _refresh();
     });
+    if (presentationChanged) {
+      final session = _sessionRevision;
+      final revision = _authorizationRevision;
+      final shellRoute = ModalRoute.of(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_currentSession(session) || revision != _authorizationRevision) return;
+        _menuController.close();
+        if (shellRoute != null && shellRoute.isActive) {
+          Navigator.of(context).popUntil((route) => route == shellRoute);
+        }
+      });
+    }
   }
 
   void _applyZen(bool zen) {
