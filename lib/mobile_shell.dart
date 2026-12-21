@@ -1,3 +1,4 @@
+import 'app_view_preferences.dart';
 import 'localized_portfolio_failure.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
@@ -43,6 +44,7 @@ class MobileShell extends StatefulWidget {
     this.balanceService,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
+    this.viewPreferences,
   });
 
   final String serverUrl;
@@ -57,6 +59,7 @@ class MobileShell extends StatefulWidget {
   final BalanceManagementService? balanceService;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
+  final AppViewPreferences? viewPreferences;
 
   @override
   State<MobileShell> createState() => _MobileShellState();
