@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:spookyfolio/app_view_preferences.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/mobile_shell.dart';
 import 'package:spookyfolio/portfolio_client.dart';
@@ -137,7 +140,12 @@ class PnlApi {
       .toList();
 }
 
-Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) =>
+Widget app(PnlApi api, {
+  bool ng = true,
+  String jwt = 'old',
+  Locale? locale,
+  AppViewPreferences? preferences,
+}) =>
     MaterialApp(
       localizationsDelegates: appLocalizationDelegates,
       supportedLocales: const [Locale('en'), Locale('it')],
@@ -147,6 +155,7 @@ Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) =>
         jwt: jwt,
         isGhostfolioNg: ng,
         client: api.client,
+        viewPreferences: preferences,
         onSignOut: () async {},
       ),
     );
@@ -164,6 +173,63 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('local Zen restores the previous range and NG preferences', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi()..showTargets = false;
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    final ytd = find.widgetWithText(ChoiceChip, 'YTD');
+    await tester.ensureVisible(ytd);
+    await tester.tap(ytd);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+
+    await preferences.setZen(true);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'max');
+    expect(ytd, findsNothing);
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+
+    await preferences.setZen(false);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+    expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('local presentation removes an active PnL calendar', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    expect(find.byType(PortfolioPnlPage), findsOneWidget);
+    final dailyCount = api.dailyRequests.length;
+    final percentCount = api.percentages.length;
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    expect(api.dailyRequests, hasLength(dailyCount));
+    expect(api.percentages, hasLength(percentCount));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('NG visibility preferences survive switching editions', (
     tester,
   ) async {
