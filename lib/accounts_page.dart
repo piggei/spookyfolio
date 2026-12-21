@@ -362,10 +362,45 @@ class _AccountsPageState extends State<AccountsPage>
                               account.currency,
                             ].join(' · '),
                           ),
-                          trailing: restricted ? null : const Icon(Icons.chevron_right),
-                          onTap: ready && !restricted
-                              ? () => _openAccount(account, read.profile)
-                              : null,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: !ready
+                              ? null
+                              : restricted
+                              ? () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) {
+                                      final l10n = AppLocalizations.of(context)!;
+                                      return Scaffold(
+                                        appBar: AppBar(title: Text(account.name)),
+                                        body: ListView(
+                                          key: const ValueKey('presentation-account-detail'),
+                                          padding: const EdgeInsets.all(16),
+                                          children: [
+                                            Text(account.currency),
+                                            if (account.platformName != null)
+                                              Text(account.platformName!),
+                                            if (account.allocation != null)
+                                              ListTile(
+                                                title: Text(l10n.accountPortfolioAllocation),
+                                                trailing: Text(_allocation(context, account.allocation)),
+                                              ),
+                                            for (final label in [
+                                              l10n.accountCashBalance,
+                                              l10n.accountHoldingsValue,
+                                              l10n.financialDividends,
+                                              l10n.financialInterest,
+                                            ])
+                                              ListTile(
+                                                title: Text(label),
+                                                trailing: const Text('••••••'),
+                                              ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                )
+                              : () => _openAccount(account, read.profile),
                         ),
                         const Divider(height: 1),
                         if (account.balance != null)

@@ -443,7 +443,27 @@ class ActivityFeedState extends State<ActivityFeed>
             ActivityCard(
               activity: activity,
               presentation: _restricted,
-              onTap: _restricted ? null : () => _openActivity(activity),
+              onTap: _restricted
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => Scaffold(
+                          appBar: AppBar(
+                            title: Text(localizeActivityType(
+                              AppLocalizations.of(context)!,
+                              activity.type,
+                            )),
+                          ),
+                          body: ListView(
+                            key: const ValueKey('presentation-activity-detail'),
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              ActivityCard(activity: activity, presentation: true),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : () => _openActivity(activity),
             ),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -506,7 +526,7 @@ class ActivityCard extends StatelessWidget {
         ?.copyWith(fontWeight: FontWeight.normal);
     return Card(
       child: InkWell(
-        onTap: presentation ? null : onTap,
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
