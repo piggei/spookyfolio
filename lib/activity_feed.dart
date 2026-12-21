@@ -262,6 +262,8 @@ class ActivityFeedState extends State<ActivityFeed>
       if (generation == _editorGeneration) _openingEditor = false;
     }
     if (!mounted ||
+        _restricted ||
+        profile.isRestrictedView ||
         !current() ||
         originalLease != null && !originalLease.isValid ||
         !identical(originalLease, widget.sessionLease) ||

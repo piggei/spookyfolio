@@ -1528,17 +1528,17 @@ class _MobileShellState extends State<MobileShell>
         const SizedBox(height: 12),
         if (!_navigation.zen) _rangeSelector(),
         const SizedBox(height: 14),
-        if (_presentationEnabled(data.profile))
-          const SizedBox(
-            height: 180,
-            child: Center(child: Text('••••••')),
-          )
-        else if (data.historyIssue != null)
+        if (data.historyIssue != null)
           Text(
             data.historyIssue!.message(
               AppLocalizations.of(context)!,
               history: true,
             ),
+          )
+        else if (_presentationEnabled(data.profile))
+          const SizedBox(
+            height: 180,
+            child: Center(child: Text('••••••')),
           )
         else if (data.history == null)
           Text(AppLocalizations.of(context)!.chartNoMonetaryHistory)
