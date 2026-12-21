@@ -177,6 +177,54 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('Zen and presentation remain independent in both editions', (
+    tester,
+  ) async {
+    for (final ng in [false, true]) {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final preferences = AppViewPreferences();
+      addTearDown(preferences.dispose);
+      final api = PnlApi()..showTargets = false;
+      await tester.pumpWidget(app(api, ng: ng, preferences: preferences,
+          locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      final amount = find.text('987,654.32 EUR', skipOffstage: false);
+      expect(amount, findsOneWidget);
+      await preferences.setZen(true);
+      await preferences.setPresentation(true);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
+      expect(amount, findsNothing);
+      expect(find.text('••••••'), findsWidgets);
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(api.histories.last.url.queryParameters['range'], 'max');
+
+      await preferences.setZen(false);
+      await tester.pumpAndSettle();
+      expect(amount, findsNothing);
+      expect(preferences.forcePresentation, isTrue);
+      expect(find.byKey(const ValueKey('destination-pnl')),
+          ng ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+      await preferences.setZen(true);
+      await preferences.setPresentation(false);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
+      expect(amount, findsOneWidget);
+      expect(preferences.forceZen, isTrue);
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(api.dailyRequests, isEmpty);
+      expect(api.percentages, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('presentation masks a known overview amount and restores it', (
     tester,
   ) async {
