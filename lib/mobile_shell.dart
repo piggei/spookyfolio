@@ -210,8 +210,9 @@ class _MobileShellState extends State<MobileShell>
       final revision = _authorizationRevision;
       final shellRoute = ModalRoute.of(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_currentSession(session) || revision != _authorizationRevision)
+        if (!_currentSession(session) || revision != _authorizationRevision) {
           return;
+        }
         _menuController.close();
         if (shellRoute != null && shellRoute.isActive) {
           shellRoute.navigator?.popUntil((route) => route == shellRoute);
@@ -732,8 +733,9 @@ class _MobileShellState extends State<MobileShell>
     if (!widget.isGhostfolioNg ||
         _navigation.zen ||
         !_navigation.showTargets ||
-        !_goalsRequested)
+        !_goalsRequested) {
       return;
+    }
     _gestureGoals = null;
     _requestGoals();
   }
@@ -742,8 +744,9 @@ class _MobileShellState extends State<MobileShell>
     if (!mounted ||
         !widget.isGhostfolioNg ||
         _navigation.zen ||
-        !_navigation.showTargets)
+        !_navigation.showTargets) {
       return;
+    }
     setState(() {
       _requestGoals();
     });
@@ -769,8 +772,9 @@ class _MobileShellState extends State<MobileShell>
     if (!mounted ||
         !widget.isGhostfolioNg ||
         _navigation.zen ||
-        !_navigation.showTargets)
+        !_navigation.showTargets) {
       return;
+    }
 
     if (_gestureGoals != null && identical(_gestureGoals, _goalsData)) {
       try {
