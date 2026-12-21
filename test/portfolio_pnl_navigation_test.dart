@@ -585,6 +585,35 @@ void main() {
     },
   );
 
+  testWidgets('presentation discards pending Daily NAV results', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    api.pendingDaily = Completer<http.Response>();
+    await tester.tap(find.byKey(const ValueKey('destination-pnl')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.dailyRequests, hasLength(1));
+
+    await preferences.setPresentation(true);
+    await tester.pump();
+    api.pendingDaily!.complete(api.response({}));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
+    expect(api.dailyRequests, hasLength(1));
+    expect(api.percentages, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('session replacement drops pending Daily NAV results', (
     tester,
   ) async {
