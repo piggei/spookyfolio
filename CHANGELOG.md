@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.1
+
+### Mobile display preferences
+
+- Follow Ghostfolio Presentation and Zen settings, with independent local enable options.
+- Mask personal financial amounts and notes in Presentation and provide simplified read-only details.
+- Hide monetary PnL content in Presentation and simplify navigation and performance range selection in Zen.
+- Preserve the previous normal performance range and invalidate retained financial views when display restrictions change.
+- Respect independent PnL and portfolio targets tab preferences from compatible Ghostfolio-NG servers.
+- Preserve compatibility with standard Ghostfolio and older NG servers.
+- Localize the new display controls across all 14 supported languages.
+
+### Development validation
+
+- All 1,685 Flutter tests and static analysis passed on the feature candidate.
+- Signed Android qualification, device acceptance and experimental iOS qualification remain separate release gates.
+
+See the [0.7.1 release notes](docs/releases/0.7.1.md).
+
 ## 0.7.0
 
 ### Ghostfolio-NG PnL dashboard
