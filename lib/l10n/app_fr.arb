@@ -980,5 +980,6 @@
   "settingsDisplaySaveFailed": "Impossible d’enregistrer la préférence d’affichage.",
   "settingsPresentationMode": "Mode présentation",
   "settingsPresentationHint": "Masquer les montants financiers personnels dans l’application",
-  "pnlPresentationUnavailable": "Le PnL est indisponible en mode présentation."
+  "pnlPresentationUnavailable": "Le PnL est indisponible en mode présentation.",
+  "settingsAlwaysDisabled": "Désactivé dans l’application"
 }

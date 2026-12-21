@@ -980,5 +980,6 @@
   "settingsDisplaySaveFailed": "Anzeigeeinstellung konnte nicht gespeichert werden.",
   "settingsPresentationMode": "Präsentationsmodus",
   "settingsPresentationHint": "Persönliche Finanzbeträge in der App ausblenden",
-  "pnlPresentationUnavailable": "GuV ist im Präsentationsmodus nicht verfügbar."
+  "pnlPresentationUnavailable": "GuV ist im Präsentationsmodus nicht verfügbar.",
+  "settingsAlwaysDisabled": "In der App deaktiviert"
 }

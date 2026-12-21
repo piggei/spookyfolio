@@ -980,5 +980,6 @@
   "settingsDisplaySaveFailed": "Weergavevoorkeur kon niet worden opgeslagen.",
   "settingsPresentationMode": "Presentatiemodus",
   "settingsPresentationHint": "Persoonlijke financiële bedragen in de app verbergen",
-  "pnlPresentationUnavailable": "Winst en verlies is niet beschikbaar in de presentatiemodus."
+  "pnlPresentationUnavailable": "Winst en verlies is niet beschikbaar in de presentatiemodus.",
+  "settingsAlwaysDisabled": "Uitgeschakeld in de app"
 }

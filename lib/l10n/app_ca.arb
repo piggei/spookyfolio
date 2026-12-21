@@ -980,5 +980,6 @@
   "settingsDisplaySaveFailed": "No s’ha pogut desar la preferència de visualització.",
   "settingsPresentationMode": "Mode de presentació",
   "settingsPresentationHint": "Amaga els imports financers personals a l’aplicació",
-  "pnlPresentationUnavailable": "El PnL no està disponible en mode de presentació."
+  "pnlPresentationUnavailable": "El PnL no està disponible en mode de presentació.",
+  "settingsAlwaysDisabled": "Desactivat a l’aplicació"
 }

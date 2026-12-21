@@ -1380,5 +1380,6 @@
   "settingsDisplaySaveFailed": "Could not save display preference.",
   "settingsPresentationMode": "Presentation mode",
   "settingsPresentationHint": "Hide personal financial amounts in the app",
-  "pnlPresentationUnavailable": "PnL is unavailable in presentation mode."
+  "pnlPresentationUnavailable": "PnL is unavailable in presentation mode.",
+  "settingsAlwaysDisabled": "Disabled in the app"
 }

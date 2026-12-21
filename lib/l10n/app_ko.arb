@@ -980,5 +980,6 @@
   "settingsDisplaySaveFailed": "표시 설정을 저장하지 못했습니다.",
   "settingsPresentationMode": "프레젠테이션 모드",
   "settingsPresentationHint": "앱에서 개인 금융 금액 숨기기",
-  "pnlPresentationUnavailable": "프레젠테이션 모드에서는 손익을 볼 수 없습니다."
+  "pnlPresentationUnavailable": "프레젠테이션 모드에서는 손익을 볼 수 없습니다.",
+  "settingsAlwaysDisabled": "앱에서 비활성화"
 }

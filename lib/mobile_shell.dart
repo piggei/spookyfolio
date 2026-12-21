@@ -1723,42 +1723,35 @@ class _MobileShellState extends State<MobileShell>
                   l10n.settingsDisplay,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                SwitchListTile(
-                  key: const ValueKey('settings-presentation-mode'),
-                  title: Text(l10n.settingsPresentationMode),
-                  subtitle: Text(
-                    '${l10n.settingsPresentationHint}\n${preferences.forcePresentation ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                for (final presentation in [true, false])
+                  ListTile(
+                    key: ValueKey(presentation ? 'settings-presentation-mode' : 'settings-zen-mode'),
+                    title: Text(presentation ? l10n.settingsPresentationMode : l10n.settingsZenMode),
+                    subtitle: DropdownButton<DisplayPreference>(
+                      isExpanded: true,
+                      value: presentation ? preferences.presentationChoice : preferences.zenChoice,
+                      items: [
+                        DropdownMenuItem(value: DisplayPreference.followServer, child: Text(l10n.settingsFollowServer)),
+                        DropdownMenuItem(value: DisplayPreference.enabled, child: Text(l10n.settingsAlwaysEnabled)),
+                        DropdownMenuItem(value: DisplayPreference.disabled, child: Text(l10n.settingsAlwaysDisabled)),
+                      ],
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        try {
+                          if (presentation) {
+                            await preferences.setPresentationChoice(value);
+                          } else {
+                            await preferences.setZenChoice(value);
+                          }
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
+                          );
+                        }
+                      },
+                    ),
                   ),
-                  value: preferences.forcePresentation,
-                  onChanged: (value) async {
-                    try {
-                      await preferences.setPresentation(value);
-                    } catch (_) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
-                      );
-                    }
-                  },
-                ),
-                SwitchListTile(
-                  key: const ValueKey('settings-zen-mode'),
-                  title: Text(l10n.settingsZenMode),
-                  subtitle: Text(
-                    '${l10n.settingsZenHint}\n${preferences.forceZen ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
-                  ),
-                  value: preferences.forceZen,
-                  onChanged: (value) async {
-                    try {
-                      await preferences.setZen(value);
-                    } catch (_) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
-                      );
-                    }
-                  },
-                ),
               ],
             );
           },
