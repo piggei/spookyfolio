@@ -307,7 +307,10 @@ class _AccountsPageState extends State<AccountsPage>
             return const Center(child: CircularProgressIndicator());
           }
           final read = snapshot.requireData;
-          final restricted = widget.presentation || read.profile.isRestrictedView || widget.profile?.isRestrictedView == true;
+          final restricted =
+              widget.presentation ||
+              read.profile.isRestrictedView ||
+              widget.profile?.isRestrictedView == true;
           final accounts = read.data.accounts;
           final baseCurrency = read.baseCurrency!;
           final ready = snapshot.connectionState == ConnectionState.done;
@@ -369,11 +372,17 @@ class _AccountsPageState extends State<AccountsPage>
                               ? () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (context) {
-                                      final l10n = AppLocalizations.of(context)!;
+                                      final l10n = AppLocalizations.of(
+                                        context,
+                                      )!;
                                       return Scaffold(
-                                        appBar: AppBar(title: Text(account.name)),
+                                        appBar: AppBar(
+                                          title: Text(account.name),
+                                        ),
                                         body: ListView(
-                                          key: const ValueKey('presentation-account-detail'),
+                                          key: const ValueKey(
+                                            'presentation-account-detail',
+                                          ),
                                           padding: const EdgeInsets.all(16),
                                           children: [
                                             Text(account.currency),
@@ -381,8 +390,15 @@ class _AccountsPageState extends State<AccountsPage>
                                               Text(account.platformName!),
                                             if (account.allocation != null)
                                               ListTile(
-                                                title: Text(l10n.accountPortfolioAllocation),
-                                                trailing: Text(_allocation(context, account.allocation)),
+                                                title: Text(
+                                                  l10n.accountPortfolioAllocation,
+                                                ),
+                                                trailing: Text(
+                                                  _allocation(
+                                                    context,
+                                                    account.allocation,
+                                                  ),
+                                                ),
                                               ),
                                             for (final label in [
                                               l10n.accountCashBalance,
@@ -406,16 +422,23 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.balance != null)
                           _metric(
                             AppLocalizations.of(context)!.accountCashBalance,
-                            restricted ? '••••••' : _amount(context, account.balance, account.currency),
-                            color: restricted ? null : accountBalanceColor(
-                              context,
-                              account.balance,
-                            ),
+                            restricted
+                                ? '••••••'
+                                : _amount(
+                                    context,
+                                    account.balance,
+                                    account.currency,
+                                  ),
+                            color: restricted
+                                ? null
+                                : accountBalanceColor(context, account.balance),
                           ),
                         if (account.value != null)
                           _metric(
                             AppLocalizations.of(context)!.accountHoldingsValue,
-                            restricted ? '••••••' : _amount(context, account.value, baseCurrency),
+                            restricted
+                                ? '••••••'
+                                : _amount(context, account.value, baseCurrency),
                           ),
                         if (account.allocation != null)
                           _metric(
@@ -431,12 +454,24 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.dividends != null)
                           _metric(
                             AppLocalizations.of(context)!.financialDividends,
-                            restricted ? '••••••' : _amount(context, account.dividends, baseCurrency),
+                            restricted
+                                ? '••••••'
+                                : _amount(
+                                    context,
+                                    account.dividends,
+                                    baseCurrency,
+                                  ),
                           ),
                         if (account.interest != null)
                           _metric(
                             AppLocalizations.of(context)!.financialInterest,
-                            restricted ? '••••••' : _amount(context, account.interest, baseCurrency),
+                            restricted
+                                ? '••••••'
+                                : _amount(
+                                    context,
+                                    account.interest,
+                                    baseCurrency,
+                                  ),
                           ),
                         const SizedBox(height: 6),
                       ],

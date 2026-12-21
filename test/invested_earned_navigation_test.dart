@@ -44,8 +44,11 @@ class Api extends PortfolioClient {
   Future<GhostfolioProfile> getProfile({
     required String serverUrl,
     required String jwt,
-  }) async =>
-      GhostfolioProfile(isRestrictedView: false, id: jwt, baseCurrency: jwt == 'new' ? 'USD' : 'EUR');
+  }) async => GhostfolioProfile(
+    isRestrictedView: false,
+    id: jwt,
+    baseCurrency: jwt == 'new' ? 'USD' : 'EUR',
+  );
 
   @override
   Future<PortfolioSnapshot> getDetails({

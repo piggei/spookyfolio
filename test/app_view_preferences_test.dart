@@ -24,25 +24,27 @@ void main() {
     }
   });
 
-  test('local preferences persist independently across controller instances',
-      () async {
-    final controller = AppViewPreferences();
-    addTearDown(controller.dispose);
-    await controller.setPresentation(true);
-    expect(controller.forceZen, isFalse);
-    await controller.setZen(true);
+  test(
+    'local preferences persist independently across controller instances',
+    () async {
+      final controller = AppViewPreferences();
+      addTearDown(controller.dispose);
+      await controller.setPresentation(true);
+      expect(controller.forceZen, isFalse);
+      await controller.setZen(true);
 
-    final restored = AppViewPreferences();
-    addTearDown(restored.dispose);
-    await restored.load();
-    expect(restored.forcePresentation, isTrue);
-    expect(restored.forceZen, isTrue);
-    await restored.setPresentation(false);
-    expect(restored.forceZen, isTrue);
-    await controller.load();
-    expect(controller.forcePresentation, isFalse);
-    expect(controller.forceZen, isTrue);
-  });
+      final restored = AppViewPreferences();
+      addTearDown(restored.dispose);
+      await restored.load();
+      expect(restored.forcePresentation, isTrue);
+      expect(restored.forceZen, isTrue);
+      await restored.setPresentation(false);
+      expect(restored.forceZen, isTrue);
+      await controller.load();
+      expect(controller.forcePresentation, isFalse);
+      expect(controller.forceZen, isTrue);
+    },
+  );
 
   test('local choices never override active server restrictions', () async {
     final controller = AppViewPreferences();
@@ -57,22 +59,25 @@ void main() {
     }
   });
 
-  test('queued writes preserve ordering and notify on actual changes', () async {
-    final controller = AppViewPreferences();
-    addTearDown(controller.dispose);
-    var notifications = 0;
-    controller.addListener(() => notifications++);
-    await Future.wait([
-      controller.setZen(true),
-      controller.setPresentation(true),
-      controller.setZen(false),
-      controller.setZen(false),
-    ]);
-    expect(notifications, 3);
-    expect(controller.forceZen, isFalse);
-    expect(controller.forcePresentation, isTrue);
-    final storage = SharedPreferencesAsync();
-    expect(await storage.getBool(AppViewPreferences.zenKey), isFalse);
-    expect(await storage.getBool(AppViewPreferences.presentationKey), isTrue);
-  });
+  test(
+    'queued writes preserve ordering and notify on actual changes',
+    () async {
+      final controller = AppViewPreferences();
+      addTearDown(controller.dispose);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      await Future.wait([
+        controller.setZen(true),
+        controller.setPresentation(true),
+        controller.setZen(false),
+        controller.setZen(false),
+      ]);
+      expect(notifications, 3);
+      expect(controller.forceZen, isFalse);
+      expect(controller.forcePresentation, isTrue);
+      final storage = SharedPreferencesAsync();
+      expect(await storage.getBool(AppViewPreferences.zenKey), isFalse);
+      expect(await storage.getBool(AppViewPreferences.presentationKey), isTrue);
+    },
+  );
 }

@@ -97,7 +97,8 @@ class AllocationsPage extends StatelessWidget {
 
       return AllocationsContent(
         snapshot: verified?.data ?? result as PortfolioSnapshot,
-        presentation: presentation || verified?.profile.isRestrictedView == true,
+        presentation:
+            presentation || verified?.profile.isRestrictedView == true,
         baseCurrency: verified != null ? verified.baseCurrency : baseCurrency,
         accountName: accountName,
         onRefresh: onRefresh,

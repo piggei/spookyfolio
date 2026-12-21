@@ -31,7 +31,11 @@ class FakeAccountClient extends PortfolioClient {
   Future<GhostfolioProfile> getProfile({
     required String serverUrl,
     required String jwt,
-  }) async => const GhostfolioProfile(isRestrictedView: false, id: 'test-user', baseCurrency: 'EUR');
+  }) async => const GhostfolioProfile(
+    isRestrictedView: false,
+    id: 'test-user',
+    baseCurrency: 'EUR',
+  );
 
   @override
   Future<PortfolioHistory> getAccountOverviewPerformance({
@@ -162,7 +166,11 @@ class _DelayedAccountClient extends PortfolioClient {
   Future<GhostfolioProfile> getProfile({
     required String serverUrl,
     required String jwt,
-  }) async => const GhostfolioProfile(isRestrictedView: false, id: 'test-user', baseCurrency: 'EUR');
+  }) async => const GhostfolioProfile(
+    isRestrictedView: false,
+    id: 'test-user',
+    baseCurrency: 'EUR',
+  );
 
   _DelayedAccountClient(this.oldResponse, this.newResponse);
 
@@ -195,7 +203,11 @@ class _SwitchingAccountClient extends PortfolioClient {
   Future<GhostfolioProfile> getProfile({
     required String serverUrl,
     required String jwt,
-  }) async => const GhostfolioProfile(isRestrictedView: false, id: 'test-user', baseCurrency: 'EUR');
+  }) async => const GhostfolioProfile(
+    isRestrictedView: false,
+    id: 'test-user',
+    baseCurrency: 'EUR',
+  );
 
   final balanceAccountIds = <String>[];
 

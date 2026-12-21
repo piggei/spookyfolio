@@ -54,7 +54,11 @@ class _ReadClient extends PortfolioClient {
         statusCode: 503,
       );
     }
-    return const GhostfolioProfile(isRestrictedView: false, id: 'user', baseCurrency: 'EUR');
+    return const GhostfolioProfile(
+      isRestrictedView: false,
+      id: 'user',
+      baseCurrency: 'EUR',
+    );
   }
 
   @override
@@ -254,7 +258,11 @@ void main() {
               jwt: 'token',
               active: true,
               client: client,
-              profile: const GhostfolioProfile(isRestrictedView: false, id: 'user', baseCurrency: 'EUR'),
+              profile: const GhostfolioProfile(
+                isRestrictedView: false,
+                id: 'user',
+                baseCurrency: 'EUR',
+              ),
             ),
           ),
         ),

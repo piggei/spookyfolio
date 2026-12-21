@@ -81,25 +81,38 @@ void main() {
     expect(balance, findsOneWidget);
     expect(value, findsOneWidget);
     expect(find.byKey(const ValueKey('account-create')), findsOneWidget);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: appLocalizationDelegates,
-      home: page(true),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationDelegates,
+        home: page(true),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(balance, findsNothing);
     expect(value, findsNothing);
     expect(find.text('••••••'), findsWidgets);
     expect(find.byKey(const ValueKey('account-create')), findsNothing);
-    final reads = (reader.catalogCalls, reader.editableCalls, reader.accountPerformanceReads);
+    final reads = (
+      reader.catalogCalls,
+      reader.editableCalls,
+      reader.accountPerformanceReads,
+    );
     await tester.tap(find.text('Brokerage').first);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('presentation-account-detail')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('presentation-account-detail')),
+      findsOneWidget,
+    );
     expect(find.byType(AccountDetailPage, skipOffstage: false), findsNothing);
     expect(balance, findsNothing);
     expect(value, findsNothing);
     expect(find.byKey(const ValueKey('account-detail-edit')), findsNothing);
     expect(find.byKey(const ValueKey('account-detail-delete')), findsNothing);
-    expect((reader.catalogCalls, reader.editableCalls, reader.accountPerformanceReads), reads);
+    expect((
+      reader.catalogCalls,
+      reader.editableCalls,
+      reader.accountPerformanceReads,
+    ), reads);
     expect(writer.writes, 0);
     expect(tester.takeException(), isNull);
   });

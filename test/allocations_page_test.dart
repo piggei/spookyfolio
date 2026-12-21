@@ -81,24 +81,28 @@ Future<void> reveal(WidgetTester tester, String id) async {
 }
 
 void main() {
-  testWidgets('presentation forces relative allocation charts on monetary data', (
-    tester,
-  ) async {
-    final body = portfolio();
-    await showContent(tester, body);
-    await reveal(tester, 'currency');
-    final value = find.byKey(const ValueKey('allocation-value-currency-USD'));
-    expect(tester.widget<Text>(value).data, contains(' EUR'));
-    await showContent(tester, body, presentation: true);
-    await reveal(tester, 'currency');
-    expect(tester.widget<Text>(value).data, isNot(contains(' EUR')));
-    expect(
-      tester.widgetList<AllocationChart>(find.byType(AllocationChart, skipOffstage: false))
-          .every((chart) => chart.data.unit == AllocationUnit.fraction),
-      isTrue,
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'presentation forces relative allocation charts on monetary data',
+    (tester) async {
+      final body = portfolio();
+      await showContent(tester, body);
+      await reveal(tester, 'currency');
+      final value = find.byKey(const ValueKey('allocation-value-currency-USD'));
+      expect(tester.widget<Text>(value).data, contains(' EUR'));
+      await showContent(tester, body, presentation: true);
+      await reveal(tester, 'currency');
+      expect(tester.widget<Text>(value).data, isNot(contains(' EUR')));
+      expect(
+        tester
+            .widgetList<AllocationChart>(
+              find.byType(AllocationChart, skipOffstage: false),
+            )
+            .every((chart) => chart.data.unit == AllocationUnit.fraction),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'all 13 representations use Phase 1 outputs and the genuine map asset',

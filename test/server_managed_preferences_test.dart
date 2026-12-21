@@ -25,7 +25,12 @@ void main() {
   });
 
   test('malformed preferences do not disable tabs', () {
-    for (final value in [null, [], 'false', {'showPnl': 'false'}]) {
+    for (final value in [
+      null,
+      [],
+      'false',
+      {'showPnl': 'false'},
+    ]) {
       final result = profile({'spookyfolio': value});
       expect(result.showPnl, isTrue);
       expect(result.showTargets, isTrue);

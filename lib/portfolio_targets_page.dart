@@ -114,12 +114,14 @@ class PortfolioTargetsContent extends StatelessWidget {
   String _percent(BuildContext context, double value) =>
       allocationValue(value, AllocationUnit.fraction, null, context: context);
 
-  String _money(BuildContext context, double value) => presentation ? '••••••' : allocationValue(
-    value,
-    AllocationUnit.baseCurrency,
-    baseCurrency,
-    context: context,
-  );
+  String _money(BuildContext context, double value) => presentation
+      ? '••••••'
+      : allocationValue(
+          value,
+          AllocationUnit.baseCurrency,
+          baseCurrency,
+          context: context,
+        );
 
   String? _readMessage(AppLocalizations l10n) => switch (data.status) {
     PortfolioTargetsReadStatus.ready => null,
