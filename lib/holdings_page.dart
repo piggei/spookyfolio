@@ -95,14 +95,16 @@ class HoldingsPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(width: 4),
-                  if (!restricted) const Icon(Icons.chevron_right, size: 20),
+                  if (!accountFiltered) const Icon(Icons.chevron_right, size: 20),
                 ],
               ),
-              onTap: accountFiltered || restricted
+              onTap: accountFiltered
                   ? null
                   : () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => HoldingDetailPage(
+                        builder: (_) => restricted
+                            ? _PresentationHoldingDetail(holding: holding)
+                            : HoldingDetailPage(
                           holding: holding,
                           financialProfile: financialProfile,
                           baseCurrency: baseCurrency,
@@ -133,6 +135,43 @@ class HoldingsPage extends StatelessWidget {
       key: const ValueKey('holdings-pull-refresh'),
       onRefresh: refresh,
       child: list,
+    );
+  }
+}
+
+class _PresentationHoldingDetail extends StatelessWidget {
+  const _PresentationHoldingDetail({required this.holding});
+
+  final PortfolioHolding holding;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(title: Text(holding.name)),
+      body: ListView(
+        key: const ValueKey('presentation-holding-detail'),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(holding.symbol),
+          ListTile(
+            title: Text(l10n.holdingAllocation),
+            trailing: Text(_percent(context, holding.allocation)),
+          ),
+          ListTile(
+            title: Text(l10n.portfolioReturnFx),
+            trailing: Text(_percent(context, holding.netPerformancePercent)),
+          ),
+          ListTile(
+            title: Text(l10n.portfolioValue),
+            trailing: const Text('••••••'),
+          ),
+          ListTile(
+            title: Text(l10n.financialQuantity),
+            trailing: const Text('••••••'),
+          ),
+        ],
+      ),
     );
   }
 }
