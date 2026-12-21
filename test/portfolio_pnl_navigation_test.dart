@@ -177,6 +177,36 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('presentation removes a financial route above the shell', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    await tester.pumpWidget(app(PnlApi(), preferences: preferences));
+    await tester.pumpAndSettle();
+    final navigator = Navigator.of(tester.element(find.byType(MobileShell)));
+    const sentinel = 'Private detail: 765432.10 EUR';
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text(sentinel)),
+    );
+    final closed = navigator.push(route);
+    await tester.pumpAndSettle();
+    expect(find.text(sentinel), findsOneWidget);
+    expect(route.isActive, isTrue);
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(route.isActive, isFalse);
+    expect(find.text(sentinel, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    expect(navigator.canPop(), isFalse);
+    await closed;
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Zen and presentation remain independent in both editions', (
     tester,
   ) async {
