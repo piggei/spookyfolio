@@ -166,7 +166,7 @@ class _MobileShellState extends State<MobileShell>
   }) {
     final previous = _financialProfile;
     _financialProfile = profile;
-    _navigation.updateVisibility(profile);
+    _applyMobileVisibility(profile);
     if (previous == null) return;
 
     final financialChanged = !sameFinancialContext(previous, profile);
@@ -189,6 +189,21 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
+  void _applyMobileVisibility(GhostfolioProfile profile) {
+    if (!widget.isGhostfolioNg) return;
+    if (_navigation.showPnl && !profile.showPnl) {
+      _pnlRevision++;
+    }
+    if (_navigation.showTargets && !profile.showTargets) {
+      _goalsRevision++;
+      _goalsRequested = false;
+      _goalsData = null;
+      _gestureGoals = null;
+      _goalsAccountId = null;
+    }
+    _navigation.updateVisibility(profile);
+  }
+
   // An observed authorization change is a cache boundary, even if the
   // request that discovered it subsequently fails.
   void _observeAuthorization(
@@ -198,6 +213,12 @@ class _MobileShellState extends State<MobileShell>
   ) {
     _verifyRead(session, financial);
     final previous = _authorizationProfile;
+    if ((previous == null || previous.id == profile.id) &&
+        widget.isGhostfolioNg &&
+        (_navigation.showPnl != profile.showPnl ||
+            _navigation.showTargets != profile.showTargets)) {
+      setState(() => _applyMobileVisibility(profile));
+    }
     if (previous == null) {
       _authorizationProfile = profile;
       return;
@@ -567,7 +588,8 @@ class _MobileShellState extends State<MobileShell>
       if (!_currentSession(session) ||
           revision != _goalsRevision ||
           financial != _financialRevision ||
-          !widget.isGhostfolioNg) {
+          !widget.isGhostfolioNg ||
+          !_navigation.showTargets) {
         throw const PortfolioApiException('Goals read superseded');
       }
     }
@@ -607,20 +629,20 @@ class _MobileShellState extends State<MobileShell>
   }
 
   void _invalidateGoals() {
-    if (!widget.isGhostfolioNg || !_goalsRequested) return;
+    if (!widget.isGhostfolioNg || !_navigation.showTargets || !_goalsRequested) return;
     _gestureGoals = null;
     _requestGoals();
   }
 
   void _refreshGoals() {
-    if (!mounted || !widget.isGhostfolioNg) return;
+    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) return;
     setState(() {
       _requestGoals();
     });
   }
 
   void _changeGoalsAccount(String? accountId) {
-    if (!mounted || !widget.isGhostfolioNg || accountId == _goalsAccountId) {
+    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets || accountId == _goalsAccountId) {
       return;
     }
 
@@ -632,7 +654,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<void> _refreshGoalsFromGesture() async {
-    if (!mounted || !widget.isGhostfolioNg) return;
+    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) return;
 
     if (_gestureGoals != null && identical(_gestureGoals, _goalsData)) {
       try {
@@ -717,7 +739,7 @@ class _MobileShellState extends State<MobileShell>
 
     void ensureCurrent() {
       _verifyRead(session, financial);
-      if (revision != _pnlRevision || !widget.isGhostfolioNg) {
+      if (revision != _pnlRevision || !widget.isGhostfolioNg || !_navigation.showPnl) {
         throw const PortfolioApiException(
           'PnL read superseded',
           kind: PortfolioFailureKind.readSuperseded,
