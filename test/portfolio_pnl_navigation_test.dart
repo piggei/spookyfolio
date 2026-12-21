@@ -187,6 +187,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('refresh preserves the selected destination after hiding PnL', (
+    tester,
+  ) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'investedEarned');
+    api.showPnl = false;
+    final refresh = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator).first,
+    );
+    final pending = refresh.onRefresh();
+    await tester.pumpAndSettle();
+    await pending;
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(api.dailyRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('all four NG tab visibility combinations are supported', (
     tester,
   ) async {
