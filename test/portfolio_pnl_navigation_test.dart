@@ -144,25 +144,25 @@ class PnlApi {
       .toList();
 }
 
-Widget app(PnlApi api, {
+Widget app(
+  PnlApi api, {
   bool ng = true,
   String jwt = 'old',
   Locale? locale,
   AppViewPreferences? preferences,
-}) =>
-    MaterialApp(
-      localizationsDelegates: appLocalizationDelegates,
-      supportedLocales: const [Locale('en'), Locale('it')],
-      locale: locale,
-      home: MobileShell(
-        serverUrl: 'https://example.test',
-        jwt: jwt,
-        isGhostfolioNg: ng,
-        client: api.client,
-        viewPreferences: preferences,
-        onSignOut: () async {},
-      ),
-    );
+}) => MaterialApp(
+  localizationsDelegates: appLocalizationDelegates,
+  supportedLocales: const [Locale('en'), Locale('it')],
+  locale: locale,
+  home: MobileShell(
+    serverUrl: 'https://example.test',
+    jwt: jwt,
+    isGhostfolioNg: ng,
+    client: api.client,
+    viewPreferences: preferences,
+    onSignOut: () async {},
+  ),
+);
 
 Future<void> select(WidgetTester tester, String name) async {
   await tester.tap(find.byKey(ValueKey('destination-$name')));
@@ -216,8 +216,9 @@ void main() {
       final preferences = AppViewPreferences();
       addTearDown(preferences.dispose);
       final api = PnlApi()..showTargets = false;
-      await tester.pumpWidget(app(api, ng: ng, preferences: preferences,
-          locale: const Locale('en')));
+      await tester.pumpWidget(
+        app(api, ng: ng, preferences: preferences, locale: const Locale('en')),
+      );
       await tester.pumpAndSettle();
       final amount = find.text('987,654.32 EUR', skipOffstage: false);
       expect(amount, findsOneWidget);
@@ -235,8 +236,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(amount, findsNothing);
       expect(preferences.forcePresentation, isTrue);
-      expect(find.byKey(const ValueKey('destination-pnl')),
-          ng ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('destination-pnl')),
+        ng ? findsOneWidget : findsNothing,
+      );
       expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
 
       await preferences.setZen(true);
@@ -263,7 +266,9 @@ void main() {
     final preferences = AppViewPreferences();
     addTearDown(preferences.dispose);
     final api = PnlApi();
-    await tester.pumpWidget(app(api, preferences: preferences, locale: const Locale('en')));
+    await tester.pumpWidget(
+      app(api, preferences: preferences, locale: const Locale('en')),
+    );
     await tester.pumpAndSettle();
     final amount = find.text('987,654.32 EUR', skipOffstage: false);
     expect(amount, findsOneWidget);
@@ -417,11 +422,18 @@ void main() {
           ..showTargets = targets;
         await tester.pumpWidget(app(api, jwt: '$pnl-$targets'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('destination-pnl')),
-            pnl ? findsOneWidget : findsNothing);
-        expect(find.byKey(const ValueKey('destination-goals')),
-            targets ? findsOneWidget : findsNothing);
-        expect(find.byKey(const ValueKey('destination-overview')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('destination-pnl')),
+          pnl ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('destination-goals')),
+          targets ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('destination-overview')),
+          findsOneWidget,
+        );
         expect(api.dailyRequests, isEmpty);
         expect(tester.takeException(), isNull);
       }
@@ -578,11 +590,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
       expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
-      expect(find.byKey(const ValueKey('destination-investedEarned')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('destination-investedEarned')),
+        findsNothing,
+      );
       expect(find.byType(PortfolioPnlPage), findsNothing);
       expect(api.histories, isNotEmpty);
-      expect(api.histories.every((request) =>
-          request.url.queryParameters['range'] == 'max'), isTrue);
+      expect(
+        api.histories.every(
+          (request) => request.url.queryParameters['range'] == 'max',
+        ),
+        isTrue,
+      );
       expect(api.percentages, isEmpty);
       expect(api.dailyRequests, isEmpty);
       expect(tester.takeException(), isNull);
@@ -604,7 +623,10 @@ void main() {
     expect(api.dailyRequests, isEmpty);
     expect(find.byType(PortfolioPnlPage), findsNothing);
     expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-    expect(find.text('PnL is unavailable in presentation mode.'), findsOneWidget);
+    expect(
+      find.text('PnL is unavailable in presentation mode.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -720,19 +742,24 @@ void main() {
     final json = jsonDecode(request.body) as Map<String, dynamic>;
     final start = pnlDate(json['startDate'] as String)!;
     final end = pnlDate(json['endDate'] as String)!;
-    api.pendingDaily!.complete(api.response({
-      ...json,
-      'userId': request.headers['authorization'],
-      'baseCurrency': 'EUR',
-      'days': [
-        for (var date = start; !date.isAfter(end);
-            date = date.add(const Duration(days: 1)))
-          {
-            'date': pnlKey(date),
-            'pnl': {'status': 'available', 'dailyPnl': '987654.32'},
-          },
-      ],
-    }));
+    api.pendingDaily!.complete(
+      api.response({
+        ...json,
+        'userId': request.headers['authorization'],
+        'baseCurrency': 'EUR',
+        'days': [
+          for (
+            var date = start;
+            !date.isAfter(end);
+            date = date.add(const Duration(days: 1))
+          )
+            {
+              'date': pnlKey(date),
+              'pnl': {'status': 'available', 'dailyPnl': '987654.32'},
+            },
+        ],
+      }),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(PortfolioPnlPage), findsNothing);
     expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
@@ -763,14 +790,20 @@ void main() {
 
     await preferences.setPresentation(true);
     await tester.pump();
-    final json = jsonDecode(api.percentages.single.body) as Map<String, dynamic>;
-    api.pendingPercent!.complete(api.response([
-      for (final period in json['periods'] as List)
-        {...(period as Map<String, dynamic>), 'percentage': 98.76},
-    ]));
+    final json =
+        jsonDecode(api.percentages.single.body) as Map<String, dynamic>;
+    api.pendingPercent!.complete(
+      api.response([
+        for (final period in json['periods'] as List)
+          {...(period as Map<String, dynamic>), 'percentage': 98.76},
+      ]),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(PortfolioPnlPage, skipOffstage: false), findsNothing);
-    expect(find.byKey(const ValueKey('pnl-page'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('pnl-page'), skipOffstage: false),
+      findsNothing,
+    );
     expect(api.percentages, hasLength(1));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

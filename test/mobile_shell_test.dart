@@ -1593,7 +1593,11 @@ void main() {
       await _section(tester, 'Portfolio');
       expect(find.byKey(const ValueKey('holding-new')), findsOneWidget);
       api.oldProfile.complete(
-        const GhostfolioProfile(isRestrictedView: false, id: 'old-user', baseCurrency: 'USD'),
+        const GhostfolioProfile(
+          isRestrictedView: false,
+          id: 'old-user',
+          baseCurrency: 'USD',
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('holding-new')), findsOneWidget);

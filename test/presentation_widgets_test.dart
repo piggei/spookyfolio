@@ -15,7 +15,9 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('activity presentation masks amounts and removes notes', (tester) async {
+  testWidgets('activity presentation masks amounts and removes notes', (
+    tester,
+  ) async {
     final activity = PortfolioActivity(
       id: 'test',
       date: DateTime.utc(2026, 12, 2),
@@ -31,16 +33,25 @@ void main() {
       comment: 'private sentinel note',
       accountName: 'Broker',
     );
-    Widget card(bool presentation) => host(SingleChildScrollView(
-      child: ActivityCard(activity: activity, presentation: presentation),
-    ));
+    Widget card(bool presentation) => host(
+      SingleChildScrollView(
+        child: ActivityCard(activity: activity, presentation: presentation),
+      ),
+    );
     await tester.pumpWidget(card(false));
     await tester.pumpAndSettle();
     expect(find.textContaining('56,088.00 EUR'), findsWidgets);
     expect(find.textContaining('private sentinel note'), findsOneWidget);
     await tester.pumpWidget(card(true));
     await tester.pumpAndSettle();
-    for (final sentinel in ['123', '456', '56,088', '789', '321', 'private sentinel note']) {
+    for (final sentinel in [
+      '123',
+      '456',
+      '56,088',
+      '789',
+      '321',
+      'private sentinel note',
+    ]) {
       expect(find.textContaining(sentinel, skipOffstage: false), findsNothing);
     }
     expect(find.textContaining('••••••'), findsWidgets);
@@ -50,7 +61,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('holding presentation opens only the masked detail', (tester) async {
+  testWidgets('holding presentation opens only the masked detail', (
+    tester,
+  ) async {
     const holding = PortfolioHolding(
       symbol: 'VWCE.MI',
       name: 'World ETF',
@@ -58,13 +71,15 @@ void main() {
       value: 987654.32,
       allocation: .25,
     );
-    Widget page(bool presentation) => host(HoldingsPage(
-      holdings: const [holding],
-      baseCurrency: 'EUR',
-      serverUrl: 'https://example.test',
-      jwt: 'test',
-      presentation: presentation,
-    ));
+    Widget page(bool presentation) => host(
+      HoldingsPage(
+        holdings: const [holding],
+        baseCurrency: 'EUR',
+        serverUrl: 'https://example.test',
+        jwt: 'test',
+        presentation: presentation,
+      ),
+    );
     await tester.pumpWidget(page(false));
     await tester.pumpAndSettle();
     expect(find.text('987,654.32 EUR'), findsOneWidget);
@@ -73,7 +88,10 @@ void main() {
     expect(find.text('987,654.32 EUR', skipOffstage: false), findsNothing);
     await tester.tap(find.byKey(const ValueKey('holding-VWCE.MI')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('presentation-holding-detail')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('presentation-holding-detail')),
+      findsOneWidget,
+    );
     expect(find.byType(HoldingDetailPage, skipOffstage: false), findsNothing);
     expect(find.text('987,654.32 EUR', skipOffstage: false), findsNothing);
     expect(find.text('••••••'), findsWidgets);

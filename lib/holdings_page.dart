@@ -36,7 +36,8 @@ class HoldingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final restricted = presentation || financialProfile?.isRestrictedView == true;
+    final restricted =
+        presentation || financialProfile?.isRestrictedView == true;
     final sorted = [...holdings]
       ..sort((a, b) => (b.allocation ?? -1).compareTo(a.allocation ?? -1));
     final list = ListView(
@@ -82,7 +83,11 @@ class HoldingsPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(restricted ? '••••••' : _money(context, holding.value, baseCurrency)),
+                      Text(
+                        restricted
+                            ? '••••••'
+                            : _money(context, holding.value, baseCurrency),
+                      ),
                       Text(
                         _percent(context, holding.netPerformancePercent),
                         style: TextStyle(
@@ -95,7 +100,8 @@ class HoldingsPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(width: 4),
-                  if (!accountFiltered) const Icon(Icons.chevron_right, size: 20),
+                  if (!accountFiltered)
+                    const Icon(Icons.chevron_right, size: 20),
                 ],
               ),
               onTap: accountFiltered
@@ -105,13 +111,13 @@ class HoldingsPage extends StatelessWidget {
                         builder: (_) => restricted
                             ? _PresentationHoldingDetail(holding: holding)
                             : HoldingDetailPage(
-                          holding: holding,
-                          financialProfile: financialProfile,
-                          baseCurrency: baseCurrency,
-                          serverUrl: serverUrl,
-                          jwt: jwt,
-                          client: client,
-                        ),
+                                holding: holding,
+                                financialProfile: financialProfile,
+                                baseCurrency: baseCurrency,
+                                serverUrl: serverUrl,
+                                jwt: jwt,
+                                client: client,
+                              ),
                       ),
                     ),
             ),

@@ -39,7 +39,9 @@ class _CountingMapBundle extends LocalMapBundle {
 }
 
 void main() {
-  testWidgets('presentation masks target total without reloading data', (tester) async {
+  testWidgets('presentation masks target total without reloading data', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -47,17 +49,18 @@ void main() {
     final locale = ValueNotifier(const Locale('en'));
     addTearDown(locale.dispose);
     final api = fixtures.FakeTargetsClient(profiles: [fixtures.makeProfile()]);
-    final future = PortfolioTargetsService(api).load(
-      serverUrl: 'https://example.test',
-      jwt: 'test-jwt',
+    final future = PortfolioTargetsService(api)
+        .load(serverUrl: 'https://example.test', jwt: 'test-jwt');
+    Widget page(bool presentation) => _app(
+      locale,
+      PortfolioTargetsPage(
+        future: future,
+        contextRevision: 1,
+        presentation: presentation,
+        onRetry: () => fail('Unexpected retry'),
+        onAccountChanged: (_) => fail('Unexpected account change'),
+      ),
     );
-    Widget page(bool presentation) => _app(locale, PortfolioTargetsPage(
-      future: future,
-      contextRevision: 1,
-      presentation: presentation,
-      onRetry: () => fail('Unexpected retry'),
-      onAccountChanged: (_) => fail('Unexpected account change'),
-    ));
     await tester.pumpWidget(page(false));
     await tester.pumpAndSettle();
     final total = find.byKey(const ValueKey('goals-total-value'));
