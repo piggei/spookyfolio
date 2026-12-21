@@ -45,7 +45,7 @@ class Api extends PortfolioClient {
     required String serverUrl,
     required String jwt,
   }) async =>
-      GhostfolioProfile(id: jwt, baseCurrency: jwt == 'new' ? 'USD' : 'EUR');
+      GhostfolioProfile(isRestrictedView: false, id: jwt, baseCurrency: jwt == 'new' ? 'USD' : 'EUR');
 
   @override
   Future<PortfolioSnapshot> getDetails({

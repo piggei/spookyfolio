@@ -56,6 +56,7 @@ class _FakePortfolioClient extends PortfolioClient {
     profiles++;
     if (failProfile) throw const PortfolioApiException("Profile failed");
     return const GhostfolioProfile(
+      isRestrictedView: false,
       id: 'user-id',
       baseCurrency: 'EUR',
       performanceCalculationType: 'ROAI',
@@ -358,6 +359,7 @@ class _CurrencyCatalogClient extends _FakePortfolioClient {
     }
 
     return GhostfolioProfile(
+      isRestrictedView: false,
       id: 'user-id',
       baseCurrency: currency,
       performanceCalculationType: 'ROAI',
@@ -1591,7 +1593,7 @@ void main() {
       await _section(tester, 'Portfolio');
       expect(find.byKey(const ValueKey('holding-new')), findsOneWidget);
       api.oldProfile.complete(
-        const GhostfolioProfile(id: 'old-user', baseCurrency: 'USD'),
+        const GhostfolioProfile(isRestrictedView: false, id: 'old-user', baseCurrency: 'USD'),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('holding-new')), findsOneWidget);

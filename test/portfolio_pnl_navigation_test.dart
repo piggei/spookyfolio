@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:spookyfolio/app_view_preferences.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/mobile_shell.dart';
 import 'package:spookyfolio/portfolio_client.dart';
@@ -15,6 +18,8 @@ import 'package:spookyfolio/portfolio_pnl_page.dart';
 class PnlApi {
   final requests = <http.Request>[];
   bool zen = false;
+  bool showPnl = true;
+  bool showTargets = true;
   bool oldServer = false;
   int? dailyError;
   bool sparseHistory = false;
@@ -42,6 +47,7 @@ class PnlApi {
             'id': request.headers['authorization'],
             'scopes': ['portfolio:read:values', 'account:read'],
             'settings': {
+              'spookyfolio': {'showPnl': showPnl, 'showTargets': showTargets},
               'baseCurrency': 'EUR',
               'performanceCalculationType': 'ROAI',
               'isRestrictedView': restricted,
@@ -62,6 +68,10 @@ class PnlApi {
           });
         case '/api/v2/portfolio/performance':
           return response({
+            'performance': {
+              'currentValueInBaseCurrency': 987654.32,
+              'netPerformancePercentageWithCurrencyEffect': .01,
+            },
             'chart': [
               for (var index = historyDays; index >= 0; index--)
                 if (!sparseHistory || index != 1)
@@ -134,7 +144,12 @@ class PnlApi {
       .toList();
 }
 
-Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) =>
+Widget app(PnlApi api, {
+  bool ng = true,
+  String jwt = 'old',
+  Locale? locale,
+  AppViewPreferences? preferences,
+}) =>
     MaterialApp(
       localizationsDelegates: appLocalizationDelegates,
       supportedLocales: const [Locale('en'), Locale('it')],
@@ -144,6 +159,7 @@ Widget app(PnlApi api, {bool ng = true, String jwt = 'old', Locale? locale}) =>
         jwt: jwt,
         isGhostfolioNg: ng,
         client: api.client,
+        viewPreferences: preferences,
         onSignOut: () async {},
       ),
     );
@@ -161,6 +177,257 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('presentation removes a financial route above the shell', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    await tester.pumpWidget(app(PnlApi(), preferences: preferences));
+    await tester.pumpAndSettle();
+    final navigator = Navigator.of(tester.element(find.byType(MobileShell)));
+    const sentinel = 'Private detail: 765432.10 EUR';
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text(sentinel)),
+    );
+    final closed = navigator.push(route);
+    await tester.pumpAndSettle();
+    expect(find.text(sentinel), findsOneWidget);
+    expect(route.isActive, isTrue);
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(route.isActive, isFalse);
+    expect(find.text(sentinel, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    expect(navigator.canPop(), isFalse);
+    await closed;
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Zen and presentation remain independent in both editions', (
+    tester,
+  ) async {
+    for (final ng in [false, true]) {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final preferences = AppViewPreferences();
+      addTearDown(preferences.dispose);
+      final api = PnlApi()..showTargets = false;
+      await tester.pumpWidget(app(api, ng: ng, preferences: preferences,
+          locale: const Locale('en')));
+      await tester.pumpAndSettle();
+      final amount = find.text('987,654.32 EUR', skipOffstage: false);
+      expect(amount, findsOneWidget);
+      await preferences.setZen(true);
+      await preferences.setPresentation(true);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
+      expect(amount, findsNothing);
+      expect(find.text('••••••'), findsWidgets);
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(api.histories.last.url.queryParameters['range'], 'max');
+
+      await preferences.setZen(false);
+      await tester.pumpAndSettle();
+      expect(amount, findsNothing);
+      expect(preferences.forcePresentation, isTrue);
+      expect(find.byKey(const ValueKey('destination-pnl')),
+          ng ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+      await preferences.setZen(true);
+      await preferences.setPresentation(false);
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
+      expect(amount, findsOneWidget);
+      expect(preferences.forceZen, isTrue);
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(api.dailyRequests, isEmpty);
+      expect(api.percentages, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('presentation masks a known overview amount and restores it', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    final amount = find.text('987,654.32 EUR', skipOffstage: false);
+    expect(amount, findsOneWidget);
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(amount, findsNothing);
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-dashboard');
+    expect(amount, findsNothing);
+    expect(find.text('••••••'), findsWidgets);
+
+    await preferences.setPresentation(false);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-dashboard');
+    expect(amount, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('local Zen restores the previous range and NG preferences', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi()..showTargets = false;
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    final ytd = find.widgetWithText(ChoiceChip, 'YTD');
+    await tester.ensureVisible(ytd);
+    await tester.tap(ytd);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+
+    await preferences.setZen(true);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'max');
+    expect(ytd, findsNothing);
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+
+    await preferences.setZen(false);
+    await tester.pumpAndSettle();
+    expect(api.histories.last.url.queryParameters['range'], 'ytd');
+    expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('local presentation removes an active PnL calendar', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    expect(find.byType(PortfolioPnlPage), findsOneWidget);
+    final dailyCount = api.dailyRequests.length;
+    final percentCount = api.percentages.length;
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('settings-page')), findsOneWidget);
+    expect(api.dailyRequests, hasLength(dailyCount));
+    expect(api.percentages, hasLength(percentCount));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('NG visibility preferences survive switching editions', (
+    tester,
+  ) async {
+    final api = PnlApi()..showPnl = false;
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(api.dailyRequests, isEmpty);
+    expect(api.percentages, isEmpty);
+
+    await tester.pumpWidget(app(api, ng: false, jwt: 'standard'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('refresh preserves the selected destination after hiding PnL', (
+    tester,
+  ) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'investedEarned');
+    api.showPnl = false;
+    final refresh = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator).first,
+    );
+    final pending = refresh.onRefresh();
+    await tester.pumpAndSettle();
+    await pending;
+    final navigation = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-dashboard')),
+    );
+    expect(navigation.selectedIndex, 1);
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(api.dailyRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hidden active PnL returns to overview on next profile read', (
+    tester,
+  ) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    api.showPnl = false;
+    await tapKey(tester, 'pnl-unit-percent');
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    final navigation = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-dashboard')),
+    );
+    expect(navigation.selectedIndex, 0);
+    expect(api.percentages, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all four NG tab visibility combinations are supported', (
+    tester,
+  ) async {
+    for (final pnl in [true, false]) {
+      for (final targets in [true, false]) {
+        final api = PnlApi()
+          ..showPnl = pnl
+          ..showTargets = targets;
+        await tester.pumpWidget(app(api, jwt: '$pnl-$targets'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('destination-pnl')),
+            pnl ? findsOneWidget : findsNothing);
+        expect(find.byKey(const ValueKey('destination-goals')),
+            targets ? findsOneWidget : findsNothing);
+        expect(find.byKey(const ValueKey('destination-overview')), findsOneWidget);
+        expect(api.dailyRequests, isEmpty);
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
+
   testWidgets(
     'PnL is NG-only, lazy, unfiltered and independent of Dashboard range',
     (tester) async {
@@ -304,28 +571,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ZEN and restricted sessions never fetch PnL data', (
-    tester,
-  ) async {
-    for (final zen in [true, false]) {
-      final api = PnlApi()
-        ..zen = zen
-        ..restricted = !zen;
-      await tester.pumpWidget(app(api, jwt: zen ? 'zen' : 'restricted'));
+  testWidgets('Zen hides PnL and uses MAX in both editions', (tester) async {
+    for (final ng in [true, false]) {
+      final api = PnlApi()..zen = true;
+      await tester.pumpWidget(app(api, ng: ng, jwt: 'zen-$ng'));
       await tester.pumpAndSettle();
-      final count = api.histories.length;
-      await select(tester, 'pnl');
-      expect(api.histories, hasLength(count));
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+      expect(find.byKey(const ValueKey('destination-investedEarned')), findsNothing);
+      expect(find.byType(PortfolioPnlPage), findsNothing);
+      expect(api.histories, isNotEmpty);
+      expect(api.histories.every((request) =>
+          request.url.queryParameters['range'] == 'max'), isTrue);
       expect(api.percentages, isEmpty);
       expect(api.dailyRequests, isEmpty);
-      expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-      expect(
-        find.text('Calendar values are unavailable in this restricted view.'),
-        findsOneWidget,
-      );
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Presentation keeps PnL unavailable without financial reads', (
+    tester,
+  ) async {
+    final api = PnlApi()..restricted = true;
+    await tester.pumpWidget(app(api, jwt: 'restricted'));
+    await tester.pumpAndSettle();
+    final count = api.histories.length;
+    await select(tester, 'pnl');
+    expect(api.histories, hasLength(count));
+    expect(api.percentages, isEmpty);
+    expect(api.dailyRequests, isEmpty);
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
+    expect(find.text('PnL is unavailable in presentation mode.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -416,6 +696,85 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('presentation discards pending Daily NAV results', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    api.pendingDaily = Completer<http.Response>();
+    await tester.tap(find.byKey(const ValueKey('destination-pnl')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.dailyRequests, hasLength(1));
+
+    await preferences.setPresentation(true);
+    await tester.pump();
+    final request = api.dailyRequests.single;
+    final json = jsonDecode(request.body) as Map<String, dynamic>;
+    final start = pnlDate(json['startDate'] as String)!;
+    final end = pnlDate(json['endDate'] as String)!;
+    api.pendingDaily!.complete(api.response({
+      ...json,
+      'userId': request.headers['authorization'],
+      'baseCurrency': 'EUR',
+      'days': [
+        for (var date = start; !date.isAfter(end);
+            date = date.add(const Duration(days: 1)))
+          {
+            'date': pnlKey(date),
+            'pnl': {'status': 'available', 'dailyPnl': '987654.32'},
+          },
+      ],
+    }));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
+    expect(api.dailyRequests, hasLength(1));
+    expect(api.percentages, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('presentation discards pending calendar percentages', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    api.pendingPercent = Completer<http.Response>();
+    final chip = find.byKey(const ValueKey('pnl-unit-percent'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.percentages, hasLength(1));
+
+    await preferences.setPresentation(true);
+    await tester.pump();
+    final json = jsonDecode(api.percentages.single.body) as Map<String, dynamic>;
+    api.pendingPercent!.complete(api.response([
+      for (final period in json['periods'] as List)
+        {...(period as Map<String, dynamic>), 'percentage': 98.76},
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page'), skipOffstage: false), findsNothing);
+    expect(api.percentages, hasLength(1));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('session replacement drops pending Daily NAV results', (
     tester,

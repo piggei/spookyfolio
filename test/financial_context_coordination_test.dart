@@ -19,7 +19,7 @@ class ContextApi extends PortfolioClient {
   String currency = 'EUR', method = 'ROAI';
   bool historyFailure = false;
   bool detailsFailure = false;
-  bool restricted = true;
+  bool restricted = false;
   final profileCurrencies = <String>[];
   final profileRestrictions = <bool>[];
   int get portfolioValue => currency == 'USD'

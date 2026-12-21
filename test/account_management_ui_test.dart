@@ -56,6 +56,54 @@ Future<void> openDetail(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('presentation masks account amounts and prevents management', (
+    tester,
+  ) async {
+    final reader = AccountReader()
+      ..data['balance'] = 987654.32
+      ..data['valueInBaseCurrency'] = 123456.78
+      ..data['allocationInPercentage'] = .25;
+    final writer = AccountWriter(reader);
+    final lease = ActivitySessionLease();
+    Widget page(bool presentation) => AccountsPage(
+      serverUrl: server,
+      jwt: 'jwt',
+      baseCurrency: 'EUR',
+      client: reader,
+      profile: writeProfile(),
+      sessionLease: lease,
+      accountService: management(reader, writer),
+      presentation: presentation,
+    );
+    await mount(tester, page(false));
+    final balance = find.text('987,654.32 EUR', skipOffstage: false);
+    final value = find.text('123,456.78 EUR', skipOffstage: false);
+    expect(balance, findsOneWidget);
+    expect(value, findsOneWidget);
+    expect(find.byKey(const ValueKey('account-create')), findsOneWidget);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: appLocalizationDelegates,
+      home: page(true),
+    ));
+    await tester.pumpAndSettle();
+    expect(balance, findsNothing);
+    expect(value, findsNothing);
+    expect(find.text('••••••'), findsWidgets);
+    expect(find.byKey(const ValueKey('account-create')), findsNothing);
+    final reads = (reader.catalogCalls, reader.editableCalls, reader.accountPerformanceReads);
+    await tester.tap(find.text('Brokerage').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('presentation-account-detail')), findsOneWidget);
+    expect(find.byType(AccountDetailPage, skipOffstage: false), findsNothing);
+    expect(balance, findsNothing);
+    expect(value, findsNothing);
+    expect(find.byKey(const ValueKey('account-detail-edit')), findsNothing);
+    expect(find.byKey(const ValueKey('account-detail-delete')), findsNothing);
+    expect((reader.catalogCalls, reader.editableCalls, reader.accountPerformanceReads), reads);
+    expect(writer.writes, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'write actions require profile and live session; read-only navigation remains available',
     (tester) async {

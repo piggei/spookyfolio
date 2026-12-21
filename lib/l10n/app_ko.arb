@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "이 서버는 Daily NAV 차트를 지원하지 않습니다.",
   "pnlChartGap": "누락된 일별 값은 0이 아닙니다. 첫 누락일부터 누적 손익을 사용할 수 없습니다.",
   "pnlChartDaily": "일별 손익",
-  "pnlChartCumulative": "누적 손익"
+  "pnlChartCumulative": "누적 손익",
+  "settingsDisplay": "표시",
+  "settingsZenMode": "Zen 모드",
+  "settingsZenHint": "앱에서 간소화된 보기 사용",
+  "settingsFollowServer": "Ghostfolio 설정 따르기",
+  "settingsAlwaysEnabled": "앱에서 항상 활성화",
+  "settingsDisplaySaveFailed": "표시 설정을 저장하지 못했습니다.",
+  "settingsPresentationMode": "프레젠테이션 모드",
+  "settingsPresentationHint": "앱에서 개인 금융 금액 숨기기",
+  "pnlPresentationUnavailable": "프레젠테이션 모드에서는 손익을 볼 수 없습니다."
 }

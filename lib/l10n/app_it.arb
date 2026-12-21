@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "Questo server non supporta i grafici Daily NAV.",
   "pnlChartGap": "I valori giornalieri mancanti non equivalgono a zero. Il PnL cumulativo non è disponibile a partire dal primo giorno mancante.",
   "pnlChartDaily": "PnL giornaliero",
-  "pnlChartCumulative": "PnL cumulativo"
+  "pnlChartCumulative": "PnL cumulativo",
+  "settingsDisplay": "Visualizzazione",
+  "settingsZenMode": "Modalità Zen",
+  "settingsZenHint": "Attiva la visualizzazione semplificata nell’app",
+  "settingsFollowServer": "Segui Ghostfolio",
+  "settingsAlwaysEnabled": "Sempre attiva nell’app",
+  "settingsDisplaySaveFailed": "Impossibile salvare la preferenza di visualizzazione.",
+  "settingsPresentationMode": "Modalità Presentazione",
+  "settingsPresentationHint": "Nascondi gli importi finanziari personali nell’app",
+  "pnlPresentationUnavailable": "Il PnL non è disponibile in modalità Presentazione."
 }

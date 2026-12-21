@@ -85,6 +85,7 @@ class _FakePortfolioClient extends PortfolioClient {
     if (failProfile) throw const PortfolioApiException('Offline');
     return pendingProfile?.future ??
         const GhostfolioProfile(
+          isRestrictedView: false,
           id: 'user-id',
           baseCurrency: 'EUR',
           performanceCalculationType: 'ROAI',
@@ -212,7 +213,7 @@ void main() {
         expect(store.clears, 1);
         store.clearFinished.complete();
         portfolio.pendingProfile?.complete(
-          const GhostfolioProfile(id: 'user-id', baseCurrency: 'EUR'),
+          const GhostfolioProfile(isRestrictedView: false, id: 'user-id', baseCurrency: 'EUR'),
         );
         await tester.pumpAndSettle();
         expect(find.byType(ConnectionPage), findsOneWidget);

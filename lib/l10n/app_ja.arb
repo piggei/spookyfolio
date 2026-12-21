@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "このサーバーはDaily NAVグラフに対応していません。",
   "pnlChartGap": "欠損した日次データはゼロではありません。最初の欠損日以降の累積損益は利用できません。",
   "pnlChartDaily": "日次損益",
-  "pnlChartCumulative": "累積損益"
+  "pnlChartCumulative": "累積損益",
+  "settingsDisplay": "表示",
+  "settingsZenMode": "Zen モード",
+  "settingsZenHint": "アプリで簡易表示を有効にする",
+  "settingsFollowServer": "Ghostfolio の設定に従う",
+  "settingsAlwaysEnabled": "アプリで常に有効",
+  "settingsDisplaySaveFailed": "表示設定を保存できませんでした。",
+  "settingsPresentationMode": "プレゼンテーションモード",
+  "settingsPresentationHint": "アプリで個人の金融金額を非表示にする",
+  "pnlPresentationUnavailable": "プレゼンテーションモードでは損益を表示できません。"
 }

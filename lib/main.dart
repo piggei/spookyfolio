@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'activity_session_lease.dart';
 
 import 'app_theme_controller.dart';
+import 'app_view_preferences.dart';
 
 import 'server_client.dart';
 import 'server_info.dart';
@@ -40,18 +41,21 @@ class SpookyfolioApp extends StatefulWidget {
 
 class _SpookyfolioAppState extends State<SpookyfolioApp> {
   final _theme = AppThemeController();
+  final _viewPreferences = AppViewPreferences();
   final _locale = AppLocaleController();
 
   @override
   void initState() {
     super.initState();
     _theme.load();
+    _viewPreferences.load();
     _locale.load();
   }
 
   @override
   void dispose() {
     _theme.dispose();
+    _viewPreferences.dispose();
     _locale.dispose();
     super.dispose();
   }
@@ -86,6 +90,7 @@ class _SpookyfolioAppState extends State<SpookyfolioApp> {
           inspect: widget.inspect ?? ServerClient().inspect,
           themeMode: _theme.mode,
           onThemeChanged: _theme.setMode,
+          viewPreferences: _viewPreferences,
         ),
       ),
     ),
@@ -368,6 +373,7 @@ class SessionGate extends StatefulWidget {
     this.portfolioClient,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
+    this.viewPreferences,
   });
 
   final ServerInspector inspect;
@@ -376,6 +382,7 @@ class SessionGate extends StatefulWidget {
   final PortfolioClient? portfolioClient;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
+  final AppViewPreferences? viewPreferences;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -492,6 +499,7 @@ class _SessionGateState extends State<SessionGate> {
           onSignOut: _logout,
           themeMode: widget.themeMode,
           onThemeChanged: widget.onThemeChanged,
+          viewPreferences: widget.viewPreferences,
         ),
       );
     }

@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "Dieser Server unterstützt keine Daily-NAV-Diagramme.",
   "pnlChartGap": "Fehlende Tageswerte sind nicht null. Ab dem ersten fehlenden Tag ist der kumulierte Gewinn oder Verlust nicht verfügbar.",
   "pnlChartDaily": "Täglicher PnL",
-  "pnlChartCumulative": "Kumulierter PnL"
+  "pnlChartCumulative": "Kumulierter PnL",
+  "settingsDisplay": "Anzeige",
+  "settingsZenMode": "Zen-Modus",
+  "settingsZenHint": "Vereinfachte Ansicht in der App aktivieren",
+  "settingsFollowServer": "Ghostfolio folgen",
+  "settingsAlwaysEnabled": "In der App immer aktiv",
+  "settingsDisplaySaveFailed": "Anzeigeeinstellung konnte nicht gespeichert werden.",
+  "settingsPresentationMode": "Präsentationsmodus",
+  "settingsPresentationHint": "Persönliche Finanzbeträge in der App ausblenden",
+  "pnlPresentationUnavailable": "GuV ist im Präsentationsmodus nicht verfügbar."
 }

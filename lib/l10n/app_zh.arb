@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "此服务器不支持 Daily NAV 图表。",
   "pnlChartGap": "缺失的每日数据不等于零。从首个缺失日期起，累计盈亏不可用。",
   "pnlChartDaily": "每日盈亏",
-  "pnlChartCumulative": "累计盈亏"
+  "pnlChartCumulative": "累计盈亏",
+  "settingsDisplay": "显示",
+  "settingsZenMode": "Zen 模式",
+  "settingsZenHint": "在应用中启用简化视图",
+  "settingsFollowServer": "遵循 Ghostfolio 设置",
+  "settingsAlwaysEnabled": "在应用中始终启用",
+  "settingsDisplaySaveFailed": "无法保存显示偏好设置。",
+  "settingsPresentationMode": "演示模式",
+  "settingsPresentationHint": "在应用中隐藏个人财务金额",
+  "pnlPresentationUnavailable": "演示模式下无法查看盈亏。"
 }

@@ -1,3 +1,4 @@
+import 'app_view_preferences.dart';
 import 'localized_portfolio_failure.dart';
 import 'activity_data_changes.dart';
 import 'display_format.dart';
@@ -43,6 +44,7 @@ class MobileShell extends StatefulWidget {
     this.balanceService,
     this.themeMode = ThemeMode.dark,
     this.onThemeChanged,
+    this.viewPreferences,
   });
 
   final String serverUrl;
@@ -57,6 +59,7 @@ class MobileShell extends StatefulWidget {
   final BalanceManagementService? balanceService;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode)? onThemeChanged;
+  final AppViewPreferences? viewPreferences;
 
   @override
   State<MobileShell> createState() => _MobileShellState();
@@ -105,17 +108,26 @@ class _MobileShellState extends State<MobileShell>
   void initState() {
     super.initState();
     _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+    _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
+    _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
+    widget.viewPreferences?.addListener(_onViewPreferencesChanged);
     _refresh();
   }
 
   @override
   void didUpdateWidget(covariant MobileShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewPreferences, widget.viewPreferences)) {
+      oldWidget.viewPreferences?.removeListener(_onViewPreferencesChanged);
+      widget.viewPreferences?.addListener(_onViewPreferencesChanged);
+    }
     if (widget.jwt != oldWidget.jwt ||
         widget.serverUrl != oldWidget.serverUrl ||
         widget.isGhostfolioNg != oldWidget.isGhostfolioNg ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+      _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
+      _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
       _goalsRequested = false;
       _goalsData = null;
       _gestureGoals = null;
@@ -142,11 +154,82 @@ class _MobileShellState extends State<MobileShell>
         _menuController.close();
         // Detail routes and account sheets also belong to the old session.
         if (shellRoute != null && shellRoute.isActive) {
-          Navigator.of(context).popUntil((route) => route == shellRoute);
+          shellRoute.navigator?.popUntil((route) => route == shellRoute);
         }
       });
       _refresh();
+    } else if (!identical(oldWidget.viewPreferences, widget.viewPreferences)) {
+      _onViewPreferencesChanged();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.viewPreferences?.removeListener(_onViewPreferencesChanged);
+    super.dispose();
+  }
+
+  bool _localPresentation = false;
+
+  void _onViewPreferencesChanged() {
+    if (!mounted) return;
+    final serverZen = (_authorizationProfile ?? _financialProfile)?.isZenView ?? false;
+    final zen = widget.viewPreferences?.zenEnabled(serverZen) ?? serverZen;
+    final presentation = widget.viewPreferences?.forcePresentation ?? false;
+    final presentationChanged = _localPresentation != presentation;
+    if (_navigation.zen == zen && !presentationChanged) return;
+    setState(() {
+      _localPresentation = presentation;
+      if (presentationChanged) {
+        _authorizationRevision++;
+        _financialRevision++;
+        _pnlRevision++;
+        _goalsRevision++;
+        _accountsRevision++;
+        _goalsRequested = false;
+        _goalsData = null;
+        _gestureGoals = null;
+        _goalsAccountId = null;
+        _allocationsRequested = false;
+        _allocationsData = null;
+        _gestureAllocations = null;
+        _accountsRequested = false;
+        _accountsFuture = null;
+        _navigation.selectSection(_Section.settings);
+        _navigation.selectSubsection(_Section.dashboard, 0);
+        _navigation.selectSubsection(_Section.portfolio, 0);
+      }
+      _applyZen(zen);
+      _lastSnapshot = null;
+      _gestureSnapshot = null;
+      _refresh();
+    });
+    if (presentationChanged) {
+      final session = _sessionRevision;
+      final revision = _authorizationRevision;
+      final shellRoute = ModalRoute.of(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_currentSession(session) || revision != _authorizationRevision) return;
+        _menuController.close();
+        if (shellRoute != null && shellRoute.isActive) {
+          shellRoute.navigator?.popUntil((route) => route == shellRoute);
+        }
+      });
+    }
+  }
+
+  void _applyZen(bool zen) {
+    if (_navigation.zen == zen) return;
+    _navigation.updateZen(zen);
+    _pnlRevision++;
+    _goalsRevision++;
+    _goalsRequested = false;
+    _goalsData = null;
+    _gestureGoals = null;
+    _goalsAccountId = null;
+    _allocationsRequested = false;
+    _allocationsData = null;
+    _gestureAllocations = null;
   }
 
   @override
@@ -166,6 +249,8 @@ class _MobileShellState extends State<MobileShell>
   }) {
     final previous = _financialProfile;
     _financialProfile = profile;
+    _applyMobileVisibility(profile);
+    _applyZen(widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView);
     if (previous == null) return;
 
     final financialChanged = !sameFinancialContext(previous, profile);
@@ -188,6 +273,21 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
+  void _applyMobileVisibility(GhostfolioProfile profile) {
+    if (!widget.isGhostfolioNg) return;
+    if (_navigation.showPnl && !profile.showPnl) {
+      _pnlRevision++;
+    }
+    if (_navigation.showTargets && !profile.showTargets) {
+      _goalsRevision++;
+      _goalsRequested = false;
+      _goalsData = null;
+      _gestureGoals = null;
+      _goalsAccountId = null;
+    }
+    _navigation.updateVisibility(profile);
+  }
+
   // An observed authorization change is a cache boundary, even if the
   // request that discovered it subsequently fails.
   void _observeAuthorization(
@@ -197,6 +297,12 @@ class _MobileShellState extends State<MobileShell>
   ) {
     _verifyRead(session, financial);
     final previous = _authorizationProfile;
+    if ((previous == null || previous.id == profile.id) &&
+        widget.isGhostfolioNg &&
+        (_navigation.showPnl != profile.showPnl ||
+            _navigation.showTargets != profile.showTargets)) {
+      setState(() => _applyMobileVisibility(profile));
+    }
     if (previous == null) {
       _authorizationProfile = profile;
       return;
@@ -274,7 +380,7 @@ class _MobileShellState extends State<MobileShell>
       }
       _menuController.close();
       if (shellRoute != null && shellRoute.isActive) {
-        Navigator.of(context).popUntil((route) => route == shellRoute);
+        shellRoute.navigator?.popUntil((route) => route == shellRoute);
       }
     });
     _verifyRead(session, financial);
@@ -304,7 +410,7 @@ class _MobileShellState extends State<MobileShell>
     final serverUrl = widget.serverUrl;
     final jwt = widget.jwt;
     final accountId = _accountId;
-    final range = _range;
+    final requestedRange = _range;
     final sessionRevision = _sessionRevision;
     final financialRevision = _financialRevision;
     final snapshotRevision = _snapshotRevision;
@@ -329,6 +435,7 @@ class _MobileShellState extends State<MobileShell>
         return api.getProfile(serverUrl: serverUrl, jwt: jwt);
       },
       readData: (profile) async {
+        final range = (widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView) ? 'max' : requestedRange;
         // A context retry must use fresh details, not the previous attempt's
         // reusable allocation snapshot.
         final cached = reusableDetails;
@@ -375,7 +482,7 @@ class _MobileShellState extends State<MobileShell>
           historyIssue = PortfolioDisplayFailure.from(error);
         }
 
-        return (details: details, history: history, historyIssue: historyIssue);
+        return (details: details, history: history, historyIssue: historyIssue, range: range);
       },
     );
 
@@ -387,7 +494,7 @@ class _MobileShellState extends State<MobileShell>
       read.data.historyIssue,
       accountId: accountId,
       sessionRevision: sessionRevision,
-      range: range,
+      range: read.data.range,
     );
   }
 
@@ -454,7 +561,7 @@ class _MobileShellState extends State<MobileShell>
     final session = _sessionRevision;
     final snapshotRevision = _snapshotRevision;
     final financialRevision = _financialRevision;
-    final range = _range;
+    final range = _navigation.zen ? 'max' : _range;
     final accountId = _accountId;
     final api = widget.client ?? PortfolioClient();
     final serverUrl = widget.serverUrl;
@@ -566,7 +673,8 @@ class _MobileShellState extends State<MobileShell>
       if (!_currentSession(session) ||
           revision != _goalsRevision ||
           financial != _financialRevision ||
-          !widget.isGhostfolioNg) {
+          !widget.isGhostfolioNg ||
+          !_navigation.showTargets || _navigation.zen) {
         throw const PortfolioApiException('Goals read superseded');
       }
     }
@@ -606,20 +714,20 @@ class _MobileShellState extends State<MobileShell>
   }
 
   void _invalidateGoals() {
-    if (!widget.isGhostfolioNg || !_goalsRequested) return;
+    if (!widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets || !_goalsRequested) return;
     _gestureGoals = null;
     _requestGoals();
   }
 
   void _refreshGoals() {
-    if (!mounted || !widget.isGhostfolioNg) return;
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets) return;
     setState(() {
       _requestGoals();
     });
   }
 
   void _changeGoalsAccount(String? accountId) {
-    if (!mounted || !widget.isGhostfolioNg || accountId == _goalsAccountId) {
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets || accountId == _goalsAccountId) {
       return;
     }
 
@@ -631,7 +739,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<void> _refreshGoalsFromGesture() async {
-    if (!mounted || !widget.isGhostfolioNg) return;
+    if (!mounted || !widget.isGhostfolioNg || _navigation.zen || !_navigation.showTargets) return;
 
     if (_gestureGoals != null && identical(_gestureGoals, _goalsData)) {
       try {
@@ -716,7 +824,7 @@ class _MobileShellState extends State<MobileShell>
 
     void ensureCurrent() {
       _verifyRead(session, financial);
-      if (revision != _pnlRevision || !widget.isGhostfolioNg) {
+      if (revision != _pnlRevision || !widget.isGhostfolioNg || !_navigation.showPnl || _navigation.zen) {
         throw const PortfolioApiException(
           'PnL read superseded',
           kind: PortfolioFailureKind.readSuperseded,
@@ -744,6 +852,9 @@ class _MobileShellState extends State<MobileShell>
       },
       readData: (profile) {
         ensureCurrent();
+        if (_presentationEnabled(profile)) {
+          throw const PortfolioApiException('PnL read superseded', kind: PortfolioFailureKind.readSuperseded);
+        }
         return readData(service, profile, serverUrl, jwt);
       },
       retryDelays: _contextRetryDelays,
@@ -782,7 +893,7 @@ class _MobileShellState extends State<MobileShell>
   );
 
   void _changeRange(String range) {
-    if (range == _range) return;
+    if (_navigation.zen || range == _range) return;
     setState(() {
       _range = range;
       _refresh();
@@ -830,7 +941,7 @@ class _MobileShellState extends State<MobileShell>
                 _lastSnapshot = snapshot.requireData;
               }
 
-              final displayData = snapshot.hasData
+              final displayData = !loading && snapshot.hasData
                   ? snapshot.requireData
                   : _lastSnapshot;
 
@@ -919,7 +1030,7 @@ class _MobileShellState extends State<MobileShell>
                         children: [
                           for (final section in _Section.values)
                             _SectionPages(
-                              key: ValueKey(section),
+                              key: ValueKey((section, _navigation.destinationsFor(section).length, section == _Section.dashboard && _navigation.showPnl, _navigation.zen)),
                               section: section,
                               destinations: _navigation.destinationsFor(
                                 section,
@@ -942,6 +1053,7 @@ class _MobileShellState extends State<MobileShell>
                                     _investedEarned(data!),
                                   _Destination.allocations =>
                                     AllocationsPage.verified(
+                                      presentation: _presentationEnabled(data!.profile),
                                       verifiedFuture: _allocationsData!,
                                       parentHasError: snapshot.hasError,
                                       accountName: _accountName,
@@ -954,7 +1066,9 @@ class _MobileShellState extends State<MobileShell>
                                         _allocationsData,
                                       ),
                                     ),
-                                  _Destination.pnl => PortfolioPnlPage(
+                                  _Destination.pnl => _presentationEnabled(data!.profile)
+                                    ? Center(child: Text(AppLocalizations.of(context)!.pnlPresentationUnavailable))
+                                    : PortfolioPnlPage(
                                     revision: _pnlRevision,
                                     active:
                                         _navigation.destination ==
@@ -964,6 +1078,7 @@ class _MobileShellState extends State<MobileShell>
                                     loadPercentages: _loadPnlPercentages,
                                   ),
                                   _Destination.goals => PortfolioTargetsPage(
+                                    presentation: _presentationEnabled(data!.profile),
                                     future: _goalsData!,
                                     contextRevision:
                                         '$_sessionRevision:${_goalsAccountId ?? 'all'}',
@@ -977,10 +1092,11 @@ class _MobileShellState extends State<MobileShell>
                                   ),
                                   _Destination.holdings => _holdings(data!),
                                   _Destination.accounts => AccountsPage(
+                                    presentation: _presentationEnabled(data!.profile),
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     baseCurrency:
-                                        data!.profile.baseCurrency ?? '',
+                                        data.profile.baseCurrency ?? '',
                                     client: widget.client,
                                     embedded: true,
                                     profile: data.profile,
@@ -995,10 +1111,11 @@ class _MobileShellState extends State<MobileShell>
                                     isGhostfolioNg: widget.isGhostfolioNg,
                                   ),
                                   _Destination.activity => ActivityFeed(
+                                    presentation: _presentationEnabled(data!.profile),
                                     key: _activityKey,
                                     enableAssetFilter: true,
                                     baseCurrency:
-                                        data!.profile.baseCurrency ?? '',
+                                        data.profile.baseCurrency ?? '',
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     client: widget.client,
@@ -1247,7 +1364,12 @@ class _MobileShellState extends State<MobileShell>
     });
   }
 
+  bool _presentationEnabled(GhostfolioProfile profile) =>
+      widget.viewPreferences?.presentationEnabled(profile.isRestrictedView) ??
+      profile.isRestrictedView;
+
   Widget _overview(_Snapshot data) {
+    final presentation = _presentationEnabled(data.profile);
     final history = data.history;
     final currency = data.profile.baseCurrency ?? '';
     final value = history?.portfolioValue;
@@ -1276,7 +1398,7 @@ class _MobileShellState extends State<MobileShell>
         Text(AppLocalizations.of(context)!.portfolioValue),
         const SizedBox(height: 4),
         Text(
-          _money(context, value, currency),
+          presentation ? '••••••' : _money(context, value, currency),
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 5),
@@ -1285,7 +1407,7 @@ class _MobileShellState extends State<MobileShell>
           style: TextStyle(color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 18),
-        _rangeSelector(),
+        if (!_navigation.zen) _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
           Text(
@@ -1305,7 +1427,7 @@ class _MobileShellState extends State<MobileShell>
           InteractiveReturnChart(
             points: history!.points,
             contextRevision:
-                '$_sessionRevision:${_accountId ?? 'all'}:$_range:$_snapshotRevision',
+                '$_sessionRevision:${_accountId ?? 'all'}:${data.range}:$_snapshotRevision',
           ),
         const SizedBox(height: 22),
         Text(
@@ -1322,7 +1444,7 @@ class _MobileShellState extends State<MobileShell>
               children: [
                 _tile(
                   AppLocalizations.of(context)!.portfolioChangeFx,
-                  _money(context, delta, currency),
+                  presentation ? '••••••' : _money(context, delta, currency),
                   width,
                 ),
                 _tile(
@@ -1333,13 +1455,13 @@ class _MobileShellState extends State<MobileShell>
                 if (data.details.investedValue != null)
                   _tile(
                     AppLocalizations.of(context)!.portfolioInvested,
-                    _money(context, data.details.investedValue, currency),
+                    presentation ? '••••••' : _money(context, data.details.investedValue, currency),
                     width,
                   ),
                 if (data.details.cash != null)
                   _tile(
                     AppLocalizations.of(context)!.portfolioCash,
-                    _money(context, data.details.cash, currency),
+                    presentation ? '••••••' : _money(context, data.details.cash, currency),
                     width,
                   ),
               ],
@@ -1404,7 +1526,7 @@ class _MobileShellState extends State<MobileShell>
             AppLocalizations.of(context)!.portfolioAccountLabel(_accountName!),
           ),
         const SizedBox(height: 12),
-        _rangeSelector(),
+        if (!_navigation.zen) _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
           Text(
@@ -1413,13 +1535,18 @@ class _MobileShellState extends State<MobileShell>
               history: true,
             ),
           )
+        else if (_presentationEnabled(data.profile))
+          const SizedBox(
+            height: 180,
+            child: Center(child: Text('••••••')),
+          )
         else if (data.history == null)
           Text(AppLocalizations.of(context)!.chartNoMonetaryHistory)
         else
           InteractiveInvestedEarnedChart(
             history: data.history!,
             baseCurrency: data.profile.baseCurrency,
-            contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:$_range',
+            contextRevision: '$_sessionRevision:${_accountId ?? 'all'}:${data.range}',
           ),
       ],
     ),
@@ -1474,6 +1601,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Widget _holdings(_Snapshot data) => HoldingsPage(
+    presentation: _presentationEnabled(data.profile),
     holdings: data.details.holdings,
     financialProfile: data.profile,
     baseCurrency: data.profile.baseCurrency ?? '',
@@ -1534,6 +1662,60 @@ class _MobileShellState extends State<MobileShell>
         ],
       ),
       const LocalePreferences(),
+      if (widget.viewPreferences != null)
+        ListenableBuilder(
+          listenable: widget.viewPreferences!,
+          builder: (context, _) {
+            final l10n = AppLocalizations.of(context)!;
+            final preferences = widget.viewPreferences!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Divider(),
+                Text(
+                  l10n.settingsDisplay,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-presentation-mode'),
+                  title: Text(l10n.settingsPresentationMode),
+                  subtitle: Text(
+                    '${l10n.settingsPresentationHint}\n${preferences.forcePresentation ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                  ),
+                  value: preferences.forcePresentation,
+                  onChanged: (value) async {
+                    try {
+                      await preferences.setPresentation(value);
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
+                      );
+                    }
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-zen-mode'),
+                  title: Text(l10n.settingsZenMode),
+                  subtitle: Text(
+                    '${l10n.settingsZenHint}\n${preferences.forceZen ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                  ),
+                  value: preferences.forceZen,
+                  onChanged: (value) async {
+                    try {
+                      await preferences.setZen(value);
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
+                      );
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        ),
       const Divider(),
       ListTile(
         title: Text(AppLocalizations.of(context)!.settingsServer),
@@ -1661,15 +1843,37 @@ class _ShellNavigation {
   _ShellNavigation({required this.isGhostfolioNg});
 
   final bool isGhostfolioNg;
+  bool showPnl = true;
+  bool showTargets = true;
+  bool zen = false;
+
+  void updateZen(bool enabled) {
+    if (zen == enabled) return;
+    zen = enabled;
+    _indices[_Section.dashboard] = 0;
+    _indices[_Section.portfolio] = 0;
+  }
+
+  void updateVisibility(GhostfolioProfile profile) {
+    final selected = destinationsFor(_Section.dashboard)[indexFor(_Section.dashboard)];
+    showPnl = profile.showPnl;
+    showTargets = profile.showTargets;
+    final index = destinationsFor(_Section.dashboard).indexOf(selected);
+    _indices[_Section.dashboard] = index < 0 ? 0 : index;
+  }
 
   List<_Destination> destinationsFor(_Section section) =>
-      isGhostfolioNg && section == _Section.dashboard
-      ? const [
+      zen && section == _Section.dashboard
+      ? const [_Destination.overview]
+      : zen && section == _Section.portfolio
+      ? const [_Destination.holdings]
+      : isGhostfolioNg && section == _Section.dashboard
+      ? [
           _Destination.overview,
           _Destination.investedEarned,
-          _Destination.pnl,
+          if (showPnl) _Destination.pnl,
           _Destination.allocations,
-          _Destination.goals,
+          if (showTargets) _Destination.goals,
         ]
       : section.destinations;
 

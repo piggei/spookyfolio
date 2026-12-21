@@ -22,6 +22,7 @@ class AllocationsPage extends StatelessWidget {
     this.onRefresh,
     this.refreshingFromGesture = false,
     this.parentHasError = false,
+    this.presentation = false,
   }) : verifiedFuture = null;
 
   const AllocationsPage.verified({
@@ -33,6 +34,7 @@ class AllocationsPage extends StatelessWidget {
     this.onRefresh,
     this.refreshingFromGesture = false,
     this.parentHasError = false,
+    this.presentation = false,
   }) : future = null,
        baseCurrency = null;
 
@@ -45,6 +47,7 @@ class AllocationsPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final bool refreshingFromGesture;
   final bool parentHasError;
+  final bool presentation;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Object>(
@@ -94,6 +97,7 @@ class AllocationsPage extends StatelessWidget {
 
       return AllocationsContent(
         snapshot: verified?.data ?? result as PortfolioSnapshot,
+        presentation: presentation || verified?.profile.isRestrictedView == true,
         baseCurrency: verified != null ? verified.baseCurrency : baseCurrency,
         accountName: accountName,
         onRefresh: onRefresh,
@@ -109,8 +113,10 @@ class AllocationsContent extends StatefulWidget {
     required this.baseCurrency,
     this.accountName,
     this.onRefresh,
+    this.presentation = false,
   });
   final PortfolioSnapshot snapshot;
+  final bool presentation;
   final String? baseCurrency;
   final String? accountName;
   final Future<void> Function()? onRefresh;
@@ -131,7 +137,8 @@ class _AllocationsContentState extends State<AllocationsContent> {
   void didUpdateWidget(covariant AllocationsContent oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.snapshot, widget.snapshot) ||
-        oldWidget.baseCurrency != widget.baseCurrency) {
+        oldWidget.baseCurrency != widget.baseCurrency ||
+        oldWidget.presentation != widget.presentation) {
       _prepare();
     }
   }
@@ -185,7 +192,7 @@ class _AllocationsContentState extends State<AllocationsContent> {
               (market) => market.valueInPercentage != null,
             ) ??
             false);
-    final unit = !hasMoney && hasFractions
+    final unit = widget.presentation || (!hasMoney && hasFractions)
         ? AllocationUnit.fraction
         : AllocationUnit.baseCurrency;
     _data = PortfolioAllocations.fromSnapshot(

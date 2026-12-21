@@ -971,5 +971,14 @@
   "pnlChartUnsupported": "Bu sunucu Daily NAV grafiklerini desteklemiyor.",
   "pnlChartGap": "Eksik günlük değerler sıfır değildir. İlk eksik günden itibaren birikimli kâr ve zarar hesaplanamaz.",
   "pnlChartDaily": "Günlük PnL",
-  "pnlChartCumulative": "Birikimli PnL"
+  "pnlChartCumulative": "Birikimli PnL",
+  "settingsDisplay": "Görünüm",
+  "settingsZenMode": "Zen modu",
+  "settingsZenHint": "Uygulamada basitleştirilmiş görünümü etkinleştir",
+  "settingsFollowServer": "Ghostfolio ayarlarını izle",
+  "settingsAlwaysEnabled": "Uygulamada her zaman etkin",
+  "settingsDisplaySaveFailed": "Görünüm tercihi kaydedilemedi.",
+  "settingsPresentationMode": "Sunum modu",
+  "settingsPresentationHint": "Uygulamada kişisel finansal tutarları gizle",
+  "pnlPresentationUnavailable": "Sunum modunda kâr ve zarar kullanılamaz."
 }

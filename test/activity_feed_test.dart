@@ -10,6 +10,7 @@ class FakeActivitiesClient extends PortfolioClient {
   int profileReads = 0;
 
   GhostfolioProfile currentProfile = const GhostfolioProfile(
+    isRestrictedView: false,
     id: 'user-id',
     baseCurrency: 'EUR',
   );
@@ -168,7 +169,7 @@ void main() {
     expect(client.profileReads, 0);
 
     await mount(denied);
-    expect(find.byKey(const ValueKey('add-activity')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-activity')), findsNothing);
     expect(client.profileReads, 0);
 
     await mount(allowed);

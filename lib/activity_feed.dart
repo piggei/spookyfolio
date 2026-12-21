@@ -26,6 +26,7 @@ class ActivityFeed extends StatefulWidget {
     required this.jwt,
     required this.active,
     this.enableAssetFilter = false,
+    this.presentation = false,
     this.baseCurrency = '',
     this.accountId,
     this.portfolioHoldings = const [],
@@ -40,6 +41,7 @@ class ActivityFeed extends StatefulWidget {
   final String jwt;
   final bool active;
   final bool enableAssetFilter;
+  final bool presentation;
   final String baseCurrency;
   final String? accountId;
   final List<PortfolioHolding> portfolioHoldings;
@@ -62,6 +64,9 @@ class ActivityFeedState extends State<ActivityFeed>
   int _offset = 0;
   bool _started = false;
   bool _openingEditor = false;
+
+  bool get _restricted =>
+      widget.presentation || widget.profile?.isRestrictedView == true;
   int _editorGeneration = 0;
   bool _loading = false;
   ActivityDisplayFailure? _error;
@@ -221,7 +226,7 @@ class ActivityFeedState extends State<ActivityFeed>
   }
 
   Future<void> _openDraftEditor() async {
-    if (widget.profile == null || _openingEditor) return;
+    if (_restricted || widget.profile == null || _openingEditor) return;
 
     final originalLease = widget.sessionLease;
     final server = widget.serverUrl, jwt = widget.jwt;
@@ -257,6 +262,8 @@ class ActivityFeedState extends State<ActivityFeed>
       if (generation == _editorGeneration) _openingEditor = false;
     }
     if (!mounted ||
+        _restricted ||
+        profile.isRestrictedView ||
         !current() ||
         originalLease != null && !originalLease.isValid ||
         !identical(originalLease, widget.sessionLease) ||
@@ -386,7 +393,7 @@ class ActivityFeedState extends State<ActivityFeed>
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
-              if (widget.profile != null)
+              if (widget.profile != null && !_restricted)
                 IconButton(
                   key: const ValueKey('add-activity'),
                   tooltip: l10n.activityAdd,
@@ -437,7 +444,28 @@ class ActivityFeedState extends State<ActivityFeed>
           for (final activity in _items)
             ActivityCard(
               activity: activity,
-              onTap: () => _openActivity(activity),
+              presentation: _restricted,
+              onTap: _restricted
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => Scaffold(
+                          appBar: AppBar(
+                            title: Text(localizeActivityType(
+                              AppLocalizations.of(context)!,
+                              activity.type,
+                            )),
+                          ),
+                          body: ListView(
+                            key: const ValueKey('presentation-activity-detail'),
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              ActivityCard(activity: activity, presentation: true),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : () => _openActivity(activity),
             ),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -467,7 +495,14 @@ class ActivityFeedState extends State<ActivityFeed>
 }
 
 class ActivityCard extends StatelessWidget {
-  const ActivityCard({super.key, required this.activity, this.onTap});
+  const ActivityCard({
+    super.key,
+    required this.activity,
+    this.onTap,
+    this.presentation = false,
+  });
+
+  final bool presentation;
 
   final PortfolioActivity activity;
   final VoidCallback? onTap;
@@ -542,13 +577,13 @@ class ActivityCard extends StatelessWidget {
                   children: [
                     if (a.quantity != null)
                       Text(
-                        l10n.activityQuantityValue(format.quantity(a.quantity)),
+                        l10n.activityQuantityValue(presentation ? '••••••' : format.quantity(a.quantity)),
                         key: const ValueKey('activity-card-quantity'),
                       ),
                     if (a.unitPrice != null)
                       Text(
                         l10n.activityUnitPriceValue(
-                          format.price(a.unitPrice, currency),
+                          presentation ? '••••••' : format.price(a.unitPrice, currency),
                         ),
                       ),
                   ],
@@ -557,7 +592,7 @@ class ActivityCard extends StatelessWidget {
               if (a.value != null || financial != null)
                 Text(
                   l10n.activityGrossValueLabel(
-                    format.money(a.value ?? financial?.grossValue, currency),
+                    presentation ? '••••••' : format.money(a.value ?? financial?.grossValue, currency),
                   ),
                   key: const ValueKey('activity-card-gross'),
                   style: normal,
@@ -572,11 +607,11 @@ class ActivityCard extends StatelessWidget {
                   children: [
                     if (a.fee != null && a.fee != 0)
                       Text(
-                        l10n.activityFeeValue(format.money(a.fee, currency)),
+                        l10n.activityFeeValue(presentation ? '••••••' : format.money(a.fee, currency)),
                       ),
                     if (a.tax != null && a.tax != 0)
                       Text(
-                        l10n.activityTaxValue(format.money(a.tax, currency)),
+                        l10n.activityTaxValue(presentation ? '••••••' : format.money(a.tax, currency)),
                       ),
                   ],
                 ),
@@ -586,7 +621,7 @@ class ActivityCard extends StatelessWidget {
                 Text(
                   l10n.activityFinancialAmount(
                     localizeActivityFinancialKind(l10n, financial.kind),
-                    format.money(financial.amount, financial.currency),
+                    presentation ? '••••••' : format.money(financial.amount, financial.currency),
                   ),
                   key: const ValueKey('activity-card-economic'),
                   style: normal,
@@ -599,7 +634,7 @@ class ActivityCard extends StatelessWidget {
                   ),
                   key: const ValueKey('activity-card-economic'),
                 ),
-              if (a.comment != null && a.comment!.trim().isNotEmpty) ...[
+              if (!presentation && a.comment != null && a.comment!.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   l10n.activityNoteValue(a.comment!),
