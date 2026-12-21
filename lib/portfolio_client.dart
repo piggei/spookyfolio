@@ -612,6 +612,27 @@ class PortfolioClient {
     return GhostfolioProfile.fromJson(json);
   }
 
+  Future<void> updateUserSettings({
+    required String serverUrl,
+    required String jwt,
+    required Map<String, Object?> settings,
+  }) async {
+    if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException('Invalid session token');
+    }
+    final uri = ServerClient.infoUri(serverUrl).replace(
+      path: '/api/v1/user/setting',
+      query: '',
+    );
+    final client = _clientFactory();
+    try {
+      await _fetchJson(client, uri, jwt, body: settings, method: 'PUT')
+          .timeout(_timeout);
+    } finally {
+      client.close();
+    }
+  }
+
   Future<Map<String, dynamic>> getEditableAccountJson({
     required String serverUrl,
     required String jwt,
@@ -1088,8 +1109,9 @@ class PortfolioClient {
     Uri uri,
     String jwt, {
     Map<String, Object?>? body,
+    String? method,
   }) async {
-    final request = http.Request(body == null ? 'GET' : 'POST', uri)
+    final request = http.Request(method ?? (body == null ? 'GET' : 'POST'), uri)
       ..followRedirects = false
       ..headers[HttpHeaders.acceptHeader] = 'application/json'
       ..headers[HttpHeaders.authorizationHeader] = 'Bearer $jwt';

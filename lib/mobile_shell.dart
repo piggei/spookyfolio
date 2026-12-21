@@ -147,6 +147,7 @@ class _MobileShellState extends State<MobileShell>
       _financialRevision++;
       _accountsRevision++;
       _sessionRevision++;
+      _savingSharedSettings = false;
       final revision = _sessionRevision;
       final shellRoute = ModalRoute.of(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1659,6 +1660,86 @@ class _MobileShellState extends State<MobileShell>
     onRefresh: _refreshPortfolioFromGesture,
   );
 
+  bool _savingSharedSettings = false;
+
+  Future<void> _saveSharedSettings(Map<String, Object?> settings) async {
+    if (_savingSharedSettings) return;
+    final profile = _financialProfile;
+    if (profile == null || !profile.permissions.contains('updateUserSettings')) {
+      return;
+    }
+    final session = _sessionRevision;
+    final api = widget.client ?? PortfolioClient();
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+    setState(() => _savingSharedSettings = true);
+    try {
+      await api.updateUserSettings(serverUrl: server, jwt: jwt, settings: settings);
+      if (!_currentSession(session)) return;
+      final updated = await api.getProfile(serverUrl: server, jwt: jwt);
+      if (!_currentSession(session) || updated.id != profile.id) return;
+      setState(() {
+        _acceptFinancialContext(updated, source: 'settings');
+        _refresh();
+      });
+    } catch (_) {
+      if (!_currentSession(session)) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.settingsDisplaySaveFailed)),
+      );
+      setState(_refresh);
+    } finally {
+      if (_currentSession(session)) {
+        setState(() => _savingSharedSettings = false);
+      }
+    }
+  }
+
+  Widget _sharedSettings() {
+    final profile = _financialProfile;
+    final l10n = AppLocalizations.of(context)!;
+    final methods = ['ROI', 'ROAI', if (widget.isGhostfolioNg) ...['TWR', 'MWR']];
+    final writable = !_savingSharedSettings &&
+        (profile?.permissions.contains('updateUserSettings') ?? false);
+    return Column(
+      children: [
+        if (widget.isGhostfolioNg && profile != null) ...[
+          SwitchListTile(
+            key: const ValueKey('settings-show-pnl'),
+            title: Text(l10n.navigationPnl),
+            value: profile.showPnl,
+            onChanged: writable ? (value) => _saveSharedSettings({'spookyfolio': {'showPnl': value}}) : null,
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-show-targets'),
+            title: Text(l10n.navigationGoals),
+            value: profile.showTargets,
+            onChanged: writable ? (value) => _saveSharedSettings({'spookyfolio': {'showTargets': value}}) : null,
+          ),
+        ],
+        ListTile(
+          title: Text(l10n.settingsPerformance),
+          subtitle: DropdownButton<String>(
+            key: const ValueKey('settings-performance-method'),
+            isExpanded: true,
+            value: methods.contains(profile?.performanceCalculationType)
+                ? profile!.performanceCalculationType : null,
+            hint: Text(l10n.commonNotSpecified),
+            items: [
+              for (final method in methods)
+                DropdownMenuItem(value: method, child: Text(method)),
+            ],
+            onChanged: writable ? (value) async {
+              if (value != null && value != profile?.performanceCalculationType) {
+                await _saveSharedSettings({'performanceCalculationType': value});
+              }
+            } : null,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _settings(_Snapshot? data) => ListView(
     key: const ValueKey('settings-page'),
     padding: const EdgeInsets.all(20),
@@ -1772,13 +1853,7 @@ class _MobileShellState extends State<MobileShell>
               AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
-      ListTile(
-        title: Text(AppLocalizations.of(context)!.settingsPerformance),
-        subtitle: Text(
-          data?.profile.performanceCalculationType ??
-              AppLocalizations.of(context)!.commonNotSpecified,
-        ),
-      ),
+      _sharedSettings(),
       const Divider(),
       const SizedBox(height: 12),
       OutlinedButton.icon(
