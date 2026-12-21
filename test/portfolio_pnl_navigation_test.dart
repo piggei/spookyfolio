@@ -15,6 +15,8 @@ import 'package:spookyfolio/portfolio_pnl_page.dart';
 class PnlApi {
   final requests = <http.Request>[];
   bool zen = false;
+  bool showPnl = true;
+  bool showTargets = true;
   bool oldServer = false;
   int? dailyError;
   bool sparseHistory = false;
@@ -42,6 +44,7 @@ class PnlApi {
             'id': request.headers['authorization'],
             'scopes': ['portfolio:read:values', 'account:read'],
             'settings': {
+              'spookyfolio': {'showPnl': showPnl, 'showTargets': showTargets},
               'baseCurrency': 'EUR',
               'performanceCalculationType': 'ROAI',
               'isRestrictedView': restricted,
@@ -161,6 +164,50 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('NG visibility preferences survive switching editions', (
+    tester,
+  ) async {
+    final api = PnlApi()..showPnl = false;
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(api.dailyRequests, isEmpty);
+    expect(api.percentages, isEmpty);
+
+    await tester.pumpWidget(app(api, ng: false, jwt: 'standard'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all four NG tab visibility combinations are supported', (
+    tester,
+  ) async {
+    for (final pnl in [true, false]) {
+      for (final targets in [true, false]) {
+        final api = PnlApi()
+          ..showPnl = pnl
+          ..showTargets = targets;
+        await tester.pumpWidget(app(api, jwt: '$pnl-$targets'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('destination-pnl')),
+            pnl ? findsOneWidget : findsNothing);
+        expect(find.byKey(const ValueKey('destination-goals')),
+            targets ? findsOneWidget : findsNothing);
+        expect(find.byKey(const ValueKey('destination-overview')), findsOneWidget);
+        expect(api.dailyRequests, isEmpty);
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
+
   testWidgets(
     'PnL is NG-only, lazy, unfiltered and independent of Dashboard range',
     (tester) async {
