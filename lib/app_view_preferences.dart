@@ -73,7 +73,6 @@ class AppViewPreferences extends ChangeNotifier {
   Future<void> setPresentationChoice(DisplayPreference value) => _serialize(() async {
     if (value == _presentation) return;
     await _preferences.setString('$presentationKey.choice', value.name);
-    await _preferences.setBool(presentationKey, value == DisplayPreference.enabled);
     if (_disposed) return;
     _presentation = value;
     notifyListeners();
@@ -82,7 +81,6 @@ class AppViewPreferences extends ChangeNotifier {
   Future<void> setZenChoice(DisplayPreference value) => _serialize(() async {
     if (value == _zen) return;
     await _preferences.setString('$zenKey.choice', value.name);
-    await _preferences.setBool(zenKey, value == DisplayPreference.enabled);
     if (_disposed) return;
     _zen = value;
     notifyListeners();

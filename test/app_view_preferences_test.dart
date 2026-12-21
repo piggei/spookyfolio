@@ -76,8 +76,29 @@ void main() {
       expect(controller.forceZen, isFalse);
       expect(controller.forcePresentation, isTrue);
       final storage = SharedPreferencesAsync();
-      expect(await storage.getBool(AppViewPreferences.zenKey), isFalse);
-      expect(await storage.getBool(AppViewPreferences.presentationKey), isTrue);
+      expect(await storage.getString('${AppViewPreferences.zenKey}.choice'), 'followServer');
+      expect(await storage.getString('${AppViewPreferences.presentationKey}.choice'), 'enabled');
     },
   );
+  test('legacy booleans migrate and explicit disabled persists', () async {
+    final storage = SharedPreferencesAsync();
+    await storage.setBool(AppViewPreferences.presentationKey, true);
+    await storage.setBool(AppViewPreferences.zenKey, false);
+    final controller = AppViewPreferences();
+    addTearDown(controller.dispose);
+    await controller.load();
+    expect(controller.presentationChoice, DisplayPreference.enabled);
+    expect(controller.zenChoice, DisplayPreference.followServer);
+    await controller.setPresentationChoice(DisplayPreference.disabled);
+    await controller.setZenChoice(DisplayPreference.disabled);
+    final restored = AppViewPreferences();
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect(restored.presentationChoice, DisplayPreference.disabled);
+    expect(restored.zenChoice, DisplayPreference.disabled);
+    expect(restored.presentationEnabled(false), isFalse);
+    expect(restored.presentationEnabled(true), isTrue);
+    expect(restored.zenEnabled(true), isFalse);
+  });
+
 }
