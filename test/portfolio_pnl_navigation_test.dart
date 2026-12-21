@@ -68,6 +68,10 @@ class PnlApi {
           });
         case '/api/v2/portfolio/performance':
           return response({
+            'performance': {
+              'currentValueInBaseCurrency': 987654.32,
+              'netPerformancePercentageWithCurrencyEffect': .01,
+            },
             'chart': [
               for (var index = historyDays; index >= 0; index--)
                 if (!sparseHistory || index != 1)
@@ -173,6 +177,36 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('presentation masks a known overview amount and restores it', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences, locale: const Locale('en')));
+    await tester.pumpAndSettle();
+    final amount = find.text('987,654.32 EUR', skipOffstage: false);
+    expect(amount, findsOneWidget);
+
+    await preferences.setPresentation(true);
+    await tester.pumpAndSettle();
+    expect(amount, findsNothing);
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-dashboard');
+    expect(amount, findsNothing);
+    expect(find.text('••••••'), findsWidgets);
+
+    await preferences.setPresentation(false);
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-dashboard');
+    expect(amount, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('local Zen restores the previous range and NG preferences', (
     tester,
   ) async {
