@@ -1317,7 +1317,12 @@ class _MobileShellState extends State<MobileShell>
     });
   }
 
+  bool _presentationEnabled(GhostfolioProfile profile) =>
+      widget.viewPreferences?.presentationEnabled(profile.isRestrictedView) ??
+      profile.isRestrictedView;
+
   Widget _overview(_Snapshot data) {
+    final presentation = _presentationEnabled(data.profile);
     final history = data.history;
     final currency = data.profile.baseCurrency ?? '';
     final value = history?.portfolioValue;
@@ -1346,7 +1351,7 @@ class _MobileShellState extends State<MobileShell>
         Text(AppLocalizations.of(context)!.portfolioValue),
         const SizedBox(height: 4),
         Text(
-          _money(context, value, currency),
+          presentation ? '••••••' : _money(context, value, currency),
           style: Theme.of(context).textTheme.headlineLarge,
         ),
         const SizedBox(height: 5),
@@ -1392,7 +1397,7 @@ class _MobileShellState extends State<MobileShell>
               children: [
                 _tile(
                   AppLocalizations.of(context)!.portfolioChangeFx,
-                  _money(context, delta, currency),
+                  presentation ? '••••••' : _money(context, delta, currency),
                   width,
                 ),
                 _tile(
@@ -1403,13 +1408,13 @@ class _MobileShellState extends State<MobileShell>
                 if (data.details.investedValue != null)
                   _tile(
                     AppLocalizations.of(context)!.portfolioInvested,
-                    _money(context, data.details.investedValue, currency),
+                    presentation ? '••••••' : _money(context, data.details.investedValue, currency),
                     width,
                   ),
                 if (data.details.cash != null)
                   _tile(
                     AppLocalizations.of(context)!.portfolioCash,
-                    _money(context, data.details.cash, currency),
+                    presentation ? '••••••' : _money(context, data.details.cash, currency),
                     width,
                   ),
               ],
