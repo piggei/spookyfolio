@@ -108,17 +108,24 @@ class _MobileShellState extends State<MobileShell>
   void initState() {
     super.initState();
     _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+    _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
+    widget.viewPreferences?.addListener(_onViewPreferencesChanged);
     _refresh();
   }
 
   @override
   void didUpdateWidget(covariant MobileShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewPreferences, widget.viewPreferences)) {
+      oldWidget.viewPreferences?.removeListener(_onViewPreferencesChanged);
+      widget.viewPreferences?.addListener(_onViewPreferencesChanged);
+    }
     if (widget.jwt != oldWidget.jwt ||
         widget.serverUrl != oldWidget.serverUrl ||
         widget.isGhostfolioNg != oldWidget.isGhostfolioNg ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+      _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
       _goalsRequested = false;
       _goalsData = null;
       _gestureGoals = null;
@@ -149,7 +156,42 @@ class _MobileShellState extends State<MobileShell>
         }
       });
       _refresh();
+    } else if (!identical(oldWidget.viewPreferences, widget.viewPreferences)) {
+      _onViewPreferencesChanged();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.viewPreferences?.removeListener(_onViewPreferencesChanged);
+    super.dispose();
+  }
+
+  void _onViewPreferencesChanged() {
+    if (!mounted) return;
+    final serverZen = (_authorizationProfile ?? _financialProfile)?.isZenView ?? false;
+    final zen = widget.viewPreferences?.zenEnabled(serverZen) ?? serverZen;
+    if (_navigation.zen == zen) return;
+    setState(() {
+      _applyZen(zen);
+      _lastSnapshot = null;
+      _gestureSnapshot = null;
+      _refresh();
+    });
+  }
+
+  void _applyZen(bool zen) {
+    if (_navigation.zen == zen) return;
+    _navigation.updateZen(zen);
+    _pnlRevision++;
+    _goalsRevision++;
+    _goalsRequested = false;
+    _goalsData = null;
+    _gestureGoals = null;
+    _goalsAccountId = null;
+    _allocationsRequested = false;
+    _allocationsData = null;
+    _gestureAllocations = null;
   }
 
   @override
@@ -170,7 +212,7 @@ class _MobileShellState extends State<MobileShell>
     final previous = _financialProfile;
     _financialProfile = profile;
     _applyMobileVisibility(profile);
-    _navigation.updateZen(widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView);
+    _applyZen(widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView);
     if (previous == null) return;
 
     final financialChanged = !sameFinancialContext(previous, profile);
@@ -594,7 +636,7 @@ class _MobileShellState extends State<MobileShell>
           revision != _goalsRevision ||
           financial != _financialRevision ||
           !widget.isGhostfolioNg ||
-          !_navigation.showTargets) {
+          !_navigation.showTargets || _navigation.zen) {
         throw const PortfolioApiException('Goals read superseded');
       }
     }
@@ -744,7 +786,7 @@ class _MobileShellState extends State<MobileShell>
 
     void ensureCurrent() {
       _verifyRead(session, financial);
-      if (revision != _pnlRevision || !widget.isGhostfolioNg || !_navigation.showPnl) {
+      if (revision != _pnlRevision || !widget.isGhostfolioNg || !_navigation.showPnl || _navigation.zen) {
         throw const PortfolioApiException(
           'PnL read superseded',
           kind: PortfolioFailureKind.readSuperseded,
@@ -947,7 +989,7 @@ class _MobileShellState extends State<MobileShell>
                         children: [
                           for (final section in _Section.values)
                             _SectionPages(
-                              key: ValueKey((section, _navigation.destinationsFor(section).length, section == _Section.dashboard && _navigation.showPnl)),
+                              key: ValueKey((section, _navigation.destinationsFor(section).length, section == _Section.dashboard && _navigation.showPnl, _navigation.zen)),
                               section: section,
                               destinations: _navigation.destinationsFor(
                                 section,
