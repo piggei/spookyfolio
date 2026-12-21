@@ -1554,6 +1554,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Widget _holdings(_Snapshot data) => HoldingsPage(
+    presentation: _presentationEnabled(data.profile),
     holdings: data.details.holdings,
     financialProfile: data.profile,
     baseCurrency: data.profile.baseCurrency ?? '',

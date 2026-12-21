@@ -18,6 +18,7 @@ class HoldingsPage extends StatelessWidget {
     required this.serverUrl,
     required this.jwt,
     this.accountFiltered = false,
+    this.presentation = false,
     this.financialProfile,
     this.client,
     this.onRefresh,
@@ -29,11 +30,13 @@ class HoldingsPage extends StatelessWidget {
   final String serverUrl;
   final String jwt;
   final bool accountFiltered;
+  final bool presentation;
   final PortfolioClient? client;
   final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
+    final restricted = presentation || financialProfile?.isRestrictedView == true;
     final sorted = [...holdings]
       ..sort((a, b) => (b.allocation ?? -1).compareTo(a.allocation ?? -1));
     final list = ListView(
@@ -79,7 +82,7 @@ class HoldingsPage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(_money(context, holding.value, baseCurrency)),
+                      Text(restricted ? '••••••' : _money(context, holding.value, baseCurrency)),
                       Text(
                         _percent(context, holding.netPerformancePercent),
                         style: TextStyle(
@@ -92,10 +95,10 @@ class HoldingsPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right, size: 20),
+                  if (!restricted) const Icon(Icons.chevron_right, size: 20),
                 ],
               ),
-              onTap: accountFiltered
+              onTap: accountFiltered || restricted
                   ? null
                   : () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
