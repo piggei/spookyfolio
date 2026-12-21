@@ -154,7 +154,7 @@ class _MobileShellState extends State<MobileShell>
         _menuController.close();
         // Detail routes and account sheets also belong to the old session.
         if (shellRoute != null && shellRoute.isActive) {
-          Navigator.of(context).popUntil((route) => route == shellRoute);
+          shellRoute.navigator?.popUntil((route) => route == shellRoute);
         }
       });
       _refresh();
@@ -212,7 +212,7 @@ class _MobileShellState extends State<MobileShell>
         if (!_currentSession(session) || revision != _authorizationRevision) return;
         _menuController.close();
         if (shellRoute != null && shellRoute.isActive) {
-          Navigator.of(context).popUntil((route) => route == shellRoute);
+          shellRoute.navigator?.popUntil((route) => route == shellRoute);
         }
       });
     }
@@ -380,7 +380,7 @@ class _MobileShellState extends State<MobileShell>
       }
       _menuController.close();
       if (shellRoute != null && shellRoute.isActive) {
-        Navigator.of(context).popUntil((route) => route == shellRoute);
+        shellRoute.navigator?.popUntil((route) => route == shellRoute);
       }
     });
     _verifyRead(session, financial);
