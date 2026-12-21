@@ -393,28 +393,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ZEN and restricted sessions never fetch PnL data', (
-    tester,
-  ) async {
-    for (final zen in [true, false]) {
-      final api = PnlApi()
-        ..zen = zen
-        ..restricted = !zen;
-      await tester.pumpWidget(app(api, jwt: zen ? 'zen' : 'restricted'));
+  testWidgets('Zen hides PnL and uses MAX in both editions', (tester) async {
+    for (final ng in [true, false]) {
+      final api = PnlApi()..zen = true;
+      await tester.pumpWidget(app(api, ng: ng, jwt: 'zen-$ng'));
       await tester.pumpAndSettle();
-      final count = api.histories.length;
-      await select(tester, 'pnl');
-      expect(api.histories, hasLength(count));
+      expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+      expect(find.byKey(const ValueKey('destination-investedEarned')), findsNothing);
+      expect(find.byType(PortfolioPnlPage), findsNothing);
+      expect(api.histories, isNotEmpty);
+      expect(api.histories.every((request) =>
+          request.url.queryParameters['range'] == 'max'), isTrue);
       expect(api.percentages, isEmpty);
       expect(api.dailyRequests, isEmpty);
-      expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-      expect(
-        find.text('Calendar values are unavailable in this restricted view.'),
-        findsOneWidget,
-      );
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Presentation keeps PnL unavailable without financial reads', (
+    tester,
+  ) async {
+    final api = PnlApi()..restricted = true;
+    await tester.pumpWidget(app(api, jwt: 'restricted'));
+    await tester.pumpAndSettle();
+    final count = api.histories.length;
+    await select(tester, 'pnl');
+    expect(api.histories, hasLength(count));
+    expect(api.percentages, isEmpty);
+    expect(api.dailyRequests, isEmpty);
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
+    expect(find.text('PnL is unavailable in presentation mode.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
