@@ -1096,7 +1096,7 @@ class _MobileShellState extends State<MobileShell>
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     baseCurrency:
-                                        data!.profile.baseCurrency ?? '',
+                                        data.profile.baseCurrency ?? '',
                                     client: widget.client,
                                     embedded: true,
                                     profile: data.profile,
@@ -1115,7 +1115,7 @@ class _MobileShellState extends State<MobileShell>
                                     key: _activityKey,
                                     enableAssetFilter: true,
                                     baseCurrency:
-                                        data!.profile.baseCurrency ?? '',
+                                        data.profile.baseCurrency ?? '',
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     client: widget.client,
