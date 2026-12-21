@@ -201,9 +201,31 @@ void main() {
     final pending = refresh.onRefresh();
     await tester.pumpAndSettle();
     await pending;
+    final navigation = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-dashboard')),
+    );
+    expect(navigation.selectedIndex, 1);
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
     expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
     expect(api.dailyRequests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hidden active PnL returns to overview on next profile read', (
+    tester,
+  ) async {
+    final api = PnlApi();
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    api.showPnl = false;
+    await tapKey(tester, 'pnl-unit-percent');
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    final navigation = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-dashboard')),
+    );
+    expect(navigation.selectedIndex, 0);
+    expect(api.percentages, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
