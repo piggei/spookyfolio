@@ -971,5 +971,11 @@
   "pnlChartUnsupported": "Aquest servidor no admet els gràfics Daily NAV.",
   "pnlChartGap": "Els valors diaris absents no són zero. El PnL acumulat no està disponible a partir del primer dia sense dades.",
   "pnlChartDaily": "PnL diari",
-  "pnlChartCumulative": "PnL acumulat"
+  "pnlChartCumulative": "PnL acumulat",
+  "settingsDisplay": "Visualització",
+  "settingsZenMode": "Mode Zen",
+  "settingsZenHint": "Activa la visualització simplificada a l’aplicació",
+  "settingsFollowServer": "Segueix Ghostfolio",
+  "settingsAlwaysEnabled": "Sempre actiu a l’aplicació",
+  "settingsDisplaySaveFailed": "No s’ha pogut desar la preferència de visualització."
 }

@@ -971,5 +971,11 @@
   "pnlChartUnsupported": "Ten serwer nie obsługuje wykresów Daily NAV.",
   "pnlChartGap": "Brakujące wartości dzienne nie oznaczają zera. Skumulowany wynik jest niedostępny od pierwszego dnia bez danych.",
   "pnlChartDaily": "Dzienny PnL",
-  "pnlChartCumulative": "Skumulowany PnL"
+  "pnlChartCumulative": "Skumulowany PnL",
+  "settingsDisplay": "Wyświetlanie",
+  "settingsZenMode": "Tryb Zen",
+  "settingsZenHint": "Włącz uproszczony widok w aplikacji",
+  "settingsFollowServer": "Użyj ustawień Ghostfolio",
+  "settingsAlwaysEnabled": "Zawsze aktywny w aplikacji",
+  "settingsDisplaySaveFailed": "Nie udało się zapisać ustawienia wyświetlania."
 }

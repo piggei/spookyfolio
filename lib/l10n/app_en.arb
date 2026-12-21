@@ -1371,5 +1371,11 @@
   "pnlChartUnsupported": "This server does not support Daily NAV charts.",
   "pnlChartGap": "Missing daily values are not zero. Cumulative profit and loss is unavailable from the first missing day.",
   "pnlChartDaily": "Daily PnL",
-  "pnlChartCumulative": "Cumulative PnL"
+  "pnlChartCumulative": "Cumulative PnL",
+  "settingsDisplay": "Display",
+  "settingsZenMode": "Zen mode",
+  "settingsZenHint": "Enable simplified viewing in the app",
+  "settingsFollowServer": "Follow Ghostfolio",
+  "settingsAlwaysEnabled": "Always enabled in the app",
+  "settingsDisplaySaveFailed": "Could not save display preference."
 }

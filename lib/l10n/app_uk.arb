@@ -971,5 +971,11 @@
   "pnlChartUnsupported": "Цей сервер не підтримує графіки Daily NAV.",
   "pnlChartGap": "Відсутні денні значення не дорівнюють нулю. Накопичений PnL недоступний від першого дня без даних.",
   "pnlChartDaily": "Денний PnL",
-  "pnlChartCumulative": "Накопичений PnL"
+  "pnlChartCumulative": "Накопичений PnL",
+  "settingsDisplay": "Відображення",
+  "settingsZenMode": "Режим Zen",
+  "settingsZenHint": "Увімкнути спрощений вигляд у застосунку",
+  "settingsFollowServer": "Дотримуватися налаштувань Ghostfolio",
+  "settingsAlwaysEnabled": "Завжди активний у застосунку",
+  "settingsDisplaySaveFailed": "Не вдалося зберегти налаштування відображення."
 }

@@ -971,5 +971,11 @@
   "pnlChartUnsupported": "Deze server ondersteunt geen Daily NAV-grafieken.",
   "pnlChartGap": "Ontbrekende dagwaarden zijn niet nul. Cumulatieve winst en verlies zijn vanaf de eerste ontbrekende dag niet beschikbaar.",
   "pnlChartDaily": "Dagelijkse PnL",
-  "pnlChartCumulative": "Cumulatieve PnL"
+  "pnlChartCumulative": "Cumulatieve PnL",
+  "settingsDisplay": "Weergave",
+  "settingsZenMode": "Zen-modus",
+  "settingsZenHint": "Vereenvoudigde weergave in de app inschakelen",
+  "settingsFollowServer": "Ghostfolio volgen",
+  "settingsAlwaysEnabled": "Altijd actief in de app",
+  "settingsDisplaySaveFailed": "Weergavevoorkeur kon niet worden opgeslagen."
 }

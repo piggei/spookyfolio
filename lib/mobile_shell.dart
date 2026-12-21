@@ -1604,6 +1604,42 @@ class _MobileShellState extends State<MobileShell>
         ],
       ),
       const LocalePreferences(),
+      if (widget.viewPreferences != null)
+        ListenableBuilder(
+          listenable: widget.viewPreferences!,
+          builder: (context, _) {
+            final l10n = AppLocalizations.of(context)!;
+            final preferences = widget.viewPreferences!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Divider(),
+                Text(
+                  l10n.settingsDisplay,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-zen-mode'),
+                  title: Text(l10n.settingsZenMode),
+                  subtitle: Text(
+                    '${l10n.settingsZenHint}\n${preferences.forceZen ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                  ),
+                  value: preferences.forceZen,
+                  onChanged: (value) async {
+                    try {
+                      await preferences.setZen(value);
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
+                      );
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        ),
       const Divider(),
       ListTile(
         title: Text(AppLocalizations.of(context)!.settingsServer),

@@ -971,5 +971,11 @@
   "pnlChartUnsupported": "Ce serveur ne prend pas en charge les graphiques Daily NAV.",
   "pnlChartGap": "Les valeurs quotidiennes manquantes ne valent pas zéro. Le PnL cumulé est indisponible à partir du premier jour sans données.",
   "pnlChartDaily": "PnL quotidien",
-  "pnlChartCumulative": "PnL cumulé"
+  "pnlChartCumulative": "PnL cumulé",
+  "settingsDisplay": "Affichage",
+  "settingsZenMode": "Mode Zen",
+  "settingsZenHint": "Activer l’affichage simplifié dans l’application",
+  "settingsFollowServer": "Suivre Ghostfolio",
+  "settingsAlwaysEnabled": "Toujours actif dans l’application",
+  "settingsDisplaySaveFailed": "Impossible d’enregistrer la préférence d’affichage."
 }
