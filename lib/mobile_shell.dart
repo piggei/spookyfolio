@@ -166,6 +166,7 @@ class _MobileShellState extends State<MobileShell>
   }) {
     final previous = _financialProfile;
     _financialProfile = profile;
+    _navigation.updateVisibility(profile);
     if (previous == null) return;
 
     final financialChanged = !sameFinancialContext(previous, profile);
@@ -919,7 +920,7 @@ class _MobileShellState extends State<MobileShell>
                         children: [
                           for (final section in _Section.values)
                             _SectionPages(
-                              key: ValueKey(section),
+                              key: ValueKey((section, _navigation.destinationsFor(section).length, section == _Section.dashboard && _navigation.showPnl)),
                               section: section,
                               destinations: _navigation.destinationsFor(
                                 section,
@@ -1661,15 +1662,25 @@ class _ShellNavigation {
   _ShellNavigation({required this.isGhostfolioNg});
 
   final bool isGhostfolioNg;
+  bool showPnl = true;
+  bool showTargets = true;
+
+  void updateVisibility(GhostfolioProfile profile) {
+    final selected = destinationsFor(_Section.dashboard)[indexFor(_Section.dashboard)];
+    showPnl = profile.showPnl;
+    showTargets = profile.showTargets;
+    final index = destinationsFor(_Section.dashboard).indexOf(selected);
+    _indices[_Section.dashboard] = index < 0 ? 0 : index;
+  }
 
   List<_Destination> destinationsFor(_Section section) =>
       isGhostfolioNg && section == _Section.dashboard
-      ? const [
+      ? [
           _Destination.overview,
           _Destination.investedEarned,
-          _Destination.pnl,
+          if (showPnl) _Destination.pnl,
           _Destination.allocations,
-          _Destination.goals,
+          if (showTargets) _Destination.goals,
         ]
       : section.destinations;
 
