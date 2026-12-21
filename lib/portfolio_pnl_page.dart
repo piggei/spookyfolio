@@ -28,10 +28,12 @@ class PortfolioPnlPage extends StatefulWidget {
     required this.loadHistory,
     required this.loadDaily,
     required this.loadPercentages,
+    this.presentation = false,
   });
 
   final int revision;
   final bool active;
+  final bool presentation;
   final PnlHistoryRead loadHistory;
   final PnlDailyRead loadDaily;
   final PnlPercentageRead loadPercentages;
@@ -98,12 +100,17 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   @override
   void initState() {
     super.initState();
+    _percent = widget.presentation;
     _scheduleLoad();
   }
 
   @override
   void didUpdateWidget(covariant PortfolioPnlPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.presentation != widget.presentation) {
+      _percent = widget.presentation;
+      _reset();
+    }
     if (oldWidget.revision != widget.revision) {
       // Clear immediately, even when retained offstage.
       _reset();
@@ -382,7 +389,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   }
 
   void _changeUnit(bool value) {
-    if (_percent == value) return;
+    if (widget.presentation || _percent == value) return;
     setState(() {
       _percent = value;
       _selected = null;
@@ -402,6 +409,7 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
   /// Both charts consume the same authoritative monetary observations.
   /// A calendar percentage request never becomes a source of chart amounts.
   Future<void> _loadCharts({bool retry = false}) async {
+    if (widget.presentation) return;
     final history = _read;
     if (!mounted || !widget.active || history == null || history.data == null) {
       return;
@@ -944,7 +952,8 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
                   ),
               ],
             ),
-            Wrap(
+            if (!widget.presentation)
+              Wrap(
               spacing: 6,
               children: [
                 ChoiceChip(
@@ -1046,8 +1055,10 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
             if (_percent)
               Text(l10n.pnlPercentNote, style: theme.textTheme.bodySmall),
             Text(l10n.pnlMissingNote, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 32),
-            _buildCharts(context),
+            if (!widget.presentation) ...[
+              const SizedBox(height: 32),
+              _buildCharts(context),
+            ],
           ],
         ],
       ),

@@ -53,6 +53,9 @@ class GhostfolioProfile {
   final bool showPnl;
   final bool showTargets;
 
+  bool get canReadPnlPercentages =>
+      !isZenView && scopes.contains('portfolio:read:values');
+
   bool get canReadPnl =>
       !isRestrictedView &&
       !isZenView &&

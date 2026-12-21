@@ -12,8 +12,17 @@ class PortfolioPnlService {
     required String serverUrl,
     required String jwt,
   }) async {
-    if (!profile.canReadPnl) return null;
-    return client.getHistory(serverUrl: serverUrl, jwt: jwt, range: 'max');
+    if (!profile.canReadPnlPercentages) return null;
+    final history = await client.getHistory(
+      serverUrl: serverUrl, jwt: jwt, range: 'max',
+    );
+    if (!profile.isRestrictedView) return history;
+    return PortfolioHistory([
+      for (final point in history.points)
+        PortfolioPoint(date: point.date, calendarDate: point.calendarDate),
+    ], dateOfFirstActivity: history.dateOfFirstActivity,
+       hasErrors: history.hasErrors);
+
   }
 
   Future<Map<DateTime, double?>?> daily({
@@ -38,7 +47,7 @@ class PortfolioPnlService {
     required String jwt,
     required List<PnlPeriod> periods,
   }) async {
-    if (!profile.canReadPnl) return null;
+    if (!profile.canReadPnlPercentages) return null;
     if (periods.isEmpty) return const {};
     return client.getCalendarPercentages(
       serverUrl: serverUrl,

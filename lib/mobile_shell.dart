@@ -885,12 +885,6 @@ class _MobileShellState extends State<MobileShell>
       },
       readData: (profile) {
         ensureCurrent();
-        if (_presentationEnabled(profile)) {
-          throw const PortfolioApiException(
-            'PnL read superseded',
-            kind: PortfolioFailureKind.readSuperseded,
-          );
-        }
         return readData(service, profile, serverUrl, jwt);
       },
       retryDelays: _contextRetryDelays,
@@ -902,19 +896,24 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() => _readPnl(
-    (service, profile, server, jwt) =>
-        service.history(profile: profile, serverUrl: server, jwt: jwt),
+    (service, profile, server, jwt) async {
+      final history = await service.history(profile: profile, serverUrl: server, jwt: jwt);
+      if (history == null || !_presentationEnabled(profile)) return history;
+      return PortfolioHistory([
+        for (final point in history.points)
+          PortfolioPoint(date: point.date, calendarDate: point.calendarDate),
+      ], dateOfFirstActivity: history.dateOfFirstActivity,
+         hasErrors: history.hasErrors);
+    },
   );
 
   Future<FinancialRead<Map<DateTime, double?>?>> _loadPnlDaily(
     PnlPeriod period,
   ) => _readPnl(
-    (service, profile, server, jwt) => service.daily(
-      profile: profile,
-      serverUrl: server,
-      jwt: jwt,
-      period: period,
-    ),
+    (service, profile, server, jwt) async {
+      if (_presentationEnabled(profile)) return null;
+      return service.daily(profile: profile, serverUrl: server, jwt: jwt, period: period);
+    },
   );
 
   Future<FinancialRead<Map<PnlPeriod, double?>?>> _loadPnlPercentages(
@@ -1110,24 +1109,14 @@ class _MobileShellState extends State<MobileShell>
                                         _allocationsData,
                                       ),
                                     ),
-                                  _Destination.pnl =>
-                                    _presentationEnabled(data!.profile)
-                                        ? Center(
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .pnlPresentationUnavailable,
-                                            ),
-                                          )
-                                        : PortfolioPnlPage(
-                                            revision: _pnlRevision,
-                                            active:
-                                                _navigation.destination ==
-                                                _Destination.pnl,
-                                            loadHistory: _loadPnlHistory,
-                                            loadDaily: _loadPnlDaily,
-                                            loadPercentages:
-                                                _loadPnlPercentages,
-                                          ),
+                                  _Destination.pnl => PortfolioPnlPage(
+                                    presentation: _presentationEnabled(data!.profile),
+                                    revision: _pnlRevision,
+                                    active: _navigation.destination == _Destination.pnl,
+                                    loadHistory: _loadPnlHistory,
+                                    loadDaily: _loadPnlDaily,
+                                    loadPercentages: _loadPnlPercentages,
+                                  ),
                                   _Destination.goals => PortfolioTargetsPage(
                                     presentation: _presentationEnabled(
                                       data!.profile,
