@@ -15,7 +15,7 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('activity presentation masks amounts and removes notes', (
+  testWidgets('activity presentation shows unit price but hides personal amounts', (
     tester,
   ) async {
     final activity = PortfolioActivity(
@@ -46,7 +46,6 @@ void main() {
     await tester.pumpAndSettle();
     for (final sentinel in [
       '123',
-      '456',
       '56,088',
       '789',
       '321',
@@ -54,7 +53,11 @@ void main() {
     ]) {
       expect(find.textContaining(sentinel, skipOffstage: false), findsNothing);
     }
-    expect(find.textContaining('••••••'), findsWidgets);
+    expect(find.textContaining('456'), findsOneWidget);
+    expect(find.byKey(const ValueKey('activity-card-quantity')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-card-gross')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-card-charges')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-card-economic')), findsNothing);
     expect(find.text('World ETF'), findsOneWidget);
     expect(find.textContaining('Broker'), findsOneWidget);
     expect(activity.value, 56088);

@@ -574,13 +574,13 @@ class ActivityCard extends StatelessWidget {
               ],
               if (identity(a.symbol) != null && a.symbol != description)
                 Text(a.symbol!),
-              if (a.quantity != null || a.unitPrice != null) ...[
+              if ((!presentation && a.quantity != null) || a.unitPrice != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    if (a.quantity != null)
+                    if (!presentation && a.quantity != null)
                       Text(
                         l10n.activityQuantityValue(
                           presentation ? '••••••' : format.quantity(a.quantity),
@@ -590,15 +590,13 @@ class ActivityCard extends StatelessWidget {
                     if (a.unitPrice != null)
                       Text(
                         l10n.activityUnitPriceValue(
-                          presentation
-                              ? '••••••'
-                              : format.price(a.unitPrice, currency),
+                          format.price(a.unitPrice, currency),
                         ),
                       ),
                   ],
                 ),
               ],
-              if (a.value != null || financial != null)
+              if (!presentation && (a.value != null || financial != null))
                 Text(
                   l10n.activityGrossValueLabel(
                     presentation
@@ -611,8 +609,9 @@ class ActivityCard extends StatelessWidget {
                   key: const ValueKey('activity-card-gross'),
                   style: normal,
                 ),
-              if ((a.fee != null && a.fee != 0) ||
-                  (a.tax != null && a.tax != 0)) ...[
+              if (!presentation &&
+                  ((a.fee != null && a.fee != 0) ||
+                      (a.tax != null && a.tax != 0))) ...[
                 const SizedBox(height: 6),
                 Wrap(
                   key: const ValueKey('activity-card-charges'),
@@ -638,7 +637,7 @@ class ActivityCard extends StatelessWidget {
                   ],
                 ),
               ],
-              if (financial != null) ...[
+              if (!presentation && financial != null) ...[
                 const SizedBox(height: 6),
                 Text(
                   l10n.activityFinancialAmount(
@@ -650,7 +649,7 @@ class ActivityCard extends StatelessWidget {
                   key: const ValueKey('activity-card-economic'),
                   style: normal,
                 ),
-              ] else if (a.value == null)
+              ] else if (!presentation && a.value == null)
                 Text(
                   l10n.activityFinancialAmount(
                     l10n.financialValue,
