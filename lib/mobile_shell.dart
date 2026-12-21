@@ -1048,6 +1048,7 @@ class _MobileShellState extends State<MobileShell>
                                   ),
                                   _Destination.holdings => _holdings(data!),
                                   _Destination.accounts => AccountsPage(
+                                    presentation: _presentationEnabled(data!.profile),
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     baseCurrency:

@@ -25,6 +25,7 @@ class AccountsPage extends StatefulWidget {
     required this.baseCurrency,
     this.client,
     this.embedded = false,
+    this.presentation = false,
     this.refreshRevision = 0,
     this.loadCatalog,
     this.sharedCatalog,
@@ -45,6 +46,7 @@ class AccountsPage extends StatefulWidget {
   final String baseCurrency;
   final PortfolioClient? client;
   final bool embedded;
+  final bool presentation;
   final int refreshRevision;
   final Future<FinancialRead<PortfolioAccountsCatalog>> Function()? loadCatalog;
   final Future<FinancialRead<PortfolioAccountsCatalog>>? sharedCatalog;
@@ -65,6 +67,7 @@ class _AccountsPageState extends State<AccountsPage>
   bool _writeError = false;
 
   bool _can(String op) =>
+      !widget.presentation &&
       widget.sessionLease?.isValid == true &&
       widget.profile?.canWriteAccount(op) == true;
   void _sessionChanged() {
@@ -304,6 +307,7 @@ class _AccountsPageState extends State<AccountsPage>
             return const Center(child: CircularProgressIndicator());
           }
           final read = snapshot.requireData;
+          final restricted = widget.presentation || read.profile.isRestrictedView || widget.profile?.isRestrictedView == true;
           final accounts = read.data.accounts;
           final baseCurrency = read.baseCurrency!;
           final ready = snapshot.connectionState == ConnectionState.done;
@@ -358,8 +362,8 @@ class _AccountsPageState extends State<AccountsPage>
                               account.currency,
                             ].join(' · '),
                           ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: ready
+                          trailing: restricted ? null : const Icon(Icons.chevron_right),
+                          onTap: ready && !restricted
                               ? () => _openAccount(account, read.profile)
                               : null,
                         ),
@@ -367,8 +371,8 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.balance != null)
                           _metric(
                             AppLocalizations.of(context)!.accountCashBalance,
-                            _amount(context, account.balance, account.currency),
-                            color: accountBalanceColor(
+                            restricted ? '••••••' : _amount(context, account.balance, account.currency),
+                            color: restricted ? null : accountBalanceColor(
                               context,
                               account.balance,
                             ),
@@ -376,7 +380,7 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.value != null)
                           _metric(
                             AppLocalizations.of(context)!.accountHoldingsValue,
-                            _amount(context, account.value, baseCurrency),
+                            restricted ? '••••••' : _amount(context, account.value, baseCurrency),
                           ),
                         if (account.allocation != null)
                           _metric(
@@ -392,12 +396,12 @@ class _AccountsPageState extends State<AccountsPage>
                         if (account.dividends != null)
                           _metric(
                             AppLocalizations.of(context)!.financialDividends,
-                            _amount(context, account.dividends, baseCurrency),
+                            restricted ? '••••••' : _amount(context, account.dividends, baseCurrency),
                           ),
                         if (account.interest != null)
                           _metric(
                             AppLocalizations.of(context)!.financialInterest,
-                            _amount(context, account.interest, baseCurrency),
+                            restricted ? '••••••' : _amount(context, account.interest, baseCurrency),
                           ),
                         const SizedBox(height: 6),
                       ],
