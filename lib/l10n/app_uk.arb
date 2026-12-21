@@ -977,5 +977,8 @@
   "settingsZenHint": "Увімкнути спрощений вигляд у застосунку",
   "settingsFollowServer": "Дотримуватися налаштувань Ghostfolio",
   "settingsAlwaysEnabled": "Завжди активний у застосунку",
-  "settingsDisplaySaveFailed": "Не вдалося зберегти налаштування відображення."
+  "settingsDisplaySaveFailed": "Не вдалося зберегти налаштування відображення.",
+  "settingsPresentationMode": "Режим презентації",
+  "settingsPresentationHint": "Приховати особисті фінансові суми в застосунку",
+  "pnlPresentationUnavailable": "Прибутки та збитки недоступні в режимі презентації."
 }

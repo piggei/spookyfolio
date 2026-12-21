@@ -977,5 +977,8 @@
   "settingsZenHint": "Uygulamada basitleştirilmiş görünümü etkinleştir",
   "settingsFollowServer": "Ghostfolio ayarlarını izle",
   "settingsAlwaysEnabled": "Uygulamada her zaman etkin",
-  "settingsDisplaySaveFailed": "Görünüm tercihi kaydedilemedi."
+  "settingsDisplaySaveFailed": "Görünüm tercihi kaydedilemedi.",
+  "settingsPresentationMode": "Sunum modu",
+  "settingsPresentationHint": "Uygulamada kişisel finansal tutarları gizle",
+  "pnlPresentationUnavailable": "Sunum modunda kâr ve zarar kullanılamaz."
 }

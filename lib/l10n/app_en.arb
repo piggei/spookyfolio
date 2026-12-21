@@ -1377,5 +1377,8 @@
   "settingsZenHint": "Enable simplified viewing in the app",
   "settingsFollowServer": "Follow Ghostfolio",
   "settingsAlwaysEnabled": "Always enabled in the app",
-  "settingsDisplaySaveFailed": "Could not save display preference."
+  "settingsDisplaySaveFailed": "Could not save display preference.",
+  "settingsPresentationMode": "Presentation mode",
+  "settingsPresentationHint": "Hide personal financial amounts in the app",
+  "pnlPresentationUnavailable": "PnL is unavailable in presentation mode."
 }

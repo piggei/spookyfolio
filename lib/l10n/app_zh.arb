@@ -977,5 +977,8 @@
   "settingsZenHint": "在应用中启用简化视图",
   "settingsFollowServer": "遵循 Ghostfolio 设置",
   "settingsAlwaysEnabled": "在应用中始终启用",
-  "settingsDisplaySaveFailed": "无法保存显示偏好设置。"
+  "settingsDisplaySaveFailed": "无法保存显示偏好设置。",
+  "settingsPresentationMode": "演示模式",
+  "settingsPresentationHint": "在应用中隐藏个人财务金额",
+  "pnlPresentationUnavailable": "演示模式下无法查看盈亏。"
 }

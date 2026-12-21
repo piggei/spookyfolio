@@ -977,5 +977,8 @@
   "settingsZenHint": "Vereenvoudigde weergave in de app inschakelen",
   "settingsFollowServer": "Ghostfolio volgen",
   "settingsAlwaysEnabled": "Altijd actief in de app",
-  "settingsDisplaySaveFailed": "Weergavevoorkeur kon niet worden opgeslagen."
+  "settingsDisplaySaveFailed": "Weergavevoorkeur kon niet worden opgeslagen.",
+  "settingsPresentationMode": "Presentatiemodus",
+  "settingsPresentationHint": "Persoonlijke financiële bedragen in de app verbergen",
+  "pnlPresentationUnavailable": "Winst en verlies is niet beschikbaar in de presentatiemodus."
 }

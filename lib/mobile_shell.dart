@@ -1067,7 +1067,7 @@ class _MobileShellState extends State<MobileShell>
                                       ),
                                     ),
                                   _Destination.pnl => _presentationEnabled(data!.profile)
-                                    ? Center(child: Text(AppLocalizations.of(context)!.goalsRestricted))
+                                    ? Center(child: Text(AppLocalizations.of(context)!.pnlPresentationUnavailable))
                                     : PortfolioPnlPage(
                                     revision: _pnlRevision,
                                     active:
@@ -1675,6 +1675,24 @@ class _MobileShellState extends State<MobileShell>
                 Text(
                   l10n.settingsDisplay,
                   style: Theme.of(context).textTheme.titleMedium,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-presentation-mode'),
+                  title: Text(l10n.settingsPresentationMode),
+                  subtitle: Text(
+                    '${l10n.settingsPresentationHint}\n${preferences.forcePresentation ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                  ),
+                  value: preferences.forcePresentation,
+                  onChanged: (value) async {
+                    try {
+                      await preferences.setPresentation(value);
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
+                      );
+                    }
+                  },
                 ),
                 SwitchListTile(
                   key: const ValueKey('settings-zen-mode'),

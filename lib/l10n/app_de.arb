@@ -977,5 +977,8 @@
   "settingsZenHint": "Vereinfachte Ansicht in der App aktivieren",
   "settingsFollowServer": "Ghostfolio folgen",
   "settingsAlwaysEnabled": "In der App immer aktiv",
-  "settingsDisplaySaveFailed": "Anzeigeeinstellung konnte nicht gespeichert werden."
+  "settingsDisplaySaveFailed": "Anzeigeeinstellung konnte nicht gespeichert werden.",
+  "settingsPresentationMode": "Präsentationsmodus",
+  "settingsPresentationHint": "Persönliche Finanzbeträge in der App ausblenden",
+  "pnlPresentationUnavailable": "GuV ist im Präsentationsmodus nicht verfügbar."
 }

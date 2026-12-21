@@ -977,5 +977,8 @@
   "settingsZenHint": "Activa la visualització simplificada a l’aplicació",
   "settingsFollowServer": "Segueix Ghostfolio",
   "settingsAlwaysEnabled": "Sempre actiu a l’aplicació",
-  "settingsDisplaySaveFailed": "No s’ha pogut desar la preferència de visualització."
+  "settingsDisplaySaveFailed": "No s’ha pogut desar la preferència de visualització.",
+  "settingsPresentationMode": "Mode de presentació",
+  "settingsPresentationHint": "Amaga els imports financers personals a l’aplicació",
+  "pnlPresentationUnavailable": "El PnL no està disponible en mode de presentació."
 }

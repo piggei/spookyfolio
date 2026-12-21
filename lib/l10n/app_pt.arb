@@ -977,5 +977,8 @@
   "settingsZenHint": "Ativar a visualização simplificada na aplicação",
   "settingsFollowServer": "Seguir Ghostfolio",
   "settingsAlwaysEnabled": "Sempre ativo na aplicação",
-  "settingsDisplaySaveFailed": "Não foi possível guardar a preferência de visualização."
+  "settingsDisplaySaveFailed": "Não foi possível guardar a preferência de visualização.",
+  "settingsPresentationMode": "Modo de apresentação",
+  "settingsPresentationHint": "Ocultar montantes financeiros pessoais na aplicação",
+  "pnlPresentationUnavailable": "Os lucros e perdas não estão disponíveis no modo de apresentação."
 }
