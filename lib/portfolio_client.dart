@@ -38,6 +38,8 @@ class GhostfolioProfile {
     this.scopes = const [],
     this.isRestrictedView = true,
     this.isZenView = false,
+    this.showPnl = true,
+    this.showTargets = true,
     this.portfolioTargets = const PortfolioTargetsSettings.notConfigured(),
   });
   final String id;
@@ -48,6 +50,8 @@ class GhostfolioProfile {
   final List<String> scopes;
   final bool isRestrictedView;
   final bool isZenView;
+  final bool showPnl;
+  final bool showTargets;
 
   bool get canReadPnl =>
       !isRestrictedView &&
@@ -101,8 +105,12 @@ class GhostfolioProfile {
       return List.unmodifiable(value.cast<String>());
     }
 
+    final mobile = settings['spookyfolio'];
     return GhostfolioProfile(
       id: json['id'] as String,
+      showPnl: mobile is! Map<String, dynamic> || mobile['showPnl'] != false,
+      showTargets:
+          mobile is! Map<String, dynamic> || mobile['showTargets'] != false,
       portfolioTargets: PortfolioTargetsSettings.fromJson(
         settings['portfolioTargets'],
       ),
