@@ -170,6 +170,7 @@ class _MobileShellState extends State<MobileShell>
     final previous = _financialProfile;
     _financialProfile = profile;
     _applyMobileVisibility(profile);
+    _navigation.updateZen(widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView);
     if (previous == null) return;
 
     final financialChanged = !sameFinancialContext(previous, profile);
@@ -329,7 +330,7 @@ class _MobileShellState extends State<MobileShell>
     final serverUrl = widget.serverUrl;
     final jwt = widget.jwt;
     final accountId = _accountId;
-    final range = _range;
+    final requestedRange = _range;
     final sessionRevision = _sessionRevision;
     final financialRevision = _financialRevision;
     final snapshotRevision = _snapshotRevision;
@@ -354,6 +355,7 @@ class _MobileShellState extends State<MobileShell>
         return api.getProfile(serverUrl: serverUrl, jwt: jwt);
       },
       readData: (profile) async {
+        final range = (widget.viewPreferences?.zenEnabled(profile.isZenView) ?? profile.isZenView) ? 'max' : requestedRange;
         // A context retry must use fresh details, not the previous attempt's
         // reusable allocation snapshot.
         final cached = reusableDetails;
@@ -1311,7 +1313,7 @@ class _MobileShellState extends State<MobileShell>
           style: TextStyle(color: Theme.of(context).colorScheme.primary),
         ),
         const SizedBox(height: 18),
-        _rangeSelector(),
+        if (!_navigation.zen) _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
           Text(
@@ -1430,7 +1432,7 @@ class _MobileShellState extends State<MobileShell>
             AppLocalizations.of(context)!.portfolioAccountLabel(_accountName!),
           ),
         const SizedBox(height: 12),
-        _rangeSelector(),
+        if (!_navigation.zen) _rangeSelector(),
         const SizedBox(height: 14),
         if (data.historyIssue != null)
           Text(
@@ -1689,6 +1691,14 @@ class _ShellNavigation {
   final bool isGhostfolioNg;
   bool showPnl = true;
   bool showTargets = true;
+  bool zen = false;
+
+  void updateZen(bool enabled) {
+    if (zen == enabled) return;
+    zen = enabled;
+    _indices[_Section.dashboard] = 0;
+    _indices[_Section.portfolio] = 0;
+  }
 
   void updateVisibility(GhostfolioProfile profile) {
     final selected = destinationsFor(_Section.dashboard)[indexFor(_Section.dashboard)];
@@ -1699,7 +1709,11 @@ class _ShellNavigation {
   }
 
   List<_Destination> destinationsFor(_Section section) =>
-      isGhostfolioNg && section == _Section.dashboard
+      zen && section == _Section.dashboard
+      ? const [_Destination.overview]
+      : zen && section == _Section.portfolio
+      ? const [_Destination.holdings]
+      : isGhostfolioNg && section == _Section.dashboard
       ? [
           _Destination.overview,
           _Destination.investedEarned,
