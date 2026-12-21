@@ -1067,6 +1067,7 @@ class _MobileShellState extends State<MobileShell>
                                     isGhostfolioNg: widget.isGhostfolioNg,
                                   ),
                                   _Destination.activity => ActivityFeed(
+                                    presentation: _presentationEnabled(data!.profile),
                                     key: _activityKey,
                                     enableAssetFilter: true,
                                     baseCurrency:
