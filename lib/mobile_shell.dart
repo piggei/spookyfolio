@@ -1596,12 +1596,11 @@ class _MobileShellState extends State<MobileShell>
               history: true,
             ),
           )
-        else if (_presentationEnabled(data.profile))
-          const SizedBox(height: 180, child: Center(child: Text('••••••')))
         else if (data.history == null)
           Text(AppLocalizations.of(context)!.chartNoMonetaryHistory)
         else
           InteractiveInvestedEarnedChart(
+            presentation: _presentationEnabled(data.profile),
             history: data.history!,
             baseCurrency: data.profile.baseCurrency,
             contextRevision:

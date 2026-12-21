@@ -16,11 +16,13 @@ class InteractiveInvestedEarnedChart extends StatefulWidget {
     required this.history,
     required this.baseCurrency,
     this.contextRevision,
+    this.presentation = false,
   });
 
   final PortfolioHistory history;
   final String? baseCurrency;
   final Object? contextRevision;
+  final bool presentation;
 
   @override
   State<InteractiveInvestedEarnedChart> createState() =>
@@ -193,14 +195,16 @@ class _InteractiveInvestedEarnedChartState
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            AppLocalizations.of(context)!
-                .chartSelectedInvested(money(selected.investedCapital)),
+          if (!widget.presentation)
+            Text(
+              AppLocalizations.of(context)!
+                  .chartSelectedInvested(money(selected.investedCapital)),
             key: const ValueKey('evolution-selected-invested'),
           ),
-          Text(
-            AppLocalizations.of(context)!
-                .chartSelectedValue(money(selected.portfolioValue)),
+          if (!widget.presentation)
+            Text(
+              AppLocalizations.of(context)!
+                  .chartSelectedValue(money(selected.portfolioValue)),
             key: const ValueKey('evolution-selected-value'),
           ),
         ],
