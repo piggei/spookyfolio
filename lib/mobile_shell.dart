@@ -402,7 +402,7 @@ class _MobileShellState extends State<MobileShell>
           historyIssue = PortfolioDisplayFailure.from(error);
         }
 
-        return (details: details, history: history, historyIssue: historyIssue);
+        return (details: details, history: history, historyIssue: historyIssue, range: range);
       },
     );
 
@@ -414,7 +414,7 @@ class _MobileShellState extends State<MobileShell>
       read.data.historyIssue,
       accountId: accountId,
       sessionRevision: sessionRevision,
-      range: range,
+      range: read.data.range,
     );
   }
 
