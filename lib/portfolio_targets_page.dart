@@ -19,6 +19,7 @@ class PortfolioTargetsPage extends StatelessWidget {
     required this.onAccountChanged,
     this.onRefresh,
     this.refreshingFromGesture = false,
+    this.presentation = false,
   });
 
   final Future<FinancialRead<PortfolioTargetsData>> future;
@@ -27,6 +28,7 @@ class PortfolioTargetsPage extends StatelessWidget {
   final ValueChanged<String?> onAccountChanged;
   final Future<void> Function()? onRefresh;
   final bool refreshingFromGesture;
+  final bool presentation;
 
   @override
   Widget build(BuildContext context) =>
@@ -76,6 +78,7 @@ class PortfolioTargetsPage extends StatelessWidget {
 
           return PortfolioTargetsContent(
             data: read.data,
+            presentation: presentation || read.profile.isRestrictedView,
             baseCurrency: read.baseCurrency,
             onAccountChanged: onAccountChanged,
             onRefresh: onRefresh,
@@ -97,6 +100,7 @@ class PortfolioTargetsContent extends StatelessWidget {
     required this.onRetry,
     this.onRefresh,
     this.busy = false,
+    this.presentation = false,
   });
 
   final PortfolioTargetsData data;
@@ -105,11 +109,12 @@ class PortfolioTargetsContent extends StatelessWidget {
   final VoidCallback onRetry;
   final Future<void> Function()? onRefresh;
   final bool busy;
+  final bool presentation;
 
   String _percent(BuildContext context, double value) =>
       allocationValue(value, AllocationUnit.fraction, null, context: context);
 
-  String _money(BuildContext context, double value) => allocationValue(
+  String _money(BuildContext context, double value) => presentation ? '••••••' : allocationValue(
     value,
     AllocationUnit.baseCurrency,
     baseCurrency,

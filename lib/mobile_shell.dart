@@ -814,6 +814,9 @@ class _MobileShellState extends State<MobileShell>
       },
       readData: (profile) {
         ensureCurrent();
+        if (_presentationEnabled(profile)) {
+          throw const PortfolioApiException('PnL read superseded', kind: PortfolioFailureKind.readSuperseded);
+        }
         return readData(service, profile, serverUrl, jwt);
       },
       retryDelays: _contextRetryDelays,
@@ -1025,7 +1028,9 @@ class _MobileShellState extends State<MobileShell>
                                         _allocationsData,
                                       ),
                                     ),
-                                  _Destination.pnl => PortfolioPnlPage(
+                                  _Destination.pnl => _presentationEnabled(data!.profile)
+                                    ? Center(child: Text(AppLocalizations.of(context)!.goalsRestricted))
+                                    : PortfolioPnlPage(
                                     revision: _pnlRevision,
                                     active:
                                         _navigation.destination ==
@@ -1035,6 +1040,7 @@ class _MobileShellState extends State<MobileShell>
                                     loadPercentages: _loadPnlPercentages,
                                   ),
                                   _Destination.goals => PortfolioTargetsPage(
+                                    presentation: _presentationEnabled(data!.profile),
                                     future: _goalsData!,
                                     contextRevision:
                                         '$_sessionRevision:${_goalsAccountId ?? 'all'}',
