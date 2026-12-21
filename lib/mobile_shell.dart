@@ -1012,6 +1012,7 @@ class _MobileShellState extends State<MobileShell>
                                     _investedEarned(data!),
                                   _Destination.allocations =>
                                     AllocationsPage.verified(
+                                      presentation: _presentationEnabled(data!.profile),
                                       verifiedFuture: _allocationsData!,
                                       parentHasError: snapshot.hasError,
                                       accountName: _accountName,
