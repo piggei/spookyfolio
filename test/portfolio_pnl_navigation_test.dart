@@ -604,12 +604,62 @@ void main() {
 
     await preferences.setPresentation(true);
     await tester.pump();
-    api.pendingDaily!.complete(api.response({}));
+    final request = api.dailyRequests.single;
+    final json = jsonDecode(request.body) as Map<String, dynamic>;
+    final start = pnlDate(json['startDate'] as String)!;
+    final end = pnlDate(json['endDate'] as String)!;
+    api.pendingDaily!.complete(api.response({
+      ...json,
+      'userId': request.headers['authorization'],
+      'baseCurrency': 'EUR',
+      'days': [
+        for (var date = start; !date.isAfter(end);
+            date = date.add(const Duration(days: 1)))
+          {
+            'date': pnlKey(date),
+            'pnl': {'status': 'available', 'dailyPnl': '987654.32'},
+          },
+      ],
+    }));
     await tester.pumpAndSettle();
     expect(find.byType(PortfolioPnlPage), findsNothing);
     expect(find.byKey(const ValueKey('pnl-page')), findsNothing);
     expect(api.dailyRequests, hasLength(1));
     expect(api.percentages, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('presentation discards pending calendar percentages', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    await select(tester, 'pnl');
+    api.pendingPercent = Completer<http.Response>();
+    final chip = find.byKey(const ValueKey('pnl-unit-percent'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.percentages, hasLength(1));
+
+    await preferences.setPresentation(true);
+    await tester.pump();
+    final json = jsonDecode(api.percentages.single.body) as Map<String, dynamic>;
+    api.pendingPercent!.complete(api.response([
+      for (final period in json['periods'] as List)
+        {...(period as Map<String, dynamic>), 'percentage': 98.76},
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.byType(PortfolioPnlPage, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('pnl-page'), skipOffstage: false), findsNothing);
+    expect(api.percentages, hasLength(1));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
