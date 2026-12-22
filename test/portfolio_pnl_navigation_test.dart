@@ -26,6 +26,9 @@ class PnlApi {
   bool unavailableToday = false;
   Completer<http.Response>? pendingDaily;
   bool restricted = false;
+  bool canUpdateSettings = false;
+  bool rejectSettings = false;
+  String performanceMethod = 'ROAI';
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
   double dailyAmount = 10;
@@ -46,14 +49,30 @@ class PnlApi {
           return response({
             'id': request.headers['authorization'],
             'scopes': ['portfolio:read:values', 'account:read'],
+            'permissions': [if (canUpdateSettings) 'updateUserSettings'],
             'settings': {
               'spookyfolio': {'showPnl': showPnl, 'showTargets': showTargets},
               'baseCurrency': 'EUR',
-              'performanceCalculationType': 'ROAI',
+              'performanceCalculationType': performanceMethod,
               'isRestrictedView': restricted,
               'viewMode': zen ? 'ZEN' : 'DEFAULT',
             },
           });
+        case '/api/v1/user/setting':
+          if (request.method != 'PUT') throw StateError('Expected PUT');
+          if (!canUpdateSettings || rejectSettings) {
+            return http.Response('', 403);
+          }
+          final settings = jsonDecode(request.body) as Map<String, dynamic>;
+          final mobile = settings['spookyfolio'];
+          if (mobile is Map<String, dynamic>) {
+            showPnl = mobile['showPnl'] as bool? ?? showPnl;
+            showTargets = mobile['showTargets'] as bool? ?? showTargets;
+          }
+          performanceMethod =
+              settings['performanceCalculationType'] as String? ??
+              performanceMethod;
+          return response({});
         case '/api/v1/portfolio/details':
           return response({'holdings': []});
         case '/api/v1/accounts':
@@ -857,4 +876,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('shared settings expose only methods supported by edition', (
+    tester,
+  ) async {
+    for (final ng in [false, true]) {
+      final api = PnlApi()..canUpdateSettings = true;
+      await tester.pumpWidget(app(api, ng: ng, jwt: 'settings-$ng'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-settings');
+      final finder = find.byKey(const ValueKey('settings-performance-method'));
+      await tester.ensureVisible(finder);
+      final dropdown = tester.widget<DropdownButton<String>>(finder);
+      expect(dropdown.items!.map((item) => item.value).toList(),
+          ng ? ['ROI', 'ROAI', 'TWR', 'MWR'] : ['ROI', 'ROAI']);
+      expect(dropdown.value, 'ROAI');
+      expect(find.byKey(const ValueKey('settings-show-pnl')),
+          ng ? findsOneWidget : findsNothing);
+      expect(find.byKey(const ValueKey('settings-show-targets')),
+          ng ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  test('shared settings use authenticated partial PUT requests', () async {
+    final api = PnlApi()..canUpdateSettings = true;
+    await api.client.updateUserSettings(
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
+      settings: {'spookyfolio': {'showPnl': false}},
+    );
+    final request = api.requests.single;
+    expect(request.method, 'PUT');
+    expect(request.headers['authorization'], 'Bearer settings');
+    expect(jsonDecode(request.body), {'spookyfolio': {'showPnl': false}});
+    final profile = await api.client.getProfile(
+      serverUrl: 'https://example.test', jwt: 'settings',
+    );
+    expect(profile.showPnl, isFalse);
+    expect(profile.showTargets, isTrue);
+    expect(profile.performanceCalculationType, 'ROAI');
+    await api.client.updateUserSettings(
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
+      settings: {'performanceCalculationType': 'TWR'},
+    );
+    expect(api.performanceMethod, 'TWR');
+    api.rejectSettings = true;
+    await expectLater(
+      api.client.updateUserSettings(
+        serverUrl: 'https://example.test',
+        jwt: 'settings',
+        settings: {'performanceCalculationType': 'MWR'},
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+    expect(api.performanceMethod, 'TWR');
+  });
+
 }
