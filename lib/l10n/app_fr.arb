@@ -981,5 +981,6 @@
   "settingsPresentationMode": "Mode présentation",
   "settingsPresentationHint": "Masquer les montants financiers personnels dans l’application",
   "pnlPresentationUnavailable": "Le PnL est indisponible en mode présentation.",
-  "settingsAlwaysDisabled": "Désactivé dans l’application"
+  "settingsAlwaysDisabled": "Désactivé dans l’application",
+  "settingsServerDisplayRestriction": "Les informations masquées par le serveur restent indisponibles."
 }

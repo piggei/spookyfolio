@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'portfolio_client.dart';
 import 'portfolio_evolution.dart';
 
-/// Only the explicit server monetary channels are plotted, in base currency.
+/// Plots monetary channels or server-normalized presentation channels.
 class InteractiveInvestedEarnedChart extends StatefulWidget {
   const InteractiveInvestedEarnedChart({
     super.key,
@@ -87,6 +87,12 @@ class _InteractiveInvestedEarnedChartState
     final hasMoney = _points.any(
       (p) => p.investedCapital != null || p.portfolioValue != null,
     );
+    final normalized = widget.presentation && !hasMoney;
+    final hasNormalized = _points.any(
+      (p) =>
+          p.normalizedInvestedCapital != null ||
+          p.normalizedPortfolioValue != null,
+    );
     final selected = _points.isEmpty
         ? null
         : _points[_selected ?? _points.length - 1];
@@ -128,11 +134,12 @@ class _InteractiveInvestedEarnedChartState
           ],
         ),
         const SizedBox(height: 8),
-        Text(
-          validCurrency
-              ? '${AppLocalizations.of(context)!.settingsBaseCurrency}: $currency'
-              : AppLocalizations.of(context)!.chartBaseCurrencyUnavailable,
-        ),
+        if (!widget.presentation)
+          Text(
+            validCurrency
+                ? '${AppLocalizations.of(context)!.settingsBaseCurrency}: $currency'
+                : AppLocalizations.of(context)!.chartBaseCurrencyUnavailable,
+          ),
         if (_evolution.hasErrors)
           Text(AppLocalizations.of(context)!.chartIncompleteHistory),
         if (_points.isEmpty)
@@ -141,9 +148,9 @@ class _InteractiveInvestedEarnedChartState
             child: Text(AppLocalizations.of(context)!.chartNoMonetaryHistory),
           )
         else ...[
-          if (!hasMoney)
+          if (!hasMoney && !(normalized && hasNormalized))
             Text(AppLocalizations.of(context)!.chartMonetaryAccess)
-          else if (!_evolution.hasCompleteMonetarySeries)
+          else if (!normalized && !_evolution.hasCompleteMonetarySeries)
             Text(AppLocalizations.of(context)!.chartMonetaryGaps),
           LayoutBuilder(
             builder: (context, constraints) => Semantics(
@@ -162,6 +169,7 @@ class _InteractiveInvestedEarnedChartState
                   child: CustomPaint(
                     painter: _MonetaryPainter(
                       points: _points,
+                      normalized: normalized,
                       selected: _selected ?? _points.length - 1,
                       investedColor: scheme.primary,
                       valueColor: scheme.tertiary,
@@ -199,14 +207,14 @@ class _InteractiveInvestedEarnedChartState
             Text(
               AppLocalizations.of(context)!
                   .chartSelectedInvested(money(selected.investedCapital)),
-            key: const ValueKey('evolution-selected-invested'),
-          ),
+              key: const ValueKey('evolution-selected-invested'),
+            ),
           if (!widget.presentation)
             Text(
               AppLocalizations.of(context)!
                   .chartSelectedValue(money(selected.portfolioValue)),
-            key: const ValueKey('evolution-selected-value'),
-          ),
+              key: const ValueKey('evolution-selected-value'),
+            ),
         ],
       ],
     );
@@ -227,6 +235,7 @@ double _position(List<PortfolioEvolutionPoint> points, int index) {
 class _MonetaryPainter extends CustomPainter {
   const _MonetaryPainter({
     required this.points,
+    required this.normalized,
     required this.selected,
     required this.investedColor,
     required this.valueColor,
@@ -234,6 +243,7 @@ class _MonetaryPainter extends CustomPainter {
   });
 
   final List<PortfolioEvolutionPoint> points;
+  final bool normalized;
   final int selected;
   final Color investedColor;
   final Color valueColor;
@@ -242,8 +252,13 @@ class _MonetaryPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 2 * _inset) return;
+    double? invested(PortfolioEvolutionPoint point) =>
+        normalized ? point.normalizedInvestedCapital : point.investedCapital;
+    double? value(PortfolioEvolutionPoint point) =>
+        normalized ? point.normalizedPortfolioValue : point.portfolioValue;
+
     final values = [
-      for (final p in points) ...[?p.investedCapital, ?p.portfolioValue],
+      for (final p in points) ...[?invested(p), ?value(p)],
     ];
     if (values.isEmpty) return;
     // Scale before finding bounds so even extreme finite monetary values cannot
@@ -312,13 +327,14 @@ class _MonetaryPainter extends CustomPainter {
       }
     }
 
-    series((p) => p.investedCapital, investedColor, square: false);
-    series((p) => p.portfolioValue, valueColor, square: true);
+    series(invested, investedColor, square: false);
+    series(value, valueColor, square: true);
   }
 
   @override
   bool shouldRepaint(covariant _MonetaryPainter oldDelegate) =>
       points != oldDelegate.points ||
+      normalized != oldDelegate.normalized ||
       selected != oldDelegate.selected ||
       investedColor != oldDelegate.investedColor ||
       valueColor != oldDelegate.valueColor ||

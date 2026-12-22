@@ -574,7 +574,8 @@ class ActivityCard extends StatelessWidget {
               ],
               if (identity(a.symbol) != null && a.symbol != description)
                 Text(a.symbol!),
-              if ((!presentation && a.quantity != null) || a.unitPrice != null) ...[
+              if ((!presentation && a.quantity != null) ||
+                  a.unitPrice != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 12,

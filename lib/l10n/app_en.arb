@@ -1381,5 +1381,6 @@
   "settingsPresentationMode": "Presentation mode",
   "settingsPresentationHint": "Hide personal financial amounts in the app",
   "pnlPresentationUnavailable": "PnL is unavailable in presentation mode.",
-  "settingsAlwaysDisabled": "Disabled in the app"
+  "settingsAlwaysDisabled": "Disabled in the app",
+  "settingsServerDisplayRestriction": "Information hidden by the server remains unavailable."
 }

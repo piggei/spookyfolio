@@ -21,7 +21,8 @@ class AppViewPreferences extends ChangeNotifier {
   bool get forcePresentation => _presentation == DisplayPreference.enabled;
   bool get forceZen => _zen == DisplayPreference.enabled;
 
-  bool presentationEnabled(bool serverEnabled) => serverEnabled || forcePresentation;
+  bool presentationEnabled(bool serverEnabled) =>
+      serverEnabled || forcePresentation;
   bool zenEnabled(bool serverEnabled) => switch (_zen) {
     DisplayPreference.followServer => serverEnabled,
     DisplayPreference.enabled => true,
@@ -70,13 +71,14 @@ class AppViewPreferences extends ChangeNotifier {
     value ? DisplayPreference.enabled : DisplayPreference.followServer,
   );
 
-  Future<void> setPresentationChoice(DisplayPreference value) => _serialize(() async {
-    if (value == _presentation) return;
-    await _preferences.setString('$presentationKey.choice', value.name);
-    if (_disposed) return;
-    _presentation = value;
-    notifyListeners();
-  });
+  Future<void> setPresentationChoice(DisplayPreference value) =>
+      _serialize(() async {
+        if (value == _presentation) return;
+        await _preferences.setString('$presentationKey.choice', value.name);
+        if (_disposed) return;
+        _presentation = value;
+        notifyListeners();
+      });
 
   Future<void> setZenChoice(DisplayPreference value) => _serialize(() async {
     if (value == _zen) return;

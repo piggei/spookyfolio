@@ -23,6 +23,7 @@ Widget app(
   Brightness brightness = Brightness.light,
   double textScale = 1,
   Object? revision,
+  bool presentation = false,
 }) => MaterialApp(
   localizationsDelegates: appLocalizationDelegates,
 
@@ -36,6 +37,7 @@ Widget app(
             history: data,
             baseCurrency: currency,
             contextRevision: revision,
+            presentation: presentation,
           ),
         ],
       ),
@@ -83,6 +85,130 @@ RecordingCanvas record(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('presentation draws both normalized server series', (
+    tester,
+  ) async {
+    final data = history([
+      {'date': '2026-01-01', 'totalInvestment': .2, 'valueInPercentage': .3},
+      {'date': '2026-01-02', 'totalInvestment': .5, 'valueInPercentage': .7},
+      {'date': '2026-01-03', 'totalInvestment': 1.0, 'valueInPercentage': 1.0},
+    ]);
+
+    await tester.pumpWidget(app(data, presentation: true));
+
+    final canvas = record(tester);
+
+    expect(canvas.circles, hasLength(1));
+    expect(canvas.squares, hasLength(1));
+    expect(
+      canvas.lines.where((line) => line.$3 == canvas.circles.single.$2),
+      hasLength(2),
+    );
+    expect(
+      canvas.lines.where((line) => line.$3 == canvas.squares.single.$2),
+      hasLength(2),
+    );
+
+    await select(tester, 0);
+
+    expect(
+      find.byKey(const ValueKey('evolution-selected-date')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('evolution-selected-invested')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('evolution-selected-value')),
+      findsNothing,
+    );
+    expect(find.textContaining('EUR'), findsNothing);
+    expect(find.textContaining('Access or subscription'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('normalized series preserve missing observations', (
+    tester,
+  ) async {
+    final data = history([
+      {'date': '2026-01-01', 'totalInvestment': .2, 'valueInPercentage': .3},
+      {'date': '2026-01-02', 'totalInvestment': null, 'valueInPercentage': .7},
+      {'date': '2026-01-03', 'totalInvestment': 1.0, 'valueInPercentage': 1.0},
+    ]);
+
+    await tester.pumpWidget(app(data, presentation: true));
+
+    final canvas = record(tester);
+
+    expect(canvas.circles, hasLength(1));
+    expect(canvas.squares, hasLength(1));
+    expect(
+      canvas.lines.where((line) => line.$3 == canvas.circles.single.$2),
+      isEmpty,
+    );
+    expect(
+      canvas.lines.where((line) => line.$3 == canvas.squares.single.$2),
+      hasLength(2),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('local presentation preserves monetary chart geometry', (
+    tester,
+  ) async {
+    final data = history([point(1, 12345, 23456), point(2, 34567, 45678)]);
+
+    await tester.pumpWidget(app(data));
+    final normal = record(tester);
+
+    await tester.pumpWidget(app(data, presentation: true));
+    final masked = record(tester);
+
+    expect(masked.lines, normal.lines);
+    expect(masked.circles, normal.circles);
+    expect(masked.squares, normal.squares);
+
+    expect(
+      find.byKey(const ValueKey('evolution-selected-invested')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('evolution-selected-value')),
+      findsNothing,
+    );
+
+    await select(tester, 0);
+
+    expect(find.textContaining('EUR'), findsNothing);
+    expect(find.textContaining('12,345'), findsNothing);
+    expect(find.textContaining('23,456'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving presentation restores explicit monetary amounts', (
+    tester,
+  ) async {
+    final data = history([point(1, 10, 20), point(2, 30, 40)]);
+
+    await tester.pumpWidget(app(data, presentation: true));
+
+    expect(
+      find.byKey(const ValueKey('evolution-selected-value')),
+      findsNothing,
+    );
+
+    await tester.pumpWidget(app(data));
+
+    expect(find.text('Invested Capital: 30.00 EUR'), findsOneWidget);
+    expect(find.text('Portfolio Value: 40.00 EUR'), findsOneWidget);
+
+    await select(tester, 0);
+
+    expect(find.text('Invested Capital: 10.00 EUR'), findsOneWidget);
+    expect(find.text('Portfolio Value: 20.00 EUR'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'plots both monetary lines and selects exact server amounts by date',
     (tester) async {

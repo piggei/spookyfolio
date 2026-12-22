@@ -76,8 +76,14 @@ void main() {
       expect(controller.forceZen, isFalse);
       expect(controller.forcePresentation, isTrue);
       final storage = SharedPreferencesAsync();
-      expect(await storage.getString('${AppViewPreferences.zenKey}.choice'), 'followServer');
-      expect(await storage.getString('${AppViewPreferences.presentationKey}.choice'), 'enabled');
+      expect(
+        await storage.getString('${AppViewPreferences.zenKey}.choice'),
+        'followServer',
+      );
+      expect(
+        await storage.getString('${AppViewPreferences.presentationKey}.choice'),
+        'enabled',
+      );
     },
   );
   test('legacy booleans migrate and explicit disabled persists', () async {
@@ -100,5 +106,4 @@ void main() {
     expect(restored.presentationEnabled(true), isTrue);
     expect(restored.zenEnabled(true), isFalse);
   });
-
 }

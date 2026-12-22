@@ -981,5 +981,6 @@
   "settingsPresentationMode": "Presentatiemodus",
   "settingsPresentationHint": "Persoonlijke financiële bedragen in de app verbergen",
   "pnlPresentationUnavailable": "Winst en verlies is niet beschikbaar in de presentatiemodus.",
-  "settingsAlwaysDisabled": "Uitgeschakeld in de app"
+  "settingsAlwaysDisabled": "Uitgeschakeld in de app",
+  "settingsServerDisplayRestriction": "Door de server verborgen informatie blijft niet beschikbaar."
 }

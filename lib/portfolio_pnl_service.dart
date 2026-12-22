@@ -14,15 +14,19 @@ class PortfolioPnlService {
   }) async {
     if (!profile.canReadPnlPercentages) return null;
     final history = await client.getHistory(
-      serverUrl: serverUrl, jwt: jwt, range: 'max',
+      serverUrl: serverUrl,
+      jwt: jwt,
+      range: 'max',
     );
     if (!profile.isRestrictedView) return history;
-    return PortfolioHistory([
-      for (final point in history.points)
-        PortfolioPoint(date: point.date, calendarDate: point.calendarDate),
-    ], dateOfFirstActivity: history.dateOfFirstActivity,
-       hasErrors: history.hasErrors);
-
+    return PortfolioHistory(
+      [
+        for (final point in history.points)
+          PortfolioPoint(date: point.date, calendarDate: point.calendarDate),
+      ],
+      dateOfFirstActivity: history.dateOfFirstActivity,
+      hasErrors: history.hasErrors,
+    );
   }
 
   Future<Map<DateTime, double?>?> daily({

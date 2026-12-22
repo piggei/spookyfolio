@@ -278,6 +278,7 @@ class PortfolioPoint {
     this.totalInvestmentValueWithCurrencyEffect,
     this.valueWithCurrencyEffect,
     this.valueInPercentage,
+    this.totalInvestment,
   });
   final DateTime date;
   final double? value;
@@ -291,6 +292,7 @@ class PortfolioPoint {
   final double? totalInvestmentValueWithCurrencyEffect;
   final double? valueWithCurrencyEffect;
   final double? valueInPercentage;
+  final double? totalInvestment;
 }
 
 class PortfolioHistory {
@@ -348,6 +350,7 @@ class PortfolioHistory {
               'valueWithCurrencyEffect',
             ),
             valueInPercentage: _optionalNumber(item, 'valueInPercentage'),
+            totalInvestment: _optionalNumber(item, 'totalInvestment'),
             returnWithCurrencyEffect: _optionalNumber(
               item,
               'netPerformanceInPercentageWithCurrencyEffect',
@@ -620,14 +623,17 @@ class PortfolioClient {
     if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
       throw const FormatException('Invalid session token');
     }
-    final uri = ServerClient.infoUri(serverUrl).replace(
-      path: '/api/v1/user/setting',
-      query: '',
-    );
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v1/user/setting', query: '');
     final client = _clientFactory();
     try {
-      await _fetchJson(client, uri, jwt, body: settings, method: 'PUT')
-          .timeout(_timeout);
+      await _fetchJson(
+        client,
+        uri,
+        jwt,
+        body: settings,
+        method: 'PUT',
+      ).timeout(_timeout);
     } finally {
       client.close();
     }

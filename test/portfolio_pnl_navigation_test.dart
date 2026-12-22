@@ -196,6 +196,254 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('shared visibility controls persist independently', (
+    tester,
+  ) async {
+    final api = PnlApi()..canUpdateSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    await tapKey(tester, 'settings-show-pnl');
+
+    expect(api.showPnl, isFalse);
+    expect(api.showTargets, isTrue);
+
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('settings-show-pnl')),
+          )
+          .value,
+      isFalse,
+    );
+
+    await tapKey(tester, 'settings-show-targets');
+
+    expect(api.showPnl, isFalse);
+    expect(api.showTargets, isFalse);
+
+    final writes = api.requests
+        .where((request) => request.method == 'PUT')
+        .toList();
+
+    expect(writes, hasLength(2));
+
+    expect(jsonDecode(writes[0].body), {
+      'spookyfolio': {'showPnl': false},
+    });
+
+    expect(jsonDecode(writes[1].body), {
+      'spookyfolio': {'showTargets': false},
+    });
+
+    expect(api.performanceMethod, 'ROAI');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('performance selection saves and reloads financial data', (
+    tester,
+  ) async {
+    final api = PnlApi()..canUpdateSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final historyCount = api.histories.length;
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder.hitTestable());
+    await tester.pumpAndSettle();
+
+    final option = find.text('MWR').hitTestable();
+    expect(option, findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(api.performanceMethod, 'MWR');
+
+    expect(tester.widget<DropdownButton<String>>(finder).value, 'MWR');
+
+    final writes = api.requests
+        .where((request) => request.method == 'PUT')
+        .toList();
+
+    expect(writes, hasLength(1));
+
+    expect(jsonDecode(writes.single.body), {
+      'performanceCalculationType': 'MWR',
+    });
+
+    expect(api.histories.length, greaterThan(historyCount));
+    expect(api.showPnl, isTrue);
+    expect(api.showTargets, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejected performance selection preserves server method', (
+    tester,
+  ) async {
+    final api = PnlApi()
+      ..canUpdateSettings = true
+      ..rejectSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder.hitTestable());
+    await tester.pumpAndSettle();
+
+    final option = find.text('MWR').hitTestable();
+    expect(option, findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(api.performanceMethod, 'ROAI');
+
+    expect(tester.widget<DropdownButton<String>>(finder).value, 'ROAI');
+
+    expect(
+      api.requests.where((request) => request.method == 'PUT'),
+      hasLength(1),
+    );
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shared settings are read only without permission', (
+    tester,
+  ) async {
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await tester.ensureVisible(finder);
+
+    expect(tester.widget<DropdownButton<String>>(finder).onChanged, isNull);
+
+    for (final key in ['settings-show-pnl', 'settings-show-targets']) {
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).onChanged,
+        isNull,
+      );
+    }
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('explicit display choices report server restrictions', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+
+    final api = PnlApi()
+      ..restricted = true
+      ..zen = true;
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    const presentationNotice = ValueKey('settings-presentation-restriction');
+    const zenNotice = ValueKey('settings-zen-restriction');
+
+    for (final presentation in DisplayPreference.values) {
+      for (final zen in DisplayPreference.values) {
+        await preferences.setPresentationChoice(presentation);
+        await preferences.setZenChoice(zen);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(presentationNotice),
+          presentation == DisplayPreference.disabled
+              ? findsOneWidget
+              : findsNothing,
+        );
+
+        expect(
+          find.byKey(zenNotice),
+          zen == DisplayPreference.disabled ? findsOneWidget : findsNothing,
+        );
+
+        expect(tester.takeException(), isNull);
+      }
+    }
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('disabled local display modes need no unrestricted notice', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+
+    await preferences.setPresentationChoice(DisplayPreference.disabled);
+    await preferences.setZenChoice(DisplayPreference.disabled);
+
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    expect(
+      find.byKey(const ValueKey('settings-presentation-restriction')),
+      findsNothing,
+    );
+
+    expect(
+      find.byKey(const ValueKey('settings-zen-restriction')),
+      findsNothing,
+    );
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('presentation removes a financial route above the shell', (
     tester,
   ) async {
@@ -612,11 +860,20 @@ void main() {
         find.byKey(const ValueKey('destination-goals')),
         ng ? findsOneWidget : findsNothing,
       );
-      expect(find.byKey(const ValueKey('destination-allocations')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('destination-allocations')),
+        findsOneWidget,
+      );
       await tapKey(tester, 'main-navigation');
       await tapKey(tester, 'section-portfolio');
-      expect(find.byKey(const ValueKey('destination-activity')), findsOneWidget);
-      expect(find.byKey(const ValueKey('destination-accounts')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('destination-activity')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('destination-accounts')),
+        findsOneWidget,
+      );
       await tapKey(tester, 'main-navigation');
       await tapKey(tester, 'section-dashboard');
       expect(
@@ -888,13 +1145,19 @@ void main() {
       final finder = find.byKey(const ValueKey('settings-performance-method'));
       await tester.ensureVisible(finder);
       final dropdown = tester.widget<DropdownButton<String>>(finder);
-      expect(dropdown.items!.map((item) => item.value).toList(),
-          ng ? ['ROI', 'ROAI', 'TWR', 'MWR'] : ['ROI', 'ROAI']);
+      expect(
+        dropdown.items!.map((item) => item.value).toList(),
+        ng ? ['ROI', 'ROAI', 'TWR', 'MWR'] : ['ROI', 'ROAI'],
+      );
       expect(dropdown.value, 'ROAI');
-      expect(find.byKey(const ValueKey('settings-show-pnl')),
-          ng ? findsOneWidget : findsNothing);
-      expect(find.byKey(const ValueKey('settings-show-targets')),
-          ng ? findsOneWidget : findsNothing);
+      expect(
+        find.byKey(const ValueKey('settings-show-pnl')),
+        ng ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('settings-show-targets')),
+        ng ? findsOneWidget : findsNothing,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }
@@ -905,14 +1168,19 @@ void main() {
     await api.client.updateUserSettings(
       serverUrl: 'https://example.test',
       jwt: 'settings',
-      settings: {'spookyfolio': {'showPnl': false}},
+      settings: {
+        'spookyfolio': {'showPnl': false},
+      },
     );
     final request = api.requests.single;
     expect(request.method, 'PUT');
     expect(request.headers['authorization'], 'Bearer settings');
-    expect(jsonDecode(request.body), {'spookyfolio': {'showPnl': false}});
+    expect(jsonDecode(request.body), {
+      'spookyfolio': {'showPnl': false},
+    });
     final profile = await api.client.getProfile(
-      serverUrl: 'https://example.test', jwt: 'settings',
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
     );
     expect(profile.showPnl, isFalse);
     expect(profile.showTargets, isTrue);
@@ -934,5 +1202,4 @@ void main() {
     );
     expect(api.performanceMethod, 'TWR');
   });
-
 }

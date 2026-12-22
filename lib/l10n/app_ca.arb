@@ -981,5 +981,6 @@
   "settingsPresentationMode": "Mode de presentació",
   "settingsPresentationHint": "Amaga els imports financers personals a l’aplicació",
   "pnlPresentationUnavailable": "El PnL no està disponible en mode de presentació.",
-  "settingsAlwaysDisabled": "Desactivat a l’aplicació"
+  "settingsAlwaysDisabled": "Desactivat a l’aplicació",
+  "settingsServerDisplayRestriction": "La informació que el servidor oculta continua sense estar disponible."
 }

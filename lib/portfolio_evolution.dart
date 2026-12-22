@@ -13,6 +13,9 @@ class PortfolioEvolution {
              investedCapital: point.totalInvestmentValueWithCurrencyEffect,
              portfolioValue: point.valueWithCurrencyEffect,
              normalizedPortfolioValue: point.valueInPercentage,
+             normalizedInvestedCapital: point.valueInPercentage == null
+                 ? null
+                 : point.totalInvestment,
            ),
          ),
        ),
@@ -33,6 +36,7 @@ class PortfolioEvolutionPoint {
     this.investedCapital,
     this.portfolioValue,
     this.normalizedPortfolioValue,
+    this.normalizedInvestedCapital,
   });
   final DateTime date;
   final double? investedCapital;
@@ -40,6 +44,7 @@ class PortfolioEvolutionPoint {
 
   /// Restricted/Zen series, a fraction of a reference value, never money.
   final double? normalizedPortfolioValue;
+  final double? normalizedInvestedCapital;
   bool get hasMonetaryComparison =>
       investedCapital != null && portfolioValue != null;
 }

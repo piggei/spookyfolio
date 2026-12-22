@@ -954,22 +954,26 @@ class _PortfolioPnlPageState extends State<PortfolioPnlPage> {
             ),
             if (!widget.presentation)
               Wrap(
-              spacing: 6,
-              children: [
-                ChoiceChip(
-                  key: const ValueKey('pnl-unit-money'),
-                  label: Text(_read!.baseCurrency!),
-                  selected: !_percent,
-                  onSelected: _loadingValues ? null : (_) => _changeUnit(false),
-                ),
-                ChoiceChip(
-                  key: const ValueKey('pnl-unit-percent'),
-                  label: const Text('%'),
-                  selected: _percent,
-                  onSelected: _loadingValues ? null : (_) => _changeUnit(true),
-                ),
-              ],
-            ),
+                spacing: 6,
+                children: [
+                  ChoiceChip(
+                    key: const ValueKey('pnl-unit-money'),
+                    label: Text(_read!.baseCurrency!),
+                    selected: !_percent,
+                    onSelected: _loadingValues
+                        ? null
+                        : (_) => _changeUnit(false),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey('pnl-unit-percent'),
+                    label: const Text('%'),
+                    selected: _percent,
+                    onSelected: _loadingValues
+                        ? null
+                        : (_) => _changeUnit(true),
+                  ),
+                ],
+              ),
             if (_view == PnlView.last30)
               Center(child: Text(title, style: theme.textTheme.titleMedium))
             else
