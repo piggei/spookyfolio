@@ -620,23 +620,19 @@ void main() {
     }
   });
 
-  testWidgets('Presentation keeps PnL unavailable without financial reads', (
+  testWidgets('Presentation exposes only the percentage calendar', (
     tester,
   ) async {
     final api = PnlApi()..restricted = true;
     await tester.pumpWidget(app(api, jwt: 'restricted'));
     await tester.pumpAndSettle();
-    final count = api.histories.length;
     await select(tester, 'pnl');
-    expect(api.histories, hasLength(count));
-    expect(api.percentages, isEmpty);
+    expect(api.percentages, isNotEmpty);
     expect(api.dailyRequests, isEmpty);
-    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byType(PortfolioPnlPage), findsOneWidget);
     expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-    expect(
-      find.text('PnL is unavailable in presentation mode.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('pnl-unit-percent')), findsNothing);
+    expect(find.textContaining('1.25%'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
