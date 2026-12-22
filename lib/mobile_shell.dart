@@ -1724,7 +1724,38 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
-  Widget _sharedSettings() {
+  List<Widget> _visibilitySettings() {
+    final profile = _financialProfile;
+    final l10n = AppLocalizations.of(context)!;
+    final writable =
+        !_savingSharedSettings &&
+        (profile?.permissions.contains('updateUserSettings') ?? false);
+    if (!widget.isGhostfolioNg || profile == null) return const [];
+    return [
+      SwitchListTile(
+        key: const ValueKey('settings-show-pnl'),
+        title: Text(l10n.navigationPnl),
+        value: profile.showPnl,
+        onChanged: writable
+            ? (value) => _saveSharedSettings({
+                'spookyfolio': {'showPnl': value},
+              })
+            : null,
+      ),
+      SwitchListTile(
+        key: const ValueKey('settings-show-targets'),
+        title: Text(l10n.navigationGoals),
+        value: profile.showTargets,
+        onChanged: writable
+            ? (value) => _saveSharedSettings({
+                'spookyfolio': {'showTargets': value},
+              })
+            : null,
+      ),
+    ];
+  }
+
+  Widget _performanceSettings() {
     final profile = _financialProfile;
     final l10n = AppLocalizations.of(context)!;
     final methods = [
@@ -1735,56 +1766,30 @@ class _MobileShellState extends State<MobileShell>
     final writable =
         !_savingSharedSettings &&
         (profile?.permissions.contains('updateUserSettings') ?? false);
-    return Column(
-      children: [
-        if (widget.isGhostfolioNg && profile != null) ...[
-          SwitchListTile(
-            key: const ValueKey('settings-show-pnl'),
-            title: Text(l10n.navigationPnl),
-            value: profile.showPnl,
-            onChanged: writable
-                ? (value) => _saveSharedSettings({
-                    'spookyfolio': {'showPnl': value},
-                  })
-                : null,
-          ),
-          SwitchListTile(
-            key: const ValueKey('settings-show-targets'),
-            title: Text(l10n.navigationGoals),
-            value: profile.showTargets,
-            onChanged: writable
-                ? (value) => _saveSharedSettings({
-                    'spookyfolio': {'showTargets': value},
-                  })
-                : null,
-          ),
+    return ListTile(
+      title: Text(l10n.settingsPerformance),
+      subtitle: DropdownButton<String>(
+        key: const ValueKey('settings-performance-method'),
+        isExpanded: true,
+        value: methods.contains(profile?.performanceCalculationType)
+            ? profile!.performanceCalculationType
+            : null,
+        hint: Text(l10n.commonNotSpecified),
+        items: [
+          for (final method in methods)
+            DropdownMenuItem(value: method, child: Text(method)),
         ],
-        ListTile(
-          title: Text(l10n.settingsPerformance),
-          subtitle: DropdownButton<String>(
-            key: const ValueKey('settings-performance-method'),
-            isExpanded: true,
-            value: methods.contains(profile?.performanceCalculationType)
-                ? profile!.performanceCalculationType
-                : null,
-            hint: Text(l10n.commonNotSpecified),
-            items: [
-              for (final method in methods)
-                DropdownMenuItem(value: method, child: Text(method)),
-            ],
-            onChanged: writable
-                ? (value) async {
-                    if (value != null &&
-                        value != profile?.performanceCalculationType) {
-                      await _saveSharedSettings({
-                        'performanceCalculationType': value,
-                      });
-                    }
-                  }
-                : null,
-          ),
-        ),
-      ],
+        onChanged: writable
+            ? (value) async {
+                if (value != null &&
+                    value != profile?.performanceCalculationType) {
+                  await _saveSharedSettings({
+                    'performanceCalculationType': value,
+                  });
+                }
+              }
+            : null,
+      ),
     );
   }
 
@@ -1838,6 +1843,7 @@ class _MobileShellState extends State<MobileShell>
         ],
       ),
       const LocalePreferences(),
+      _performanceSettings(),
       if (widget.viewPreferences != null)
         ListenableBuilder(
           listenable: widget.viewPreferences!,
@@ -1930,10 +1936,13 @@ class _MobileShellState extends State<MobileShell>
                       ],
                     ),
                   ),
+                ..._visibilitySettings(),
               ],
             );
           },
-        ),
+        )
+      else
+        ..._visibilitySettings(),
       const Divider(),
       ListTile(
         title: Text(AppLocalizations.of(context)!.settingsServer),
@@ -1950,7 +1959,6 @@ class _MobileShellState extends State<MobileShell>
               AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
-      _sharedSettings(),
       const Divider(),
       const SizedBox(height: 12),
       OutlinedButton.icon(
