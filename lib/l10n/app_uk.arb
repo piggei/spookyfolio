@@ -980,5 +980,7 @@
   "settingsDisplaySaveFailed": "Не вдалося зберегти налаштування відображення.",
   "settingsPresentationMode": "Режим презентації",
   "settingsPresentationHint": "Приховати особисті фінансові суми в застосунку",
-  "pnlPresentationUnavailable": "Прибутки та збитки недоступні в режимі презентації."
+  "pnlPresentationUnavailable": "Прибутки та збитки недоступні в режимі презентації.",
+  "settingsAlwaysDisabled": "Вимкнено в застосунку",
+  "settingsServerDisplayRestriction": "Інформація, прихована сервером, залишається недоступною."
 }

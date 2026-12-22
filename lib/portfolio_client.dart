@@ -53,6 +53,9 @@ class GhostfolioProfile {
   final bool showPnl;
   final bool showTargets;
 
+  bool get canReadPnlPercentages =>
+      !isZenView && scopes.contains('portfolio:read:values');
+
   bool get canReadPnl =>
       !isRestrictedView &&
       !isZenView &&
@@ -275,6 +278,7 @@ class PortfolioPoint {
     this.totalInvestmentValueWithCurrencyEffect,
     this.valueWithCurrencyEffect,
     this.valueInPercentage,
+    this.totalInvestment,
   });
   final DateTime date;
   final double? value;
@@ -288,6 +292,7 @@ class PortfolioPoint {
   final double? totalInvestmentValueWithCurrencyEffect;
   final double? valueWithCurrencyEffect;
   final double? valueInPercentage;
+  final double? totalInvestment;
 }
 
 class PortfolioHistory {
@@ -345,6 +350,7 @@ class PortfolioHistory {
               'valueWithCurrencyEffect',
             ),
             valueInPercentage: _optionalNumber(item, 'valueInPercentage'),
+            totalInvestment: _optionalNumber(item, 'totalInvestment'),
             returnWithCurrencyEffect: _optionalNumber(
               item,
               'netPerformanceInPercentageWithCurrencyEffect',
@@ -607,6 +613,30 @@ class PortfolioClient {
   }) async {
     final json = await _get(serverUrl, jwt, '/api/v1/user');
     return GhostfolioProfile.fromJson(json);
+  }
+
+  Future<void> updateUserSettings({
+    required String serverUrl,
+    required String jwt,
+    required Map<String, Object?> settings,
+  }) async {
+    if (jwt.isEmpty || jwt.contains(RegExp(r'[\r\n]'))) {
+      throw const FormatException('Invalid session token');
+    }
+    final uri = ServerClient.infoUri(serverUrl)
+        .replace(path: '/api/v1/user/setting', query: '');
+    final client = _clientFactory();
+    try {
+      await _fetchJson(
+        client,
+        uri,
+        jwt,
+        body: settings,
+        method: 'PUT',
+      ).timeout(_timeout);
+    } finally {
+      client.close();
+    }
   }
 
   Future<Map<String, dynamic>> getEditableAccountJson({
@@ -1085,8 +1115,9 @@ class PortfolioClient {
     Uri uri,
     String jwt, {
     Map<String, Object?>? body,
+    String? method,
   }) async {
-    final request = http.Request(body == null ? 'GET' : 'POST', uri)
+    final request = http.Request(method ?? (body == null ? 'GET' : 'POST'), uri)
       ..followRedirects = false
       ..headers[HttpHeaders.acceptHeader] = 'application/json'
       ..headers[HttpHeaders.authorizationHeader] = 'Bearer $jwt';

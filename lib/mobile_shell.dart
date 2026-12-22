@@ -147,6 +147,7 @@ class _MobileShellState extends State<MobileShell>
       _financialRevision++;
       _accountsRevision++;
       _sessionRevision++;
+      _savingSharedSettings = false;
       final revision = _sessionRevision;
       final shellRoute = ModalRoute.of(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -689,8 +690,7 @@ class _MobileShellState extends State<MobileShell>
           revision != _goalsRevision ||
           financial != _financialRevision ||
           !widget.isGhostfolioNg ||
-          !_navigation.showTargets ||
-          _navigation.zen) {
+          !_navigation.showTargets) {
         throw const PortfolioApiException('Goals read superseded');
       }
     }
@@ -731,7 +731,6 @@ class _MobileShellState extends State<MobileShell>
 
   void _invalidateGoals() {
     if (!widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets ||
         !_goalsRequested) {
       return;
@@ -741,10 +740,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   void _refreshGoals() {
-    if (!mounted ||
-        !widget.isGhostfolioNg ||
-        _navigation.zen ||
-        !_navigation.showTargets) {
+    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) {
       return;
     }
     setState(() {
@@ -755,7 +751,6 @@ class _MobileShellState extends State<MobileShell>
   void _changeGoalsAccount(String? accountId) {
     if (!mounted ||
         !widget.isGhostfolioNg ||
-        _navigation.zen ||
         !_navigation.showTargets ||
         accountId == _goalsAccountId) {
       return;
@@ -769,10 +764,7 @@ class _MobileShellState extends State<MobileShell>
   }
 
   Future<void> _refreshGoalsFromGesture() async {
-    if (!mounted ||
-        !widget.isGhostfolioNg ||
-        _navigation.zen ||
-        !_navigation.showTargets) {
+    if (!mounted || !widget.isGhostfolioNg || !_navigation.showTargets) {
       return;
     }
 
@@ -890,12 +882,6 @@ class _MobileShellState extends State<MobileShell>
       },
       readData: (profile) {
         ensureCurrent();
-        if (_presentationEnabled(profile)) {
-          throw const PortfolioApiException(
-            'PnL read superseded',
-            kind: PortfolioFailureKind.readSuperseded,
-          );
-        }
         return readData(service, profile, serverUrl, jwt);
       },
       retryDelays: _contextRetryDelays,
@@ -906,21 +892,39 @@ class _MobileShellState extends State<MobileShell>
     return read;
   }
 
-  Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() => _readPnl(
-    (service, profile, server, jwt) =>
-        service.history(profile: profile, serverUrl: server, jwt: jwt),
-  );
+  Future<FinancialRead<PortfolioHistory?>> _loadPnlHistory() => _readPnl((
+    service,
+    profile,
+    server,
+    jwt,
+  ) async {
+    final history = await service.history(
+      profile: profile,
+      serverUrl: server,
+      jwt: jwt,
+    );
+    if (history == null || !_presentationEnabled(profile)) return history;
+    return PortfolioHistory(
+      [
+        for (final point in history.points)
+          PortfolioPoint(date: point.date, calendarDate: point.calendarDate),
+      ],
+      dateOfFirstActivity: history.dateOfFirstActivity,
+      hasErrors: history.hasErrors,
+    );
+  });
 
   Future<FinancialRead<Map<DateTime, double?>?>> _loadPnlDaily(
     PnlPeriod period,
-  ) => _readPnl(
-    (service, profile, server, jwt) => service.daily(
+  ) => _readPnl((service, profile, server, jwt) async {
+    if (_presentationEnabled(profile)) return null;
+    return service.daily(
       profile: profile,
       serverUrl: server,
       jwt: jwt,
       period: period,
-    ),
-  );
+    );
+  });
 
   Future<FinancialRead<Map<PnlPeriod, double?>?>> _loadPnlPercentages(
     List<PnlPeriod> periods,
@@ -1115,24 +1119,18 @@ class _MobileShellState extends State<MobileShell>
                                         _allocationsData,
                                       ),
                                     ),
-                                  _Destination.pnl =>
-                                    _presentationEnabled(data!.profile)
-                                        ? Center(
-                                            child: Text(
-                                              AppLocalizations.of(context)!
-                                                  .pnlPresentationUnavailable,
-                                            ),
-                                          )
-                                        : PortfolioPnlPage(
-                                            revision: _pnlRevision,
-                                            active:
-                                                _navigation.destination ==
-                                                _Destination.pnl,
-                                            loadHistory: _loadPnlHistory,
-                                            loadDaily: _loadPnlDaily,
-                                            loadPercentages:
-                                                _loadPnlPercentages,
-                                          ),
+                                  _Destination.pnl => PortfolioPnlPage(
+                                    presentation: _presentationEnabled(
+                                      data!.profile,
+                                    ),
+                                    revision: _pnlRevision,
+                                    active:
+                                        _navigation.destination ==
+                                        _Destination.pnl,
+                                    loadHistory: _loadPnlHistory,
+                                    loadDaily: _loadPnlDaily,
+                                    loadPercentages: _loadPnlPercentages,
+                                  ),
                                   _Destination.goals => PortfolioTargetsPage(
                                     presentation: _presentationEnabled(
                                       data!.profile,
@@ -1601,12 +1599,11 @@ class _MobileShellState extends State<MobileShell>
               history: true,
             ),
           )
-        else if (_presentationEnabled(data.profile))
-          const SizedBox(height: 180, child: Center(child: Text('••••••')))
         else if (data.history == null)
           Text(AppLocalizations.of(context)!.chartNoMonetaryHistory)
         else
           InteractiveInvestedEarnedChart(
+            presentation: _presentationEnabled(data.profile),
             history: data.history!,
             baseCurrency: data.profile.baseCurrency,
             contextRevision:
@@ -1676,6 +1673,121 @@ class _MobileShellState extends State<MobileShell>
     onRefresh: _refreshPortfolioFromGesture,
   );
 
+  bool _savingSharedSettings = false;
+
+  Future<void> _saveSharedSettings(Map<String, Object?> settings) async {
+    if (_savingSharedSettings) return;
+    final profile = _financialProfile;
+    if (profile == null ||
+        !profile.permissions.contains('updateUserSettings')) {
+      return;
+    }
+    final session = _sessionRevision;
+    final api = widget.client ?? PortfolioClient();
+    final server = widget.serverUrl;
+    final jwt = widget.jwt;
+    setState(() => _savingSharedSettings = true);
+    try {
+      await api.updateUserSettings(
+        serverUrl: server,
+        jwt: jwt,
+        settings: settings,
+      );
+      if (!_currentSession(session)) return;
+      final updated = await api.getProfile(serverUrl: server, jwt: jwt);
+      if (!_currentSession(session) || updated.id != profile.id) return;
+      setState(() {
+        final changed = !sameFinancialContext(profile, updated);
+        if (changed) {
+          _lastSnapshot = null;
+          _gestureSnapshot = null;
+          _gestureAllocations = null;
+          _gestureGoals = null;
+        }
+        _acceptFinancialContext(updated, source: 'settings');
+        if (!changed) _refresh();
+      });
+    } catch (_) {
+      if (!mounted || !_currentSession(session)) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.settingsDisplaySaveFailed,
+          ),
+        ),
+      );
+      setState(_refresh);
+    } finally {
+      if (_currentSession(session)) {
+        setState(() => _savingSharedSettings = false);
+      }
+    }
+  }
+
+  Widget _sharedSettings() {
+    final profile = _financialProfile;
+    final l10n = AppLocalizations.of(context)!;
+    final methods = [
+      'ROI',
+      'ROAI',
+      if (widget.isGhostfolioNg) ...['TWR', 'MWR'],
+    ];
+    final writable =
+        !_savingSharedSettings &&
+        (profile?.permissions.contains('updateUserSettings') ?? false);
+    return Column(
+      children: [
+        if (widget.isGhostfolioNg && profile != null) ...[
+          SwitchListTile(
+            key: const ValueKey('settings-show-pnl'),
+            title: Text(l10n.navigationPnl),
+            value: profile.showPnl,
+            onChanged: writable
+                ? (value) => _saveSharedSettings({
+                    'spookyfolio': {'showPnl': value},
+                  })
+                : null,
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-show-targets'),
+            title: Text(l10n.navigationGoals),
+            value: profile.showTargets,
+            onChanged: writable
+                ? (value) => _saveSharedSettings({
+                    'spookyfolio': {'showTargets': value},
+                  })
+                : null,
+          ),
+        ],
+        ListTile(
+          title: Text(l10n.settingsPerformance),
+          subtitle: DropdownButton<String>(
+            key: const ValueKey('settings-performance-method'),
+            isExpanded: true,
+            value: methods.contains(profile?.performanceCalculationType)
+                ? profile!.performanceCalculationType
+                : null,
+            hint: Text(l10n.commonNotSpecified),
+            items: [
+              for (final method in methods)
+                DropdownMenuItem(value: method, child: Text(method)),
+            ],
+            onChanged: writable
+                ? (value) async {
+                    if (value != null &&
+                        value != profile?.performanceCalculationType) {
+                      await _saveSharedSettings({
+                        'performanceCalculationType': value,
+                      });
+                    }
+                  }
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _settings(_Snapshot? data) => ListView(
     key: const ValueKey('settings-page'),
     padding: const EdgeInsets.all(20),
@@ -1740,42 +1852,84 @@ class _MobileShellState extends State<MobileShell>
                   l10n.settingsDisplay,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                SwitchListTile(
-                  key: const ValueKey('settings-presentation-mode'),
-                  title: Text(l10n.settingsPresentationMode),
-                  subtitle: Text(
-                    '${l10n.settingsPresentationHint}\n${preferences.forcePresentation ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
+                for (final presentation in [true, false])
+                  ListTile(
+                    key: ValueKey(
+                      presentation
+                          ? 'settings-presentation-mode'
+                          : 'settings-zen-mode',
+                    ),
+                    title: Text(
+                      presentation
+                          ? l10n.settingsPresentationMode
+                          : l10n.settingsZenMode,
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DropdownButton<DisplayPreference>(
+                          isExpanded: true,
+                          value: presentation
+                              ? preferences.presentationChoice
+                              : preferences.zenChoice,
+                          items: [
+                            DropdownMenuItem(
+                              value: DisplayPreference.followServer,
+                              child: Text(l10n.settingsFollowServer),
+                            ),
+                            DropdownMenuItem(
+                              value: DisplayPreference.enabled,
+                              child: Text(l10n.settingsAlwaysEnabled),
+                            ),
+                            DropdownMenuItem(
+                              value: DisplayPreference.disabled,
+                              child: Text(l10n.settingsAlwaysDisabled),
+                            ),
+                          ],
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            try {
+                              if (presentation) {
+                                await preferences.setPresentationChoice(value);
+                              } else {
+                                await preferences.setZenChoice(value);
+                              }
+                            } catch (_) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.settingsDisplaySaveFailed),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                        if (presentation
+                            ? preferences.presentationChoice ==
+                                      DisplayPreference.disabled &&
+                                  (_authorizationProfile ?? _financialProfile)
+                                          ?.isRestrictedView ==
+                                      true
+                            : preferences.zenChoice ==
+                                      DisplayPreference.disabled &&
+                                  (_authorizationProfile ?? _financialProfile)
+                                          ?.isZenView ==
+                                      true)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              l10n.settingsServerDisplayRestriction,
+                              key: ValueKey(
+                                presentation
+                                    ? 'settings-presentation-restriction'
+                                    : 'settings-zen-restriction',
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  value: preferences.forcePresentation,
-                  onChanged: (value) async {
-                    try {
-                      await preferences.setPresentation(value);
-                    } catch (_) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
-                      );
-                    }
-                  },
-                ),
-                SwitchListTile(
-                  key: const ValueKey('settings-zen-mode'),
-                  title: Text(l10n.settingsZenMode),
-                  subtitle: Text(
-                    '${l10n.settingsZenHint}\n${preferences.forceZen ? l10n.settingsAlwaysEnabled : l10n.settingsFollowServer}',
-                  ),
-                  value: preferences.forceZen,
-                  onChanged: (value) async {
-                    try {
-                      await preferences.setZen(value);
-                    } catch (_) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.settingsDisplaySaveFailed)),
-                      );
-                    }
-                  },
-                ),
               ],
             );
           },
@@ -1796,13 +1950,7 @@ class _MobileShellState extends State<MobileShell>
               AppLocalizations.of(context)!.commonNotSpecified,
         ),
       ),
-      ListTile(
-        title: Text(AppLocalizations.of(context)!.settingsPerformance),
-        subtitle: Text(
-          data?.profile.performanceCalculationType ??
-              AppLocalizations.of(context)!.commonNotSpecified,
-        ),
-      ),
+      _sharedSettings(),
       const Divider(),
       const SizedBox(height: 12),
       OutlinedButton.icon(
@@ -1929,17 +2077,13 @@ class _ShellNavigation {
   }
 
   List<_Destination> destinationsFor(_Section section) =>
-      zen && section == _Section.dashboard
-      ? const [_Destination.overview]
-      : zen && section == _Section.portfolio
-      ? const [_Destination.holdings]
-      : isGhostfolioNg && section == _Section.dashboard
+      section == _Section.dashboard
       ? [
           _Destination.overview,
-          _Destination.investedEarned,
-          if (showPnl) _Destination.pnl,
+          if (!zen) _Destination.investedEarned,
+          if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
           _Destination.allocations,
-          if (showTargets) _Destination.goals,
+          if (isGhostfolioNg && showTargets) _Destination.goals,
         ]
       : section.destinations;
 

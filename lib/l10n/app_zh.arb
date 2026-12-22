@@ -980,5 +980,7 @@
   "settingsDisplaySaveFailed": "无法保存显示偏好设置。",
   "settingsPresentationMode": "演示模式",
   "settingsPresentationHint": "在应用中隐藏个人财务金额",
-  "pnlPresentationUnavailable": "演示模式下无法查看盈亏。"
+  "pnlPresentationUnavailable": "演示模式下无法查看盈亏。",
+  "settingsAlwaysDisabled": "在应用中禁用",
+  "settingsServerDisplayRestriction": "服务器隐藏的信息仍然不可用。"
 }

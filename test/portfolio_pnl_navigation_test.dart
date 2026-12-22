@@ -26,6 +26,9 @@ class PnlApi {
   bool unavailableToday = false;
   Completer<http.Response>? pendingDaily;
   bool restricted = false;
+  bool canUpdateSettings = false;
+  bool rejectSettings = false;
+  String performanceMethod = 'ROAI';
   Completer<http.Response>? pendingPercent;
   final today = pnlToday();
   double dailyAmount = 10;
@@ -46,14 +49,30 @@ class PnlApi {
           return response({
             'id': request.headers['authorization'],
             'scopes': ['portfolio:read:values', 'account:read'],
+            'permissions': [if (canUpdateSettings) 'updateUserSettings'],
             'settings': {
               'spookyfolio': {'showPnl': showPnl, 'showTargets': showTargets},
               'baseCurrency': 'EUR',
-              'performanceCalculationType': 'ROAI',
+              'performanceCalculationType': performanceMethod,
               'isRestrictedView': restricted,
               'viewMode': zen ? 'ZEN' : 'DEFAULT',
             },
           });
+        case '/api/v1/user/setting':
+          if (request.method != 'PUT') throw StateError('Expected PUT');
+          if (!canUpdateSettings || rejectSettings) {
+            return http.Response('', 403);
+          }
+          final settings = jsonDecode(request.body) as Map<String, dynamic>;
+          final mobile = settings['spookyfolio'];
+          if (mobile is Map<String, dynamic>) {
+            showPnl = mobile['showPnl'] as bool? ?? showPnl;
+            showTargets = mobile['showTargets'] as bool? ?? showTargets;
+          }
+          performanceMethod =
+              settings['performanceCalculationType'] as String? ??
+              performanceMethod;
+          return response({});
         case '/api/v1/portfolio/details':
           return response({'holdings': []});
         case '/api/v1/accounts':
@@ -177,6 +196,254 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('shared visibility controls persist independently', (
+    tester,
+  ) async {
+    final api = PnlApi()..canUpdateSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    await tapKey(tester, 'settings-show-pnl');
+
+    expect(api.showPnl, isFalse);
+    expect(api.showTargets, isTrue);
+
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('settings-show-pnl')),
+          )
+          .value,
+      isFalse,
+    );
+
+    await tapKey(tester, 'settings-show-targets');
+
+    expect(api.showPnl, isFalse);
+    expect(api.showTargets, isFalse);
+
+    final writes = api.requests
+        .where((request) => request.method == 'PUT')
+        .toList();
+
+    expect(writes, hasLength(2));
+
+    expect(jsonDecode(writes[0].body), {
+      'spookyfolio': {'showPnl': false},
+    });
+
+    expect(jsonDecode(writes[1].body), {
+      'spookyfolio': {'showTargets': false},
+    });
+
+    expect(api.performanceMethod, 'ROAI');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('performance selection saves and reloads financial data', (
+    tester,
+  ) async {
+    final api = PnlApi()..canUpdateSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final historyCount = api.histories.length;
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder.hitTestable());
+    await tester.pumpAndSettle();
+
+    final option = find.text('MWR').hitTestable();
+    expect(option, findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(api.performanceMethod, 'MWR');
+
+    expect(tester.widget<DropdownButton<String>>(finder).value, 'MWR');
+
+    final writes = api.requests
+        .where((request) => request.method == 'PUT')
+        .toList();
+
+    expect(writes, hasLength(1));
+
+    expect(jsonDecode(writes.single.body), {
+      'performanceCalculationType': 'MWR',
+    });
+
+    expect(api.histories.length, greaterThan(historyCount));
+    expect(api.showPnl, isTrue);
+    expect(api.showTargets, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejected performance selection preserves server method', (
+    tester,
+  ) async {
+    final api = PnlApi()
+      ..canUpdateSettings = true
+      ..rejectSettings = true;
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder.hitTestable());
+    await tester.pumpAndSettle();
+
+    final option = find.text('MWR').hitTestable();
+    expect(option, findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    expect(api.performanceMethod, 'ROAI');
+
+    expect(tester.widget<DropdownButton<String>>(finder).value, 'ROAI');
+
+    expect(
+      api.requests.where((request) => request.method == 'PUT'),
+      hasLength(1),
+    );
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shared settings are read only without permission', (
+    tester,
+  ) async {
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    final finder = find.byKey(const ValueKey('settings-performance-method'));
+
+    await tester.ensureVisible(finder);
+
+    expect(tester.widget<DropdownButton<String>>(finder).onChanged, isNull);
+
+    for (final key in ['settings-show-pnl', 'settings-show-targets']) {
+      expect(
+        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).onChanged,
+        isNull,
+      );
+    }
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('explicit display choices report server restrictions', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+
+    final api = PnlApi()
+      ..restricted = true
+      ..zen = true;
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    const presentationNotice = ValueKey('settings-presentation-restriction');
+    const zenNotice = ValueKey('settings-zen-restriction');
+
+    for (final presentation in DisplayPreference.values) {
+      for (final zen in DisplayPreference.values) {
+        await preferences.setPresentationChoice(presentation);
+        await preferences.setZenChoice(zen);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(presentationNotice),
+          presentation == DisplayPreference.disabled
+              ? findsOneWidget
+              : findsNothing,
+        );
+
+        expect(
+          find.byKey(zenNotice),
+          zen == DisplayPreference.disabled ? findsOneWidget : findsNothing,
+        );
+
+        expect(tester.takeException(), isNull);
+      }
+    }
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('disabled local display modes need no unrestricted notice', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+
+    await preferences.setPresentationChoice(DisplayPreference.disabled);
+    await preferences.setZenChoice(DisplayPreference.disabled);
+
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-settings');
+
+    expect(
+      find.byKey(const ValueKey('settings-presentation-restriction')),
+      findsNothing,
+    );
+
+    expect(
+      find.byKey(const ValueKey('settings-zen-restriction')),
+      findsNothing,
+    );
+
+    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
+
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('presentation removes a financial route above the shell', (
     tester,
   ) async {
@@ -589,7 +856,26 @@ void main() {
       await tester.pumpWidget(app(api, ng: ng, jwt: 'zen-$ng'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-      expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('destination-goals')),
+        ng ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('destination-allocations')),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-portfolio');
+      expect(
+        find.byKey(const ValueKey('destination-activity')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('destination-accounts')),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-dashboard');
       expect(
         find.byKey(const ValueKey('destination-investedEarned')),
         findsNothing,
@@ -610,23 +896,19 @@ void main() {
     }
   });
 
-  testWidgets('Presentation keeps PnL unavailable without financial reads', (
+  testWidgets('Presentation exposes only the percentage calendar', (
     tester,
   ) async {
     final api = PnlApi()..restricted = true;
     await tester.pumpWidget(app(api, jwt: 'restricted'));
     await tester.pumpAndSettle();
-    final count = api.histories.length;
     await select(tester, 'pnl');
-    expect(api.histories, hasLength(count));
-    expect(api.percentages, isEmpty);
+    expect(api.percentages, isNotEmpty);
     expect(api.dailyRequests, isEmpty);
-    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(find.byType(PortfolioPnlPage), findsOneWidget);
     expect(find.byKey(const ValueKey('pnl-unit-money')), findsNothing);
-    expect(
-      find.text('PnL is unavailable in presentation mode.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('pnl-unit-percent')), findsNothing);
+    expect(find.textContaining('1.25%'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -851,4 +1133,73 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('shared settings expose only methods supported by edition', (
+    tester,
+  ) async {
+    for (final ng in [false, true]) {
+      final api = PnlApi()..canUpdateSettings = true;
+      await tester.pumpWidget(app(api, ng: ng, jwt: 'settings-$ng'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'main-navigation');
+      await tapKey(tester, 'section-settings');
+      final finder = find.byKey(const ValueKey('settings-performance-method'));
+      await tester.ensureVisible(finder);
+      final dropdown = tester.widget<DropdownButton<String>>(finder);
+      expect(
+        dropdown.items!.map((item) => item.value).toList(),
+        ng ? ['ROI', 'ROAI', 'TWR', 'MWR'] : ['ROI', 'ROAI'],
+      );
+      expect(dropdown.value, 'ROAI');
+      expect(
+        find.byKey(const ValueKey('settings-show-pnl')),
+        ng ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('settings-show-targets')),
+        ng ? findsOneWidget : findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  test('shared settings use authenticated partial PUT requests', () async {
+    final api = PnlApi()..canUpdateSettings = true;
+    await api.client.updateUserSettings(
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
+      settings: {
+        'spookyfolio': {'showPnl': false},
+      },
+    );
+    final request = api.requests.single;
+    expect(request.method, 'PUT');
+    expect(request.headers['authorization'], 'Bearer settings');
+    expect(jsonDecode(request.body), {
+      'spookyfolio': {'showPnl': false},
+    });
+    final profile = await api.client.getProfile(
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
+    );
+    expect(profile.showPnl, isFalse);
+    expect(profile.showTargets, isTrue);
+    expect(profile.performanceCalculationType, 'ROAI');
+    await api.client.updateUserSettings(
+      serverUrl: 'https://example.test',
+      jwt: 'settings',
+      settings: {'performanceCalculationType': 'TWR'},
+    );
+    expect(api.performanceMethod, 'TWR');
+    api.rejectSettings = true;
+    await expectLater(
+      api.client.updateUserSettings(
+        serverUrl: 'https://example.test',
+        jwt: 'settings',
+        settings: {'performanceCalculationType': 'MWR'},
+      ),
+      throwsA(isA<PortfolioApiException>()),
+    );
+    expect(api.performanceMethod, 'TWR');
+  });
 }

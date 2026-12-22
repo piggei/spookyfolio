@@ -980,5 +980,7 @@
   "settingsDisplaySaveFailed": "Görünüm tercihi kaydedilemedi.",
   "settingsPresentationMode": "Sunum modu",
   "settingsPresentationHint": "Uygulamada kişisel finansal tutarları gizle",
-  "pnlPresentationUnavailable": "Sunum modunda kâr ve zarar kullanılamaz."
+  "pnlPresentationUnavailable": "Sunum modunda kâr ve zarar kullanılamaz.",
+  "settingsAlwaysDisabled": "Uygulamada devre dışı",
+  "settingsServerDisplayRestriction": "Sunucu tarafından gizlenen bilgiler kullanılamaz."
 }

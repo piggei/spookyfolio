@@ -980,5 +980,7 @@
   "settingsDisplaySaveFailed": "Nie udało się zapisać ustawienia wyświetlania.",
   "settingsPresentationMode": "Tryb prezentacji",
   "settingsPresentationHint": "Ukryj osobiste kwoty finansowe w aplikacji",
-  "pnlPresentationUnavailable": "Zyski i straty są niedostępne w trybie prezentacji."
+  "pnlPresentationUnavailable": "Zyski i straty są niedostępne w trybie prezentacji.",
+  "settingsAlwaysDisabled": "Wyłączone w aplikacji",
+  "settingsServerDisplayRestriction": "Informacje ukryte przez serwer pozostają niedostępne."
 }
