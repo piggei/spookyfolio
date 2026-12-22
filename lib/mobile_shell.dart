@@ -1679,8 +1679,15 @@ class _MobileShellState extends State<MobileShell>
       final updated = await api.getProfile(serverUrl: server, jwt: jwt);
       if (!_currentSession(session) || updated.id != profile.id) return;
       setState(() {
+        final changed = !sameFinancialContext(profile, updated);
+        if (changed) {
+          _lastSnapshot = null;
+          _gestureSnapshot = null;
+          _gestureAllocations = null;
+          _gestureGoals = null;
+        }
         _acceptFinancialContext(updated, source: 'settings');
-        _refresh();
+        if (!changed) _refresh();
       });
     } catch (_) {
       if (!_currentSession(session)) return;
