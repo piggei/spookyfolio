@@ -37,6 +37,9 @@ The experimental iOS implementation has been successfully built and
 functionally tested on Revyl, including connection to Ghostfolio and
 portfolio navigation.
 
+Spookyfolio 0.7.2 also passed functional acceptance on an iOS
+simulator, including independent local navigation preferences.
+
 Physical iOS device installation and credential persistence have not
 yet been qualified. Spookyfolio is not distributed through the Apple
 App Store or TestFlight.
@@ -46,7 +49,7 @@ for requirements and limitations.
 
 ## Screenshots
 
-Spookyfolio 0.4.0 with a demonstration portfolio in dark and light mode.
+Spookyfolio screenshots from different application versions, showing a demonstration portfolio in dark and light mode.
 Select any screenshot to view it at full resolution.
 
 <table>
@@ -69,6 +72,16 @@ Select any screenshot to view it at full resolution.
     <td width="33%"><a href="docs/images/screenshots/holdings-light.webp"><img src="docs/images/screenshots/holdings-light.webp" alt="Holdings in light mode" width="230"></a></td>
     <td width="33%"><a href="docs/images/screenshots/activity-light.webp"><img src="docs/images/screenshots/activity-light.webp" alt="Activity in light mode" width="230"></a></td>
     <td width="33%"><a href="docs/images/screenshots/accounts-light.webp"><img src="docs/images/screenshots/accounts-light.webp" alt="Accounts in light mode" width="230"></a></td>
+  </tr>
+  <tr>
+    <th>Profit and Loss Calendar</th>
+    <th>Daily and Cumulative PnL</th>
+    <th>Holdings Allocation</th>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/images/screenshots/pnl-calendar-dark.webp"><img src="docs/images/screenshots/pnl-calendar-dark.webp" alt="Profit and loss calendar in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/pnl-charts-dark.webp"><img src="docs/images/screenshots/pnl-charts-dark.webp" alt="Daily and cumulative PnL charts in dark mode" width="230"></a></td>
+    <td width="33%"><a href="docs/images/screenshots/holdings-allocation-dark.webp"><img src="docs/images/screenshots/holdings-allocation-dark.webp" alt="Holdings allocation chart in dark mode" width="230"></a></td>
   </tr>
 </table>
 
