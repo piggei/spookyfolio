@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.2
+
+### Independent mobile navigation preferences
+
+- Manage Ghostfolio-NG PnL and portfolio Goals tab visibility entirely
+  within Spookyfolio.
+- Persist both preferences locally and independently of server settings,
+  account changes and remote settings write permissions.
+- Enable both tabs by default, without migrating legacy server preferences.
+- Ignore legacy mobile visibility settings returned by Ghostfolio-NG.
+- Preserve Presentation, Zen, financial performance settings and existing
+  authorization restrictions.
+- Preserve navigation selection and discard superseded financial responses
+  when a destination is hidden.
+
+### Development validation
+
+- All 1,710 Flutter tests passed across 162 test files.
+- Complete static analysis and modified-source formatting checks passed.
+- Dependency lockfile, native configuration, signing identity and release
+  workflows remain unchanged.
+- Signed Android qualification, physical device acceptance and experimental
+  iOS qualification remain separate release gates.
+
+See the [0.7.2 release notes](docs/releases/0.7.2.md).
+
 ## 0.7.1
 
 ### Mobile display preferences
