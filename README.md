@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.7.1`, adding mobile display preferences, Presentation and Zen modes, and configurable Ghostfolio-NG navigation. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
+> **Status:** source version `0.7.2`, making Ghostfolio-NG mobile navigation preferences independent of server settings while preserving Presentation and Zen behavior. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -75,7 +75,7 @@ Select any screenshot to view it at full resolution.
 ## Implemented features
 
 - Presentation and Zen display modes follow server settings, with independent local options to enable either mode. Local options cannot disable active server restrictions.
-- Compatible Ghostfolio-NG servers provide independent mobile PnL and portfolio targets tab visibility preferences in user settings. Older NG servers retain default tab visibility.
+- Ghostfolio-NG PnL and portfolio Goals tab visibility is controlled exclusively through local Spookyfolio settings. Both tabs are visible by default, subject to existing display restrictions. Preferences persist on the device independently of the connected account or server.
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
 - Dashboard Overview, Allocations and Invested vs Earned, using server-reported values and a shared performance range.
@@ -174,6 +174,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
 - [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.7.2](docs/releases/0.7.2.md): independent local NG navigation preferences.
 - [Release notes for 0.7.1](docs/releases/0.7.1.md): mobile display preferences and configurable NG navigation.
 - [Release notes for 0.7.0](docs/releases/0.7.0.md): PnL charts, improved donut colors and compact financial reviews.
 - [Release notes for 0.6.0](docs/releases/0.6.0.md): NG PnL calendar, Daily NAV and compact navigation.

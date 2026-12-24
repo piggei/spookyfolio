@@ -167,6 +167,7 @@ Widget app(
   PnlApi api, {
   bool ng = true,
   String jwt = 'old',
+  String serverUrl = 'https://example.test',
   Locale? locale,
   AppViewPreferences? preferences,
 }) => MaterialApp(
@@ -174,7 +175,7 @@ Widget app(
   supportedLocales: const [Locale('en'), Locale('it')],
   locale: locale,
   home: MobileShell(
-    serverUrl: 'https://example.test',
+    serverUrl: serverUrl,
     jwt: jwt,
     isGhostfolioNg: ng,
     client: api.client,
@@ -195,22 +196,63 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+Future<Finder> revealNavigationSetting(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+
+  if (finder.evaluate().isEmpty) {
+    final scrollable = find
+        .descendant(
+          of: find.byKey(const ValueKey('settings-page')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    await tester.scrollUntilVisible(
+      finder,
+      100,
+      scrollable: scrollable,
+      maxScrolls: 30,
+    );
+  }
+
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
+
+  expect(finder.hitTestable(), findsOneWidget);
+  return finder;
+}
+
+Future<void> tapNavigationSetting(WidgetTester tester, String key) async {
+  final finder = await revealNavigationSetting(tester, key);
+  await tester.tap(finder.hitTestable());
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('shared visibility controls persist independently', (
+  AppViewPreferences createLocalPreferences() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final preferences = AppViewPreferences();
+    addTearDown(preferences.dispose);
+    return preferences;
+  }
+
+  testWidgets('local visibility controls persist without server writes', (
     tester,
   ) async {
-    final api = PnlApi()..canUpdateSettings = true;
+    final localPreferences = createLocalPreferences();
+    final api = PnlApi();
 
-    await tester.pumpWidget(app(api));
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
 
     await tapKey(tester, 'main-navigation');
     await tapKey(tester, 'section-settings');
 
-    await tapKey(tester, 'settings-show-pnl');
+    await tapNavigationSetting(tester, 'settings-show-pnl');
 
-    expect(api.showPnl, isFalse);
-    expect(api.showTargets, isTrue);
+    expect(localPreferences.showPnl, isFalse);
+    expect(localPreferences.showTargets, isTrue);
 
     expect(
       tester
@@ -221,26 +263,32 @@ void main() {
       isFalse,
     );
 
-    await tapKey(tester, 'settings-show-targets');
+    await tapNavigationSetting(tester, 'settings-show-targets');
 
-    expect(api.showPnl, isFalse);
-    expect(api.showTargets, isFalse);
+    expect(localPreferences.showPnl, isFalse);
+    expect(localPreferences.showTargets, isFalse);
 
-    final writes = api.requests
-        .where((request) => request.method == 'PUT')
-        .toList();
-
-    expect(writes, hasLength(2));
-
-    expect(jsonDecode(writes[0].body), {
-      'spookyfolio': {'showPnl': false},
-    });
-
-    expect(jsonDecode(writes[1].body), {
-      'spookyfolio': {'showTargets': false},
-    });
-
+    expect(api.showPnl, isTrue);
+    expect(api.showTargets, isTrue);
     expect(api.performanceMethod, 'ROAI');
+    expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    final restored = AppViewPreferences();
+    addTearDown(restored.dispose);
+    await restored.load();
+
+    expect(restored.showPnl, isFalse);
+    expect(restored.showTargets, isFalse);
+
+    await tester.pumpWidget(app(api, preferences: restored));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+    expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -331,34 +379,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shared settings are read only without permission', (
+  testWidgets('local navigation is writable without remote permission', (
     tester,
   ) async {
+    final localPreferences = createLocalPreferences();
     final api = PnlApi();
 
-    await tester.pumpWidget(app(api));
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
 
     await tapKey(tester, 'main-navigation');
     await tapKey(tester, 'section-settings');
 
     final finder = find.byKey(const ValueKey('settings-performance-method'));
-
     await tester.ensureVisible(finder);
 
     expect(tester.widget<DropdownButton<String>>(finder).onChanged, isNull);
 
     for (final key in ['settings-show-pnl', 'settings-show-targets']) {
-      expect(
-        tester.widget<SwitchListTile>(find.byKey(ValueKey(key))).onChanged,
-        isNull,
-      );
+      final control = await revealNavigationSetting(tester, key);
+      expect(tester.widget<SwitchListTile>(control).onChanged, isNotNull);
+      await tapNavigationSetting(tester, key);
     }
 
-    expect(api.requests.where((request) => request.method == 'PUT'), isEmpty);
-
+    expect(localPreferences.showPnl, isFalse);
+    expect(localPreferences.showTargets, isFalse);
+    expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
     expect(tester.takeException(), isNull);
   });
+
   testWidgets('explicit display choices report server restrictions', (
     tester,
   ) async {
@@ -482,7 +531,8 @@ void main() {
           InMemorySharedPreferencesAsync.empty();
       final preferences = AppViewPreferences();
       addTearDown(preferences.dispose);
-      final api = PnlApi()..showTargets = false;
+      final api = PnlApi();
+      await preferences.setShowTargets(false);
       await tester.pumpWidget(
         app(api, ng: ng, preferences: preferences, locale: const Locale('en')),
       );
@@ -564,7 +614,8 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     final preferences = AppViewPreferences();
     addTearDown(preferences.dispose);
-    final api = PnlApi()..showTargets = false;
+    final api = PnlApi();
+    await preferences.setShowTargets(false);
     await tester.pumpWidget(app(api, preferences: preferences));
     await tester.pumpAndSettle();
     final ytd = find.widgetWithText(ChoiceChip, 'YTD');
@@ -617,40 +668,43 @@ void main() {
   testWidgets('NG visibility preferences survive switching editions', (
     tester,
   ) async {
-    final api = PnlApi()..showPnl = false;
-    await tester.pumpWidget(app(api));
+    final localPreferences = createLocalPreferences();
+    final api = PnlApi();
+    await localPreferences.setShowPnl(false);
+
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
     expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
     expect(api.dailyRequests, isEmpty);
     expect(api.percentages, isEmpty);
 
-    await tester.pumpWidget(app(api, ng: false, jwt: 'standard'));
+    await tester.pumpWidget(
+      app(api, ng: false, jwt: 'standard', preferences: localPreferences),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
     expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
 
-    await tester.pumpWidget(app(api));
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
     expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('refresh preserves the selected destination after hiding PnL', (
+  testWidgets('local visibility preserves the selected destination', (
     tester,
   ) async {
+    final localPreferences = createLocalPreferences();
     final api = PnlApi();
-    await tester.pumpWidget(app(api));
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
+
     await select(tester, 'investedEarned');
-    api.showPnl = false;
-    final refresh = tester.widget<RefreshIndicator>(
-      find.byType(RefreshIndicator).first,
-    );
-    final pending = refresh.onRefresh();
+    await localPreferences.setShowPnl(false);
     await tester.pumpAndSettle();
-    await pending;
+
     final navigation = tester.widget<NavigationBar>(
       find.byKey(const ValueKey('subsections-dashboard')),
     );
@@ -661,15 +715,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('hidden active PnL returns to overview on next profile read', (
-    tester,
-  ) async {
+  testWidgets('locally hidden active PnL returns to overview', (tester) async {
+    final localPreferences = createLocalPreferences();
     final api = PnlApi();
-    await tester.pumpWidget(app(api));
+    await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
     await select(tester, 'pnl');
-    api.showPnl = false;
-    await tapKey(tester, 'pnl-unit-percent');
+
+    await localPreferences.setShowPnl(false);
+    await tester.pumpAndSettle();
+
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
     final navigation = tester.widget<NavigationBar>(
       find.byKey(const ValueKey('subsections-dashboard')),
@@ -679,15 +734,167 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('remote visibility changes cannot override local choices', (
+    tester,
+  ) async {
+    final localPreferences = createLocalPreferences();
+    final api = PnlApi()
+      ..showPnl = false
+      ..showTargets = false;
+
+    await tester.pumpWidget(app(api, preferences: localPreferences));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+
+    await localPreferences.setShowTargets(false);
+    await tester.pumpAndSettle();
+
+    api.showPnl = false;
+    api.showTargets = true;
+
+    final refresh = tester.widget<RefreshIndicator>(
+      find.byType(RefreshIndicator).first,
+    );
+    final pending = refresh.onRefresh();
+    await tester.pumpAndSettle();
+    await pending;
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+    await tester.pumpWidget(
+      app(
+        api,
+        jwt: 'new-session',
+        serverUrl: 'https://second.example.test',
+        preferences: localPreferences,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+    expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('local visibility does not reload financial snapshots', (
+    tester,
+  ) async {
+    final preferences = createLocalPreferences();
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    final requestCount = api.requests.length;
+    final historyCount = api.histories.length;
+
+    await preferences.setShowPnl(false);
+    await tester.pumpAndSettle();
+
+    await preferences.setShowTargets(false);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+
+    await preferences.setShowPnl(true);
+    await tester.pumpAndSettle();
+
+    await preferences.setShowTargets(true);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+
+    expect(api.requests, hasLength(requestCount));
+    expect(api.histories, hasLength(historyCount));
+    expect(api.dailyRequests, isEmpty);
+    expect(api.percentages, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('local PnL visibility discards pending Daily NAV results', (
+    tester,
+  ) async {
+    final preferences = createLocalPreferences();
+    final api = PnlApi();
+
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+
+    final pending = Completer<http.Response>();
+    api.pendingDaily = pending;
+
+    await tester.tap(find.byKey(const ValueKey('destination-pnl')));
+    await tester.pumpAndSettle();
+
+    expect(api.dailyRequests, hasLength(1));
+    expect(pending.isCompleted, isFalse);
+
+    final request = api.dailyRequests.single;
+    final payload = jsonDecode(request.body) as Map<String, dynamic>;
+
+    await preferences.setShowPnl(false);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-overview')), findsOneWidget);
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+
+    api.pendingDaily = null;
+
+    pending.complete(
+      api.response({
+        ...payload,
+        'userId': request.headers['authorization'],
+        'baseCurrency': 'EUR',
+        'days': [
+          {
+            'date': payload['startDate'],
+            'pnl': {'status': 'available', 'dailyPnl': '987654.32'},
+          },
+        ],
+      }),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+    expect(api.dailyRequests, hasLength(1));
+    expect(tester.takeException(), isNull);
+
+    await preferences.setShowPnl(true);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
+    expect(find.byType(PortfolioPnlPage), findsNothing);
+
+    await select(tester, 'pnl');
+
+    expect(find.byType(PortfolioPnlPage), findsOneWidget);
+    expect(api.dailyRequests, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('all four NG tab visibility combinations are supported', (
     tester,
   ) async {
+    final localPreferences = createLocalPreferences();
     for (final pnl in [true, false]) {
       for (final targets in [true, false]) {
         final api = PnlApi()
-          ..showPnl = pnl
-          ..showTargets = targets;
-        await tester.pumpWidget(app(api, jwt: '$pnl-$targets'));
+          ..showPnl = !pnl
+          ..showTargets = !targets;
+        await localPreferences.setShowPnl(pnl);
+        await localPreferences.setShowTargets(targets);
+        await tester.pumpWidget(
+          app(api, jwt: '$pnl-$targets', preferences: localPreferences),
+        );
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('destination-pnl')),
@@ -1136,9 +1343,12 @@ void main() {
   testWidgets('shared settings expose only methods supported by edition', (
     tester,
   ) async {
+    final localPreferences = createLocalPreferences();
     for (final ng in [false, true]) {
       final api = PnlApi()..canUpdateSettings = true;
-      await tester.pumpWidget(app(api, ng: ng, jwt: 'settings-$ng'));
+      await tester.pumpWidget(
+        app(api, ng: ng, jwt: 'settings-$ng', preferences: localPreferences),
+      );
       await tester.pumpAndSettle();
       await tapKey(tester, 'main-navigation');
       await tapKey(tester, 'section-settings');
@@ -1168,23 +1378,19 @@ void main() {
     await api.client.updateUserSettings(
       serverUrl: 'https://example.test',
       jwt: 'settings',
-      settings: {
-        'spookyfolio': {'showPnl': false},
-      },
+      settings: {'performanceCalculationType': 'ROI'},
     );
     final request = api.requests.single;
     expect(request.method, 'PUT');
     expect(request.headers['authorization'], 'Bearer settings');
-    expect(jsonDecode(request.body), {
-      'spookyfolio': {'showPnl': false},
-    });
+    expect(jsonDecode(request.body), {'performanceCalculationType': 'ROI'});
     final profile = await api.client.getProfile(
       serverUrl: 'https://example.test',
       jwt: 'settings',
     );
-    expect(profile.showPnl, isFalse);
-    expect(profile.showTargets, isTrue);
-    expect(profile.performanceCalculationType, 'ROAI');
+    expect(profile.performanceCalculationType, 'ROI');
+    expect(api.showPnl, isTrue);
+    expect(api.showTargets, isTrue);
     await api.client.updateUserSettings(
       serverUrl: 'https://example.test',
       jwt: 'settings',

@@ -108,6 +108,10 @@ class _MobileShellState extends State<MobileShell>
   void initState() {
     super.initState();
     _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+    _navigation.updateVisibility(
+      showPnl: widget.viewPreferences?.showPnl ?? true,
+      showTargets: widget.viewPreferences?.showTargets ?? true,
+    );
     _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
     _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
     widget.viewPreferences?.addListener(_onViewPreferencesChanged);
@@ -126,6 +130,10 @@ class _MobileShellState extends State<MobileShell>
         widget.isGhostfolioNg != oldWidget.isGhostfolioNg ||
         !identical(widget.sessionLease, oldWidget.sessionLease)) {
       _navigation = _ShellNavigation(isGhostfolioNg: widget.isGhostfolioNg);
+      _navigation.updateVisibility(
+        showPnl: widget.viewPreferences?.showPnl ?? true,
+        showTargets: widget.viewPreferences?.showTargets ?? true,
+      );
       _navigation.updateZen(widget.viewPreferences?.forceZen ?? false);
       _localPresentation = widget.viewPreferences?.forcePresentation ?? false;
       _goalsRequested = false;
@@ -179,8 +187,18 @@ class _MobileShellState extends State<MobileShell>
     final zen = widget.viewPreferences?.zenEnabled(serverZen) ?? serverZen;
     final presentation = widget.viewPreferences?.forcePresentation ?? false;
     final presentationChanged = _localPresentation != presentation;
-    if (_navigation.zen == zen && !presentationChanged) return;
+    final showPnl = widget.viewPreferences?.showPnl ?? true;
+    final showTargets = widget.viewPreferences?.showTargets ?? true;
+    final visibilityChanged =
+        _navigation.showPnl != showPnl ||
+        _navigation.showTargets != showTargets;
+    final displayChanged = _navigation.zen != zen || presentationChanged;
+    if (!visibilityChanged && !displayChanged) return;
     setState(() {
+      if (visibilityChanged) {
+        _applyMobileVisibility(showPnl: showPnl, showTargets: showTargets);
+      }
+      if (!displayChanged) return;
       _localPresentation = presentation;
       if (presentationChanged) {
         _authorizationRevision++;
@@ -253,7 +271,6 @@ class _MobileShellState extends State<MobileShell>
   }) {
     final previous = _financialProfile;
     _financialProfile = profile;
-    _applyMobileVisibility(profile);
     _applyZen(
       widget.viewPreferences?.zenEnabled(profile.isZenView) ??
           profile.isZenView,
@@ -280,19 +297,21 @@ class _MobileShellState extends State<MobileShell>
     }
   }
 
-  void _applyMobileVisibility(GhostfolioProfile profile) {
-    if (!widget.isGhostfolioNg) return;
-    if (_navigation.showPnl && !profile.showPnl) {
+  void _applyMobileVisibility({
+    required bool showPnl,
+    required bool showTargets,
+  }) {
+    if (_navigation.showPnl && !showPnl) {
       _pnlRevision++;
     }
-    if (_navigation.showTargets && !profile.showTargets) {
+    if (_navigation.showTargets && !showTargets) {
       _goalsRevision++;
       _goalsRequested = false;
       _goalsData = null;
       _gestureGoals = null;
       _goalsAccountId = null;
     }
-    _navigation.updateVisibility(profile);
+    _navigation.updateVisibility(showPnl: showPnl, showTargets: showTargets);
   }
 
   // An observed authorization change is a cache boundary, even if the
@@ -304,12 +323,6 @@ class _MobileShellState extends State<MobileShell>
   ) {
     _verifyRead(session, financial);
     final previous = _authorizationProfile;
-    if ((previous == null || previous.id == profile.id) &&
-        widget.isGhostfolioNg &&
-        (_navigation.showPnl != profile.showPnl ||
-            _navigation.showTargets != profile.showTargets)) {
-      setState(() => _applyMobileVisibility(profile));
-    }
     if (previous == null) {
       _authorizationProfile = profile;
       return;
@@ -1725,34 +1738,43 @@ class _MobileShellState extends State<MobileShell>
   }
 
   List<Widget> _visibilitySettings() {
-    final profile = _financialProfile;
+    final preferences = widget.viewPreferences;
     final l10n = AppLocalizations.of(context)!;
-    final writable =
-        !_savingSharedSettings &&
-        (profile?.permissions.contains('updateUserSettings') ?? false);
-    if (!widget.isGhostfolioNg || profile == null) return const [];
+    if (!widget.isGhostfolioNg || preferences == null) return const [];
     return [
       SwitchListTile(
         key: const ValueKey('settings-show-pnl'),
         title: Text(l10n.navigationPnl),
-        value: profile.showPnl,
-        onChanged: writable
-            ? (value) => _saveSharedSettings({
-                'spookyfolio': {'showPnl': value},
-              })
-            : null,
+        value: preferences.showPnl,
+        onChanged: (value) =>
+            _saveLocalNavigationPreference(() => preferences.setShowPnl(value)),
       ),
       SwitchListTile(
         key: const ValueKey('settings-show-targets'),
         title: Text(l10n.navigationGoals),
-        value: profile.showTargets,
-        onChanged: writable
-            ? (value) => _saveSharedSettings({
-                'spookyfolio': {'showTargets': value},
-              })
-            : null,
+        value: preferences.showTargets,
+        onChanged: (value) => _saveLocalNavigationPreference(
+          () => preferences.setShowTargets(value),
+        ),
       ),
     ];
+  }
+
+  Future<void> _saveLocalNavigationPreference(
+    Future<void> Function() save,
+  ) async {
+    try {
+      await save();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.settingsDisplaySaveFailed,
+          ),
+        ),
+      );
+    }
   }
 
   Widget _performanceSettings() {
@@ -2074,12 +2096,12 @@ class _ShellNavigation {
     _indices[_Section.portfolio] = 0;
   }
 
-  void updateVisibility(GhostfolioProfile profile) {
+  void updateVisibility({required bool showPnl, required bool showTargets}) {
     final selected = destinationsFor(
       _Section.dashboard,
     )[indexFor(_Section.dashboard)];
-    showPnl = profile.showPnl;
-    showTargets = profile.showTargets;
+    this.showPnl = showPnl;
+    this.showTargets = showTargets;
     final index = destinationsFor(_Section.dashboard).indexOf(selected);
     _indices[_Section.dashboard] = index < 0 ? 0 : index;
   }
