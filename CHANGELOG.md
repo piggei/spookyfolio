@@ -21,8 +21,11 @@
 - Complete static analysis and modified-source formatting checks passed.
 - Dependency lockfile, native configuration, signing identity and release
   workflows remain unchanged.
-- Signed Android qualification, physical device acceptance and experimental
-  iOS qualification remain separate release gates.
+- Signed Android build 55 passed physical device acceptance.
+- Experimental iOS packages passed technical qualification.
+- Functional acceptance on an iOS simulator passed.
+- Coordinated Android and iOS artifact verification passed.
+- Physical iOS device installation remains unqualified.
 
 See the [0.7.2 release notes](docs/releases/0.7.2.md).
 
