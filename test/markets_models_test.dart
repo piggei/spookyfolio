@@ -42,6 +42,7 @@ void main() {
     expect(result.source, 'FEAR_GREED_FLOW');
     expect(result.stale, isTrue);
     expect(result.history.map((point) => point.score), [0, 55.01]);
+    expect(result.history.last.date, DateTime.utc(2026, 12, 28));
   });
 
   test('missing sentiment differs from zero and invalid values', () {

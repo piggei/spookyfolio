@@ -715,6 +715,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('locally hidden active Goals returns to Holdings', (tester) async {
+    final preferences = createLocalPreferences();
+    final api = PnlApi();
+    await tester.pumpWidget(app(api, preferences: preferences));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'main-navigation');
+    await tapKey(tester, 'section-portfolio');
+    await select(tester, 'goals');
+
+    await preferences.setShowTargets(false);
+    await tester.pumpAndSettle();
+    final navigation = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-portfolio')),
+    );
+    expect(navigation.selectedIndex, 0);
+    expect(find.byKey(const ValueKey('destination-goals')), findsNothing);
+    expect(find.byKey(const ValueKey('destination-holdings')), findsOneWidget);
+
+    await preferences.setShowTargets(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
+    expect(tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-portfolio')),
+    ).selectedIndex, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('locally hidden active PnL returns to overview', (tester) async {
     final localPreferences = createLocalPreferences();
     final api = PnlApi();
