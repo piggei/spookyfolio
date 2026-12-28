@@ -11,6 +11,7 @@ import 'account_write_models.dart';
 import 'portfolio_allocation_models.dart';
 import 'portfolio_targets_models.dart';
 import 'portfolio_pnl_models.dart';
+import 'markets_models.dart';
 
 enum PortfolioFailureKind {
   baseCurrencyUnavailable,
@@ -38,6 +39,7 @@ class GhostfolioProfile {
     this.scopes = const [],
     this.isRestrictedView = true,
     this.isZenView = false,
+    this.hideFearAndGreedIndex = false,
     this.portfolioTargets = const PortfolioTargetsSettings.notConfigured(),
   });
   final String id;
@@ -48,6 +50,7 @@ class GhostfolioProfile {
   final List<String> scopes;
   final bool isRestrictedView;
   final bool isZenView;
+  final bool hideFearAndGreedIndex;
 
   bool get canReadPnlPercentages =>
       !isZenView && scopes.contains('portfolio:read:values');
@@ -113,6 +116,7 @@ class GhostfolioProfile {
       scopes: validatedStrings(json['scopes']),
       isRestrictedView: settings['isRestrictedView'] == true,
       isZenView: settings['viewMode'] == 'ZEN',
+      hideFearAndGreedIndex: settings['hideFearAndGreedIndex'] == true,
       baseCurrency: settings['baseCurrency'] is String
           ? settings['baseCurrency'] as String
           : null,
@@ -606,6 +610,39 @@ class PortfolioClient {
     final json = await _get(serverUrl, jwt, '/api/v1/user');
     return GhostfolioProfile.fromJson(json);
   }
+
+  Future<List<MarketBenchmark>> getMarketBenchmarks({
+    required String serverUrl,
+    required String jwt,
+  }) async => MarketBenchmark.parseResponse(
+    await _get(serverUrl, jwt, '/api/v1/benchmarks'),
+  );
+
+  Future<MarketCapabilities> getMarketCapabilities({
+    required String serverUrl,
+    required String jwt,
+  }) async => MarketCapabilities.fromJson(
+    await _get(serverUrl, jwt, '/api/v1/info'),
+  );
+
+  Future<MarketSentiment?> getMarketSentiment({
+    required String serverUrl,
+    required String jwt,
+  }) async => MarketSentiment.parseResponse(
+    await _get(serverUrl, jwt, '/api/v1/market-data/sentiment'),
+  );
+
+  Future<MarketSentiment?> getLegacyMarketSentiment({
+    required String serverUrl,
+    required String jwt,
+    String category = 'STOCKS',
+  }) async => MarketSentiment.parseLegacy(
+    await _get(
+      serverUrl, jwt, '/api/v1/market-data/markets',
+      queryParameters: {'includeHistoricalData': '365'},
+    ),
+    category: category,
+  );
 
   Future<void> updateUserSettings({
     required String serverUrl,
