@@ -27,6 +27,7 @@ import 'portfolio_targets_service.dart';
 import 'portfolio_pnl_models.dart';
 import 'portfolio_pnl_page.dart';
 import 'portfolio_pnl_service.dart';
+import 'markets_page.dart';
 
 /// Hierarchical shell. Navigation shares a snapshot and retains visited pages.
 class MobileShell extends StatefulWidget {
@@ -977,7 +978,8 @@ class _MobileShellState extends State<MobileShell>
           actions: [
             if (_navigation.section != _Section.settings &&
                 _navigation.destination != _Destination.goals &&
-                _navigation.destination != _Destination.pnl)
+                _navigation.destination != _Destination.pnl &&
+                _navigation.destination != _Destination.markets)
               IconButton(
                 tooltip: AppLocalizations.of(context)!.accountSelect,
                 icon: const Icon(Icons.filter_list),
@@ -1005,13 +1007,15 @@ class _MobileShellState extends State<MobileShell>
 
               if (loading &&
                   displayData == null &&
-                  _navigation.section != _Section.settings) {
+                  _navigation.section != _Section.settings &&
+                  _navigation.section != _Section.dashboard) {
                 return const Center(child: CircularProgressIndicator());
               }
 
               if (snapshot.hasError &&
                   displayData == null &&
-                  _navigation.section != _Section.settings) {
+                  _navigation.section != _Section.settings &&
+                  _navigation.section != _Section.dashboard) {
                 final message = PortfolioDisplayFailure.from(snapshot.error)
                     .message(AppLocalizations.of(context)!);
 
@@ -1043,7 +1047,10 @@ class _MobileShellState extends State<MobileShell>
                   _navigation.section != _Section.settings &&
                   _navigation.destination != _Destination.goals &&
                   _navigation.destination != _Destination.pnl &&
-                  ((loading && !identical(_gestureSnapshot, _data)) ||
+                  _navigation.destination != _Destination.markets &&
+                  ((loading &&
+                          (displayData == null ||
+                              !identical(_gestureSnapshot, _data))) ||
                       snapshot.hasError);
 
               final contentOverlay = showContentOverlay
@@ -1057,8 +1064,12 @@ class _MobileShellState extends State<MobileShell>
                                   const Icon(Icons.cloud_off_outlined),
                                   const SizedBox(height: 12),
                                   Text(
-                                    AppLocalizations.of(context)!
-                                        .portfolioUpdateFailed,
+                                    data == null
+                                        ? PortfolioDisplayFailure.from(snapshot.error)
+                                            .message(AppLocalizations.of(context)!)
+                                        : AppLocalizations.of(context)!
+                                            .portfolioUpdateFailed,
+                                    textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 12),
                                   FilledButton(
@@ -1108,7 +1119,8 @@ class _MobileShellState extends State<MobileShell>
                                   _selectSubsection(section, index),
                               pageBuilder: (destination) {
                                 if (data == null &&
-                                    section != _Section.settings) {
+                                    section != _Section.settings &&
+                                    destination != _Destination.markets) {
                                   return const SizedBox.shrink();
                                 }
                                 return switch (destination) {
@@ -1143,6 +1155,24 @@ class _MobileShellState extends State<MobileShell>
                                     loadHistory: _loadPnlHistory,
                                     loadDaily: _loadPnlDaily,
                                     loadPercentages: _loadPnlPercentages,
+                                  ),
+                                  _Destination.markets => MarketsPage(
+                                    serverUrl: widget.serverUrl,
+                                    jwt: widget.jwt,
+                                    isGhostfolioNg: widget.isGhostfolioNg,
+                                    active: _navigation.destination ==
+                                        _Destination.markets,
+                                    hideSentiment: _navigation.zen,
+                                    sessionRevision: _sessionRevision,
+                                    client: widget.client,
+                                    sessionLease: widget.sessionLease,
+                                    sentimentContext: (
+                                      _financialProfile?.isZenView,
+                                      _financialProfile?.hideFearAndGreedIndex,
+                                      _financialProfile?.permissions.contains(
+                                        'readMarketDataOfMarkets',
+                                      ),
+                                    ),
                                   ),
                                   _Destination.goals => PortfolioTargetsPage(
                                     presentation: _presentationEnabled(
@@ -2020,6 +2050,7 @@ String _percentage(BuildContext context, double? ratio) =>
 enum _Destination {
   overview(Icons.dashboard_outlined),
   allocations(Icons.pie_chart_outline),
+  markets(Icons.public),
   goals(Icons.flag_outlined),
   pnl(Icons.calendar_month_outlined),
   investedEarned(Icons.show_chart),
@@ -2037,6 +2068,7 @@ enum _Destination {
       context,
     )!.navigationAllocations,
     _Destination.goals => AppLocalizations.of(context)!.navigationGoals,
+    _Destination.markets => AppLocalizations.of(context)!.navigationMarkets,
     _Destination.pnl => AppLocalizations.of(context)!.navigationPnl,
     _Destination.investedEarned => AppLocalizations.of(
       context,
@@ -2057,6 +2089,7 @@ enum _Section {
     _Destination.overview,
     _Destination.investedEarned,
     _Destination.allocations,
+    _Destination.markets,
   ]),
   portfolio(Icons.account_balance_wallet_outlined, [
     _Destination.holdings,
@@ -2116,6 +2149,7 @@ class _ShellNavigation {
           if (!zen) _Destination.investedEarned,
           if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
           _Destination.allocations,
+          _Destination.markets,
         ],
         _Section.portfolio => [
           ...section.destinations,

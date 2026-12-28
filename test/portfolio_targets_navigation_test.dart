@@ -668,7 +668,7 @@ void main() {
       navigation.destinations.cast<NavigationDestination>().map(
         (item) => item.label,
       ),
-      ['Overview', 'Earnings', 'PnL', 'Allocations'],
+      ['Overview', 'Earnings', 'PnL', 'Allocations', 'Markets'],
     );
     expect(destination('goals'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('main-navigation')));

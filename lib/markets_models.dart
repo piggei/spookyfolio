@@ -116,7 +116,13 @@ class MarketSentiment {
     for (final item in value) {
       if (item is! Map) continue;
       final rawDate = item['date'];
-      final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
+      final date = rawDate is String
+          ? DateTime.tryParse(
+              RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawDate)
+                  ? '${rawDate}T00:00:00Z'
+                  : rawDate,
+            )
+          : null;
       final score = _score(item['value']);
       if (date != null && score != null) points[date.toUtc()] = score;
     }
