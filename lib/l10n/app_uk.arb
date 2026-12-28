@@ -1006,5 +1006,10 @@
   "marketsSource": "Джерело",
   "marketsStale": "Дані можуть бути застарілими",
   "marketsUp": "Зростання",
-  "marketsDown": "Падіння"
+  "marketsDown": "Падіння",
+  "marketsRangeOneMonth": "1М",
+  "marketsRangeThreeMonths": "3М",
+  "marketsRangeSixMonths": "6М",
+  "marketsQuotesAccessDenied": "Доступ до ринкових котирувань заборонено.",
+  "marketsQuotesLoadFailed": "Не вдалося завантажити котирування. Спробуйте ще раз."
 }

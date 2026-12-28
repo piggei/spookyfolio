@@ -1406,5 +1406,10 @@
   "marketsSource": "Source",
   "marketsStale": "Data may be outdated",
   "marketsUp": "Up",
-  "marketsDown": "Down"
+  "marketsDown": "Down",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Access to market prices denied.",
+  "marketsQuotesLoadFailed": "Could not load market prices. Try again."
 }

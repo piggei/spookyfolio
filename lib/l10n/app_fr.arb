@@ -1006,5 +1006,10 @@
   "marketsSource": "Source",
   "marketsStale": "Les données peuvent être obsolètes",
   "marketsUp": "Hausse",
-  "marketsDown": "Baisse"
+  "marketsDown": "Baisse",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Accès aux cours de marché refusé.",
+  "marketsQuotesLoadFailed": "Impossible de charger les cours de marché. Réessayez."
 }

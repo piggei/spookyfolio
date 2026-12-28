@@ -1006,5 +1006,10 @@
   "marketsSource": "Bron",
   "marketsStale": "Gegevens kunnen verouderd zijn",
   "marketsUp": "Stijgend",
-  "marketsDown": "Dalend"
+  "marketsDown": "Dalend",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Toegang tot marktkoersen geweigerd.",
+  "marketsQuotesLoadFailed": "Marktkoersen konden niet worden geladen. Probeer het opnieuw."
 }

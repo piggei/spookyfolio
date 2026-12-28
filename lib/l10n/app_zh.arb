@@ -1006,5 +1006,10 @@
   "marketsSource": "来源",
   "marketsStale": "数据可能已过时",
   "marketsUp": "上涨",
-  "marketsDown": "下跌"
+  "marketsDown": "下跌",
+  "marketsRangeOneMonth": "1个月",
+  "marketsRangeThreeMonths": "3个月",
+  "marketsRangeSixMonths": "6个月",
+  "marketsQuotesAccessDenied": "无权访问市场报价。",
+  "marketsQuotesLoadFailed": "无法加载市场报价，请重试。"
 }

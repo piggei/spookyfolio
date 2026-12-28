@@ -1006,5 +1006,10 @@
   "marketsSource": "Źródło",
   "marketsStale": "Dane mogą być nieaktualne",
   "marketsUp": "Wzrost",
-  "marketsDown": "Spadek"
+  "marketsDown": "Spadek",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Odmowa dostępu do notowań.",
+  "marketsQuotesLoadFailed": "Nie udało się wczytać notowań. Spróbuj ponownie."
 }

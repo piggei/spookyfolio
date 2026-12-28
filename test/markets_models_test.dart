@@ -54,11 +54,15 @@ void main() {
 
   test('legacy capability is gated by global permission', () {
     expect(MarketCapabilities.fromJson({}).mode, 'OFF');
-    expect(MarketCapabilities.fromJson({
-      'globalPermissions': ['enableFearAndGreedIndex'],
-    }).mode, 'LEGACY');
-    expect(MarketCapabilities.fromJson({
-      'fearAndGreedMode': 'CNN',
-    }).mode, 'CNN');
+    expect(
+      MarketCapabilities.fromJson({
+        'globalPermissions': ['enableFearAndGreedIndex'],
+      }).mode,
+      'LEGACY',
+    );
+    expect(
+      MarketCapabilities.fromJson({'fearAndGreedMode': 'CNN'}).mode,
+      'CNN',
+    );
   });
 }

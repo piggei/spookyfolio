@@ -1,5 +1,8 @@
 enum MarketTrend {
-  up, down, neutral, unknown;
+  up,
+  down,
+  neutral,
+  unknown;
 
   static MarketTrend parse(Object? value) => switch (value) {
     'UP' => up,
@@ -51,8 +54,10 @@ class MarketBenchmark {
     final json = _object(value);
     final symbol = json['symbol'];
     final source = json['dataSource'];
-    if (symbol is! String || symbol.isEmpty ||
-        source is! String || source.isEmpty) {
+    if (symbol is! String ||
+        symbol.isEmpty ||
+        source is! String ||
+        source.isEmpty) {
       throw const FormatException('Invalid benchmark identity');
     }
     final name = json['name'];
@@ -66,7 +71,9 @@ class MarketBenchmark {
       dataSource: source,
       trend50d: MarketTrend.parse(json['trend50d']),
       trend200d: MarketTrend.parse(json['trend200d']),
-      distanceFromHigh: high is Map ? _number(high['performancePercent']) : null,
+      distanceFromHigh: high is Map
+          ? _number(high['performancePercent'])
+          : null,
       highDate: date is String ? DateTime.tryParse(date) : null,
       condition: condition is String ? condition : null,
     );
@@ -171,7 +178,9 @@ class MarketSentiment {
 
   static MarketSentiment? fromLegacyInfo(Object? value) {
     final score = _score(value);
-    return score == null ? null : MarketSentiment(score: score, history: const []);
+    return score == null
+        ? null
+        : MarketSentiment(score: score, history: const []);
   }
 }
 
@@ -186,10 +195,139 @@ class MarketCapabilities {
     return MarketCapabilities(
       mode is String
           ? mode
-          : permissions is List && permissions.contains('enableFearAndGreedIndex')
-              ? 'LEGACY'
-              : 'OFF',
+          : permissions is List &&
+                permissions.contains('enableFearAndGreedIndex')
+          ? 'LEGACY'
+          : 'OFF',
       MarketSentiment.fromLegacyInfo(json['fearAndGreedStocksMarketPrice']),
+    );
+  }
+}
+
+/// A benchmark quotation is independent of portfolio holdings and cost basis.
+class MarketBenchmarkQuote {
+  const MarketBenchmarkQuote({required this.date, required this.price});
+
+  final DateTime date;
+  final double price;
+}
+
+/// Public asset history returned by the authenticated asset endpoint.
+class MarketBenchmarkDetail {
+  const MarketBenchmarkDetail({
+    required this.symbol,
+    required this.dataSource,
+    required this.name,
+    required this.quotes,
+    this.currency,
+  });
+
+  final String symbol;
+  final String dataSource;
+  final String name;
+  final String? currency;
+  final List<MarketBenchmarkQuote> quotes;
+
+  MarketBenchmarkQuote? get latest => quotes.isEmpty ? null : quotes.last;
+
+  double? get minimum => _extreme((a, b) => a < b);
+
+  double? get maximum => _extreme((a, b) => a > b);
+
+  double? _extreme(bool Function(double, double) compare) {
+    double? result;
+
+    for (final quote in quotes) {
+      if (result == null || compare(quote.price, result)) {
+        result = quote.price;
+      }
+    }
+
+    return result;
+  }
+
+  static DateTime _civilDate(Object? value) {
+    if (value is! String) {
+      throw const FormatException('Invalid benchmark quote date');
+    }
+
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:$|T| )')
+        .firstMatch(value);
+
+    if (match == null || DateTime.tryParse(value) == null) {
+      throw const FormatException('Invalid benchmark quote date');
+    }
+
+    final year = int.parse(match[1]!);
+    final month = int.parse(match[2]!);
+    final day = int.parse(match[3]!);
+
+    final date = DateTime.utc(year, month, day);
+
+    if (date.year != year || date.month != month || date.day != day) {
+      throw const FormatException('Invalid benchmark quote date');
+    }
+
+    return date;
+  }
+
+  factory MarketBenchmarkDetail.fromJson(
+    Map<String, dynamic> json, {
+    required String expectedDataSource,
+    required String expectedSymbol,
+  }) {
+    final profile = _object(json['assetProfile']);
+
+    final symbol = profile['symbol'];
+    final dataSource = profile['dataSource'];
+
+    if (symbol != expectedSymbol || dataSource != expectedDataSource) {
+      throw const FormatException('Unexpected benchmark identity');
+    }
+
+    final rawCurrency = profile['currency'];
+
+    if (rawCurrency != null &&
+        (rawCurrency is! String || rawCurrency.trim().isEmpty)) {
+      throw const FormatException('Invalid benchmark currency');
+    }
+
+    final rawQuotes = json['marketData'];
+
+    if (rawQuotes is! List) {
+      throw const FormatException('Invalid benchmark price history');
+    }
+
+    final byDate = <DateTime, double>{};
+
+    for (final entry in rawQuotes) {
+      final item = _object(entry);
+      final date = _civilDate(item['date']);
+      final price = _number(item['marketPrice']);
+
+      if (price == null) {
+        throw const FormatException('Invalid benchmark price');
+      }
+
+      if (byDate.containsKey(date) && byDate[date] != price) {
+        throw const FormatException('Conflicting benchmark quotes');
+      }
+
+      byDate[date] = price;
+    }
+
+    final dates = byDate.keys.toList()..sort();
+    final name = profile['name'];
+
+    return MarketBenchmarkDetail(
+      symbol: expectedSymbol,
+      dataSource: expectedDataSource,
+      name: name is String && name.isNotEmpty ? name : expectedSymbol,
+      currency: rawCurrency as String?,
+      quotes: List.unmodifiable([
+        for (final date in dates)
+          MarketBenchmarkQuote(date: date, price: byDate[date]!),
+      ]),
     );
   }
 }

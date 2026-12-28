@@ -1006,5 +1006,10 @@
   "marketsSource": "출처",
   "marketsStale": "데이터가 최신이 아닐 수 있습니다",
   "marketsUp": "상승",
-  "marketsDown": "하락"
+  "marketsDown": "하락",
+  "marketsRangeOneMonth": "1개월",
+  "marketsRangeThreeMonths": "3개월",
+  "marketsRangeSixMonths": "6개월",
+  "marketsQuotesAccessDenied": "시장 가격에 대한 접근이 거부되었습니다.",
+  "marketsQuotesLoadFailed": "시장 가격을 불러오지 못했습니다. 다시 시도해 주세요."
 }

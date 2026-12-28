@@ -1006,5 +1006,10 @@
   "marketsSource": "Quelle",
   "marketsStale": "Daten möglicherweise veraltet",
   "marketsUp": "Aufwärts",
-  "marketsDown": "Abwärts"
+  "marketsDown": "Abwärts",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Zugriff auf Marktkurse verweigert.",
+  "marketsQuotesLoadFailed": "Marktkurse konnten nicht geladen werden. Erneut versuchen."
 }

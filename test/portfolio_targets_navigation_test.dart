@@ -654,7 +654,9 @@ void main() {
     expect(api.histories, 1);
   });
 
-  testWidgets('NG Goals is last in Portfolio and loads only when selected', (tester) async {
+  testWidgets('NG Goals is last in Portfolio and loads only when selected', (
+    tester,
+  ) async {
     final api = GoalsApi();
 
     await tester.pumpWidget(app(api));
@@ -973,9 +975,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('horizontal swipe from Accounts reaches Goals', (
-    tester,
-  ) async {
+  testWidgets('horizontal swipe from Accounts reaches Goals', (tester) async {
     final api = GoalsApi();
 
     await tester.pumpWidget(app(api));

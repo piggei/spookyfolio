@@ -1006,5 +1006,10 @@
   "marketsSource": "Font",
   "marketsStale": "Les dades poden estar desactualitzades",
   "marketsUp": "Alça",
-  "marketsDown": "Baixa"
+  "marketsDown": "Baixa",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Accés a les cotitzacions denegat.",
+  "marketsQuotesLoadFailed": "No s'han pogut carregar les cotitzacions. Torna-ho a provar."
 }

@@ -5,14 +5,19 @@ when connected to Ghostfolio-NG.
 
 ## Availability and navigation
 
-Goals appears after Allocations in the Dashboard navigation:
+Since version 0.8.0, Goals appears as the final Portfolio
+subsection:
 
-- Overview
-- Invested vs Earned
-- Allocations
-- Goals
+- Holdings
+- Accounts
+- Activity
+- Goals (Ghostfolio-NG only)
 
-Standard Ghostfolio retains its existing three destinations.
+Standard Ghostfolio does not display Goals.
+
+The local NG Goals visibility preference and existing display
+restrictions remain applicable.
+
 Goals data is loaded only when the page is first visited.
 
 ## Configuration
@@ -53,7 +58,7 @@ considered within tolerance.
 
 Goals uses an independent account selector.
 
-The global Dashboard account filter and performance period
+The global account filter and Dashboard performance period
 do not affect the Goals comparison.
 
 Accounts excluded from portfolio analysis are omitted from

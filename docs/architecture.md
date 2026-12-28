@@ -2,7 +2,7 @@
 
 ## Scope
 
-Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.6.0 source, including security hardening, integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals, the NG PnL calendar and application localization.
+Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints. It does not embed the Ghostfolio web UI or calculate financial performance independently of the server. This document describes the Spookyfolio 0.8.0 source, including security hardening, integrated account management, historical balances, NG Cash, verified financial contexts, read-only NG Portfolio Goals, the NG PnL calendar, application localization and interactive market data.
 
 ## Main responsibilities
 
@@ -21,11 +21,11 @@ Spookyfolio is a Flutter client that talks directly to Ghostfolio REST endpoints
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Goals (NG only) |
-| Portfolio | Holdings, Accounts, Activity |
+| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Markets |
+| Portfolio | Holdings, Accounts, Activity, Goals (NG only) |
 | Settings | Preferences, About |
 
-The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard renders three subsections for standard Ghostfolio and five for Ghostfolio-NG, using the same retained navigation mechanism. There is no top TabBar or swipe between main sections.
+The AppBar uses `AppVersionTitle` as its title and a compact `Icons.more_vert` IconButton to open a Material 3 `MenuAnchor`. The menu lists the three main sections, highlights the selected section without a Refresh action. Each section with multiple destinations has a bottom `NavigationBar` with icons and labels. Dashboard normally renders four subsections for standard Ghostfolio and five for Ghostfolio-NG. Destination visibility also depends on display restrictions and local NG navigation preferences. There is no top TabBar or swipe between main sections.
 
 ### Definitions and state
 
@@ -42,7 +42,7 @@ Changing to a different section pushes the previous section onto history, except
 
 The shell's `PopScope` closes an open main menu first. Otherwise, when section history exists, Android Back restores its last entry and that section's latest remembered subsection. Repeated section visits can create repeated history entries; subsection selections are remembered per section rather than copied into each history entry. With no menu or section history, the shell allows the route's normal Back handling.
 
-Holding Detail, Account Detail and transaction details remain separate Navigator routes. Back returns to the retained shell underneath. Holding Detail keeps its Analysis, Asset and Activity tabs; Account Detail keeps Overview, Balances and Activity. Their internal navigation is separate from `_ShellNavigation`.
+Holding Detail, Account Detail, transaction details and benchmark details use separate Navigator routes. Back returns to the retained shell underneath. Holding Detail keeps its Analysis, Asset and Activity tabs; Account Detail keeps Overview, Balances and Activity. Their internal navigation is separate from `_ShellNavigation`.
 
 ## Data lifetime, filtering and Refresh
 
@@ -58,6 +58,7 @@ Pull-to-refresh and mutation callbacks update the relevant data source; there is
 | Allocations | Reload enriched portfolio details; preserve the current account and share compatible details with the shell |
 | PnL (NG only) | Reload the independently verified, unfiltered MAX history and the current Daily NAV monetary interval or calendar percentage request |
 | Goals (NG only) | Reload the verified target profile, eligible account catalog and independently filtered portfolio details; no performance history request |
+| Markets | Reload benchmarks and eligible sentiment data independently of portfolio values and filters |
 | Accounts | Reload the account catalog through its retained page's pull-to-refresh |
 | Activity | Refresh the retained feed using its current filters |
 | Preferences or About | Local preferences/static app information; no remote refresh is needed |
@@ -79,6 +80,11 @@ These are requests made by [lib/portfolio_client.dart](../lib/portfolio_client.d
 | Activity | `GET /api/v1/activities` |
 | Transaction details | `GET /api/v1/activities/:id` |
 | Asset lookup | `GET /api/v1/symbols/lookup` |
+| Market benchmarks | `GET /api/v1/benchmarks` |
+| Benchmark quotations | `GET /api/v1/asset/:dataSource/:symbol` |
+| Market capabilities | `GET /api/v1/info` |
+| Standard market sentiment | `GET /api/v1/market-data/markets?includeHistoricalData=365` |
+| Compatible NG sentiment | `GET /api/v1/market-data/sentiment` |
 | Holding detail | `GET /api/v1/portfolio/holding/:dataSource/:symbol` |
 
 The client uses the `accounts` query parameter for portfolio details, performance and Activity filtering. Holding details are portfolio-wide; the Holdings page disables entry to them when an account filter is active rather than displaying global metrics as account-specific metrics. The Accounts catalog itself is not narrowed by the global account filter.
@@ -215,7 +221,7 @@ PnL is NG-only and portfolio-wide, independent of global range and account filte
 
 ## NG Portfolio Goals
 
-The Goals destination is registered only for Ghostfolio-NG.
+The Goals destination is registered in the Portfolio section only for Ghostfolio-NG, subject to its local visibility preference and existing display restrictions.
 The shell owns its lazy request lifecycle, independent account
 selection and request revisions.
 
@@ -260,3 +266,29 @@ The connection inspection result is bound to the selected address and request
 generation. HTTP remains limited to literal private/loopback IPv4 hosts; this
 is not an encrypted transport or an authenticated server identity. See
 [connection security](connection-security.md) and [native privacy](native-privacy.md).
+
+
+## Markets and benchmark details
+
+The retained Markets page owns independently loaded benchmark
+and sentiment state. Its lifetime does not depend on the
+portfolio snapshot or account selector.
+
+The read-only market service selects the applicable sentiment
+contract using the connected server's capabilities and observed
+permissions. Restricted history is not presented as a failed
+network request.
+
+Benchmark details load authenticated asset history on demand.
+The shared HoldingPriceChart supports a market-only mode
+without average-cost series or portfolio metrics.
+
+Historical range selection and observed price extrema are
+computed locally from the returned quotations. No independent
+financial performance calculation or FX conversion is applied.
+
+Session leases and request revisions prevent obsolete responses
+from replacing current market data.
+
+See [Markets](markets.md) for the applicable API contracts,
+visibility rules and limitations.

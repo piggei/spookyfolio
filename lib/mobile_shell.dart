@@ -1065,10 +1065,13 @@ class _MobileShellState extends State<MobileShell>
                                   const SizedBox(height: 12),
                                   Text(
                                     data == null
-                                        ? PortfolioDisplayFailure.from(snapshot.error)
-                                            .message(AppLocalizations.of(context)!)
+                                        ? PortfolioDisplayFailure.from(
+                                            snapshot.error,
+                                          ).message(
+                                            AppLocalizations.of(context)!,
+                                          )
                                         : AppLocalizations.of(context)!
-                                            .portfolioUpdateFailed,
+                                              .portfolioUpdateFailed,
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 12),
@@ -1160,7 +1163,8 @@ class _MobileShellState extends State<MobileShell>
                                     serverUrl: widget.serverUrl,
                                     jwt: widget.jwt,
                                     isGhostfolioNg: widget.isGhostfolioNg,
-                                    active: _navigation.destination ==
+                                    active:
+                                        _navigation.destination ==
                                         _Destination.markets,
                                     hideSentiment: _navigation.zen,
                                     sessionRevision: _sessionRevision,
@@ -2142,21 +2146,20 @@ class _ShellNavigation {
     }
   }
 
-  List<_Destination> destinationsFor(_Section section) =>
-      switch (section) {
-        _Section.dashboard => [
-          _Destination.overview,
-          if (!zen) _Destination.investedEarned,
-          if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
-          _Destination.allocations,
-          _Destination.markets,
-        ],
-        _Section.portfolio => [
-          ...section.destinations,
-          if (isGhostfolioNg && showTargets) _Destination.goals,
-        ],
-        _Section.settings => section.destinations,
-      };
+  List<_Destination> destinationsFor(_Section section) => switch (section) {
+    _Section.dashboard => [
+      _Destination.overview,
+      if (!zen) _Destination.investedEarned,
+      if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
+      _Destination.allocations,
+      if (!zen) _Destination.markets,
+    ],
+    _Section.portfolio => [
+      ...section.destinations,
+      if (isGhostfolioNg && showTargets) _Destination.goals,
+    ],
+    _Section.settings => section.destinations,
+  };
 
   _Section section = _Section.dashboard;
   final _indices = <_Section, int>{};

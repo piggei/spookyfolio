@@ -186,7 +186,7 @@ void main() {
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(
         bar.destinations.cast<NavigationDestination>().map((d) => d.label),
-        ['Overview', 'Earnings', 'Allocations'],
+        ['Overview', 'Earnings', 'Allocations', 'Markets'],
       );
       await range(tester, 'YTD');
       expect(api.requests.map((r) => r.range), ['max', 'ytd']);

@@ -287,7 +287,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
     expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -557,7 +560,10 @@ void main() {
         find.byKey(const ValueKey('destination-pnl')),
         ng ? findsOneWidget : findsNothing,
       );
-      expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+      expect(
+        find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+        findsNothing,
+      );
 
       await preferences.setZen(true);
       await preferences.setPresentation(false);
@@ -635,7 +641,10 @@ void main() {
     expect(api.histories.last.url.queryParameters['range'], 'ytd');
     expect(tester.widget<ChoiceChip>(ytd).selected, isTrue);
     expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -675,7 +684,10 @@ void main() {
     await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(api.dailyRequests, isEmpty);
     expect(api.percentages, isEmpty);
 
@@ -684,12 +696,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
 
     await tester.pumpWidget(app(api, preferences: localPreferences));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -710,12 +728,17 @@ void main() {
     );
     expect(navigation.selectedIndex, 1);
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(api.dailyRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('locally hidden active Goals returns to Holdings', (tester) async {
+  testWidgets('locally hidden active Goals returns to Holdings', (
+    tester,
+  ) async {
     final preferences = createLocalPreferences();
     final api = PnlApi();
     await tester.pumpWidget(app(api, preferences: preferences));
@@ -736,9 +759,14 @@ void main() {
     await preferences.setShowTargets(true);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('destination-goals')), findsOneWidget);
-    expect(tester.widget<NavigationBar>(
-      find.byKey(const ValueKey('subsections-portfolio')),
-    ).selectedIndex, 0);
+    expect(
+      tester
+          .widget<NavigationBar>(
+            find.byKey(const ValueKey('subsections-portfolio')),
+          )
+          .selectedIndex,
+      0,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -773,7 +801,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsOneWidget,
+    );
 
     await localPreferences.setShowTargets(false);
     await tester.pumpAndSettle();
@@ -789,7 +820,10 @@ void main() {
     await pending;
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
 
     await tester.pumpWidget(
       app(
@@ -802,7 +836,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
     expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -826,7 +863,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsNothing);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsNothing);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsNothing,
+    );
 
     await preferences.setShowPnl(true);
     await tester.pumpAndSettle();
@@ -835,7 +875,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('destination-pnl')), findsOneWidget);
-    expect(find.byKey(const ValueKey('destination-goals'), skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('destination-goals'), skipOffstage: false),
+      findsOneWidget,
+    );
 
     expect(api.requests, hasLength(requestCount));
     expect(api.histories, hasLength(historyCount));
@@ -1163,7 +1206,7 @@ void main() {
         'investedEarned',
         'pnl',
         'allocations',
-        'goals',
+        'markets',
       ]) {
         final destination = find.byKey(ValueKey('destination-$name'));
         final icon = find

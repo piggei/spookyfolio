@@ -1006,5 +1006,10 @@
   "marketsSource": "Kaynak",
   "marketsStale": "Veriler güncel olmayabilir",
   "marketsUp": "Yükseliş",
-  "marketsDown": "Düşüş"
+  "marketsDown": "Düşüş",
+  "marketsRangeOneMonth": "1A",
+  "marketsRangeThreeMonths": "3A",
+  "marketsRangeSixMonths": "6A",
+  "marketsQuotesAccessDenied": "Piyasa fiyatlarına erişim reddedildi.",
+  "marketsQuotesLoadFailed": "Piyasa fiyatları yüklenemedi. Tekrar deneyin."
 }

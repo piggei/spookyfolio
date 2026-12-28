@@ -10,19 +10,20 @@ Dashboard
   Earnings
   PnL (Ghostfolio-NG only)
   Allocations
-  Goals (Ghostfolio-NG only)
+  Markets
 
 Portfolio
   Holdings
   Accounts
   Activity
+  Goals (Ghostfolio-NG only)
 
 Settings
   Preferences
   About
 ```
 
-The AppBar three-dot dropdown selects the main section without a Refresh action. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard has three subsections for standard Ghostfolio and five for Ghostfolio-NG. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
+The AppBar three-dot dropdown selects the main section without a Refresh action. A bottom Material 3 NavigationBar displays the active section's subsections with icons and labels. Dashboard normally has four subsections for standard Ghostfolio and five for Ghostfolio-NG. Markets is excluded in Zen mode, and local preferences and display restrictions may hide NG-specific destinations. Horizontal swipes switch subsections, and Android Back restores previous sections and remembered subsections or returns from detail pages.
 
 The foundations include server connectivity and authentication, shared portfolio data, an interactive return chart, holdings with an allocation chart, account details and balance history, paginated Activity, transaction details, account and temporary asset filters, appearance preferences and About. The Holdings allocation chart remains distinct from the implemented Dashboard Allocations screen. See the [README](../README.md) for the current feature summary and [Architecture](architecture.md) for navigation and state ownership.
 
@@ -48,17 +49,33 @@ Editing and explicitly confirmed deletion from the main feed are implemented and
 | Allocations | Implemented |
 | Earnings (Invested vs Earned) | Implemented |
 | PnL (Ghostfolio-NG only) | Implemented, read-only; Daily NAV device comparison completed; signed release qualification pending |
-| Goals (Ghostfolio-NG only) | Implemented, read-only |
+| Markets | Implemented, read-only; interactive sentiment and benchmark details |
 
-The three standard Dashboard subsections use information and REST capabilities available in **standard Ghostfolio**. Goals and the PnL calendar are separate Ghostfolio-NG extensions. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
+The four standard Dashboard subsections use information and REST capabilities available in **standard Ghostfolio**. Portfolio Goals and the PnL calendar remain separate Ghostfolio-NG extensions. Review the available data and semantics when extending these subsections; this roadmap does not claim that a specific endpoint or required metric already exists. Preserve server-owned financial calculations, currency distinctions and explicit unavailable values.
 
 Further Ghostfolio-NG extensions will be evaluated separately. The existing activity creation integration already supports selected NG-specific capabilities, including tax fields and negative Cash balance confirmation. Additional NG extensions are not a prerequisite for Dashboard Enhancement. Additional subsections must not appear as empty navigation destinations before their functionality is implemented.
+
+## Markets
+
+Version 0.8.0 introduces a dedicated read-only Markets
+dashboard for standard Ghostfolio and Ghostfolio-NG.
+
+It includes permission-aware sentiment data, interactive
+historical observations, benchmark trends and interactive
+instrument price details.
+
+Market data remains independent of portfolio account filters.
+The page is not available in Zen mode.
+
+See [Markets](markets.md).
 
 ## Portfolio Goals
 
 Version 0.4.0 introduces read-only Ghostfolio-NG Goals,
 including target allocation comparisons, drift, tolerance
 and independent account selection.
+
+Version 0.8.0 moves Goals to the final Portfolio subsection, while preserving its local visibility preference.
 
 The development candidate passed 1,464 automated tests.
 The project owner accepted the Android debug implementation

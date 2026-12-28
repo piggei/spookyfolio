@@ -618,12 +618,38 @@ class PortfolioClient {
     await _get(serverUrl, jwt, '/api/v1/benchmarks'),
   );
 
+  Future<MarketBenchmarkDetail> getMarketBenchmarkDetail({
+    required String serverUrl,
+    required String jwt,
+    required String dataSource,
+    required String symbol,
+  }) async {
+    if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(dataSource) ||
+        symbol.trim().isEmpty ||
+        symbol == '.' ||
+        symbol == '..' ||
+        symbol.contains(RegExp(r'[/\\?#\x00-\x1f\x7f%]'))) {
+      throw const FormatException('Invalid benchmark identifier');
+    }
+
+    final json = await _get(
+      serverUrl,
+      jwt,
+      '/api/v1/asset/$dataSource/$symbol',
+    );
+
+    return MarketBenchmarkDetail.fromJson(
+      json,
+      expectedDataSource: dataSource,
+      expectedSymbol: symbol,
+    );
+  }
+
   Future<MarketCapabilities> getMarketCapabilities({
     required String serverUrl,
     required String jwt,
-  }) async => MarketCapabilities.fromJson(
-    await _get(serverUrl, jwt, '/api/v1/info'),
-  );
+  }) async =>
+      MarketCapabilities.fromJson(await _get(serverUrl, jwt, '/api/v1/info'));
 
   Future<MarketSentiment?> getMarketSentiment({
     required String serverUrl,
@@ -638,7 +664,9 @@ class PortfolioClient {
     String category = 'STOCKS',
   }) async => MarketSentiment.parseLegacy(
     await _get(
-      serverUrl, jwt, '/api/v1/market-data/markets',
+      serverUrl,
+      jwt,
+      '/api/v1/market-data/markets',
       queryParameters: {'includeHistoricalData': '365'},
     ),
     category: category,

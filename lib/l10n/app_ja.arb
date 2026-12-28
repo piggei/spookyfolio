@@ -1006,5 +1006,10 @@
   "marketsSource": "出典",
   "marketsStale": "データが古い可能性があります",
   "marketsUp": "上昇",
-  "marketsDown": "下降"
+  "marketsDown": "下降",
+  "marketsRangeOneMonth": "1か月",
+  "marketsRangeThreeMonths": "3か月",
+  "marketsRangeSixMonths": "6か月",
+  "marketsQuotesAccessDenied": "市場価格へのアクセスが拒否されました。",
+  "marketsQuotesLoadFailed": "市場価格を読み込めませんでした。再試行してください。"
 }

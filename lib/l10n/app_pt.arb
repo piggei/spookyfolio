@@ -1006,5 +1006,10 @@
   "marketsSource": "Fonte",
   "marketsStale": "Os dados podem estar desatualizados",
   "marketsUp": "Alta",
-  "marketsDown": "Baixa"
+  "marketsDown": "Baixa",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Acesso às cotações negado.",
+  "marketsQuotesLoadFailed": "Não foi possível carregar as cotações. Tente novamente."
 }

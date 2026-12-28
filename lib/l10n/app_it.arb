@@ -1006,5 +1006,10 @@
   "marketsSource": "Fonte",
   "marketsStale": "I dati potrebbero non essere aggiornati",
   "marketsUp": "Rialzista",
-  "marketsDown": "Ribassista"
+  "marketsDown": "Ribassista",
+  "marketsRangeOneMonth": "1M",
+  "marketsRangeThreeMonths": "3M",
+  "marketsRangeSixMonths": "6M",
+  "marketsQuotesAccessDenied": "Accesso alle quotazioni negato.",
+  "marketsQuotesLoadFailed": "Impossibile caricare le quotazioni. Riprova."
 }
