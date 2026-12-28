@@ -15,10 +15,12 @@ class HoldingPriceChart extends StatefulWidget {
     super.key,
     required this.points,
     required this.currency,
+    this.marketOnly = false,
   });
 
   final List<HoldingPricePoint> points;
-  final String currency;
+  final String? currency;
+  final bool marketOnly;
 
   @override
   State<HoldingPriceChart> createState() => _HoldingPriceChartState();
@@ -30,7 +32,10 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
   @override
   void didUpdateWidget(covariant HoldingPriceChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.points, widget.points)) selectedIndex = null;
+    if (!identical(oldWidget.points, widget.points) ||
+        oldWidget.marketOnly != widget.marketOnly) {
+      selectedIndex = null;
+    }
   }
 
   void selectAt(double dx, double totalWidth, List<HoldingPricePoint> points) {
@@ -55,7 +60,13 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
 
   @override
   Widget build(BuildContext context) {
-    final points = [...widget.points]..sort((a, b) => a.date.compareTo(b.date));
+    final points = [
+      for (final point in widget.points)
+        if (widget.marketOnly)
+          HoldingPricePoint(date: point.date, marketPrice: point.marketPrice)
+        else
+          point,
+    ]..sort((a, b) => a.date.compareTo(b.date));
     final visible = points
         .where((p) => p.marketPrice != null || p.averagePrice != null)
         .toList();
@@ -81,10 +92,11 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
               color: marketColor,
               label: AppLocalizations.of(context)!.holdingMarketPrice,
             ),
-            _Legend(
-              color: costColor,
-              label: AppLocalizations.of(context)!.holdingAverageCost,
-            ),
+            if (!widget.marketOnly)
+              _Legend(
+                color: costColor,
+                label: AppLocalizations.of(context)!.holdingAverageCost,
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -93,11 +105,20 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
             height: 218,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapDown: (event) => selectAt(
-                event.localPosition.dx,
-                constraints.maxWidth,
-                visible,
-              ),
+              onTapDown: widget.marketOnly
+                  ? null
+                  : (event) => selectAt(
+                      event.localPosition.dx,
+                      constraints.maxWidth,
+                      visible,
+                    ),
+              onTapUp: widget.marketOnly
+                  ? (event) => selectAt(
+                      event.localPosition.dx,
+                      constraints.maxWidth,
+                      visible,
+                    )
+                  : null,
               onHorizontalDragStart: (event) => selectAt(
                 event.localPosition.dx,
                 constraints.maxWidth,
@@ -109,8 +130,13 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
                 visible,
               ),
               child: Semantics(
-                label: AppLocalizations.of(context)!.holdingPriceSemantics,
+                label: widget.marketOnly
+                    ? AppLocalizations.of(context)!.holdingMarketPrice
+                    : AppLocalizations.of(context)!.holdingPriceSemantics,
                 child: CustomPaint(
+                  key: widget.marketOnly
+                      ? const ValueKey('market-price-plot')
+                      : null,
                   painter: _PricePainter(
                     format: DisplayFormat.of(context),
                     points: visible,
@@ -134,9 +160,16 @@ class _HoldingPriceChartState extends State<HoldingPriceChart> {
           )
         else
           Text(
-            '${DisplayFormat.of(context).date(selected.date)}  ·  '
-            '${AppLocalizations.of(context)!.holdingSelectedPrices(DisplayFormat.of(context).price(selected.marketPrice, widget.currency), DisplayFormat.of(context).price(selected.averagePrice, widget.currency))}',
-            key: const ValueKey('holding-price-selected'),
+            widget.marketOnly
+                ? '${DisplayFormat.of(context).date(selected.date)}  ·  '
+                      '${DisplayFormat.of(context).price(selected.marketPrice, widget.currency)}'
+                : '${DisplayFormat.of(context).date(selected.date)}  ·  '
+                      '${AppLocalizations.of(context)!.holdingSelectedPrices(DisplayFormat.of(context).price(selected.marketPrice, widget.currency), DisplayFormat.of(context).price(selected.averagePrice, widget.currency))}',
+            key: ValueKey(
+              widget.marketOnly
+                  ? 'market-price-selected'
+                  : 'holding-price-selected',
+            ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium,
           ),

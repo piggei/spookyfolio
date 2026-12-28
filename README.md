@@ -8,7 +8,7 @@ The client connects to Ghostfolio Cloud, self-hosted Ghostfolio and Ghostfolio-N
 
 Activity creation is supported, including explicit save confirmation and backend authorization. Ghostfolio-NG additionally supports the negative Cash balance confirmation flow. Activity editing and explicitly confirmed deletion are supported from the main Activity feed, with session-aware authorization and a refresh after confirmed completion.
 
-> **Status:** source version `0.7.2`, making Ghostfolio-NG mobile navigation preferences independent of server settings while preserving Presentation and Zen behavior. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
+> **Status:** source version `0.8.0`, introducing an interactive Markets dashboard and benchmark details, and moving Ghostfolio-NG Portfolio Goals into the Portfolio section. See [GitHub Releases](https://github.com/piggei/spookyfolio/releases) for published application packages. Signed release qualification is separate from development validation. Spookyfolio remains an early-stage application. The development source has undergone a maintainer-directed security review, not an independent penetration test or certification. See the [security policy](SECURITY.md). Published packages do not automatically include later source fixes.
 
 ## Download and installation
 
@@ -92,6 +92,9 @@ Select any screenshot to view it at full resolution.
 
 - Server selection, connectivity inspection, authentication and securely persisted credentials, including Ghostfolio Cloud signup.
 - Dashboard Overview, Allocations and Invested vs Earned, using server-reported values and a shared performance range.
+- Read-only Markets dashboard for standard Ghostfolio and Ghostfolio-NG, with market benchmarks, distance from all-time highs and 50-day and 200-day trends.
+- Permission-aware Fear & Greed Index with an interactive 365-day historical chart where available.
+- Interactive benchmark price details with 1M, 3M, 6M, 1Y and MAX periods, latest quotations and period-specific price extrema. See [Markets](docs/markets.md).
 - Holdings with an allocation chart and read-only holding details and transactions.
 - Allocation and holdings donut charts use a ten-color palette with circular adjacency-aware color assignment.
 - Accounts overview and account details with Overview, Balances and Activity subsections, plus authorized creation, editing and explicitly confirmed deletion. Accounts with linked activities cannot be deleted.
@@ -128,13 +131,15 @@ The AppBar displays the application version without the build number. The About 
 
 | Main section | Subsections |
 |---|---|
-| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Goals (NG only) |
-| Portfolio | Holdings, Accounts, Activity |
+| Dashboard | Overview, Earnings, PnL (NG only), Allocations, Markets |
+| Portfolio | Holdings, Accounts, Activity, Goals (NG only) |
 | Settings | Preferences, About |
+
+Markets is hidden in Zen mode. Portfolio Goals remains subject to its independent local NG navigation preference and existing display restrictions.
 
 A bottom Material 3 `NavigationBar` shows icons and labels for the active section's subsections. Dashboard, Portfolio and Settings each retain their own subsections. Horizontal swipes switch subsections and keep the bar selection synchronized. Android Back returns from detail pages, closes an open section menu, or restores the previous section with its remembered subsection.
 
-Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, NG Goals adds a fifteenth, and the NG PnL calendar adds a sixteenth. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
+Navigation preserves the selected account, performance range and loaded Activity pages. Pull-to-refresh remains available on the 13 established data views: the three Dashboard views, Holdings, Accounts, Activity, the three Account Detail sections and Holding Analysis, Asset, Activity and Cash. The NG account Cash Movements journal adds a fourteenth refreshable view, NG Goals adds a fifteenth, and the NG PnL calendar adds a sixteenth. Markets adds an independent refreshable destination, without reloading portfolio values. Settings contain local preferences and static app information, without a data-refresh action. Account Overview reloads detail, catalog allocation and financial summary together; Holding Analysis and Asset refresh portfolio position and instrument detail together. Cash refresh does not request market data.
 
 ## Community & Discussions
 
@@ -187,6 +192,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Installation Guide](INSTALLATION.md): Android installation, Obtainium, experimental iOS installation and building from source.
 - [iOS release workflow](docs/ios-release.md): qualification, artifact verification and distribution.
 - [Changelog](CHANGELOG.md): development builds and their validation status.
+- [Release notes for 0.8.0](docs/releases/0.8.0.md): Markets, interactive sentiment and benchmark details.
 - [Release notes for 0.7.2](docs/releases/0.7.2.md): independent local NG navigation preferences.
 - [Release notes for 0.7.1](docs/releases/0.7.1.md): mobile display preferences and configurable NG navigation.
 - [Release notes for 0.7.0](docs/releases/0.7.0.md): PnL charts, improved donut colors and compact financial reviews.
@@ -196,6 +202,7 @@ Spookyfolio uses the configured Ghostfolio server URL and its authentication end
 - [Release notes for 0.5.1](docs/releases/0.5.1.md): version display and Android release infrastructure.
 - [Release notes for 0.5.0](docs/releases/0.5.0.md): application localization, independent regional formatting and connection-screen improvements.
 - [Release notes for 0.4.0](docs/releases/0.4.0.md): Portfolio Goals, navigation improvements and validation.
+- [Markets](docs/markets.md): market data contracts, permissions and interactive historical charts.
 - [Portfolio Goals](docs/portfolio-goals.md): NG target comparison, account selection and limitations.
 - [NG PnL dashboard](docs/portfolio-pnl.md): financial contracts, presentation, scope and qualification requirements.
 - [Release notes for 0.3.0](docs/releases/0.3.0.md): new features, improvements and known limitations.

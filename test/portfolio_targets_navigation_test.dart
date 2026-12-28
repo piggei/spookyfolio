@@ -193,6 +193,15 @@ Future<void> select(
   String name, {
   bool settle = true,
 }) async {
+  final section = ['goals', 'accounts'].contains(name)
+      ? 'portfolio'
+      : 'dashboard';
+  if (find.byKey(ValueKey('subsections-$section')).evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('main-navigation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('section-$section')));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(destination(name));
 
   if (settle) {
@@ -645,7 +654,9 @@ void main() {
     expect(api.histories, 1);
   });
 
-  testWidgets('NG Goals is last and loads only when selected', (tester) async {
+  testWidgets('NG Goals is last in Portfolio and loads only when selected', (
+    tester,
+  ) async {
     final api = GoalsApi();
 
     await tester.pumpWidget(app(api));
@@ -659,7 +670,26 @@ void main() {
       navigation.destinations.cast<NavigationDestination>().map(
         (item) => item.label,
       ),
-      ['Overview', 'Earnings', 'PnL', 'Allocations', 'Goals'],
+      ['Overview', 'Earnings', 'PnL', 'Allocations', 'Markets'],
+    );
+    expect(destination('goals'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('main-navigation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('section-portfolio')));
+    await tester.pumpAndSettle();
+    final portfolio = tester.widget<NavigationBar>(
+      find.byKey(const ValueKey('subsections-portfolio')),
+    );
+    expect(
+      portfolio.destinations.cast<NavigationDestination>().map(
+        (item) => item.key,
+      ),
+      [
+        const ValueKey('destination-holdings'),
+        const ValueKey('destination-activity'),
+        const ValueKey('destination-accounts'),
+        const ValueKey('destination-goals'),
+      ],
     );
 
     expect(api.profiles, 2);
@@ -900,7 +930,7 @@ void main() {
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
 
-    expect(destination('goals'), findsOneWidget);
+    expect(destination('goals'), findsNothing);
     expect(api.catalogs, 0);
 
     await openGoals(tester);
@@ -945,33 +975,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('horizontal swipe from Allocations reaches Goals', (
-    tester,
-  ) async {
+  testWidgets('horizontal swipe from Accounts reaches Goals', (tester) async {
     final api = GoalsApi();
 
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
 
-    await select(tester, 'allocations');
+    await select(tester, 'accounts');
 
     await tester.drag(
-      find.byKey(const ValueKey('dashboard-swipe-pages')),
+      find.byKey(const ValueKey('portfolio-swipe-pages')),
       const Offset(-650, 0),
     );
 
     await tester.pumpAndSettle();
 
     final navigation = tester.widget<NavigationBar>(
-      find.byKey(const ValueKey('subsections-dashboard')),
+      find.byKey(const ValueKey('subsections-portfolio')),
     );
 
-    expect(navigation.selectedIndex, 4);
+    expect(navigation.selectedIndex, 3);
     expect(goalsContent, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('five NG destinations fit a narrow smartphone', (tester) async {
+  testWidgets('Portfolio destinations fit a narrow smartphone', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
 
@@ -983,10 +1011,11 @@ void main() {
     await tester.pumpWidget(app(api));
     await tester.pumpAndSettle();
 
-    expect(destination('goals'), findsOneWidget);
+    expect(destination('goals'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await openGoals(tester);
+    expect(destination('goals'), findsOneWidget);
 
     expect(goalsContent, findsOneWidget);
     expect(tester.takeException(), isNull);

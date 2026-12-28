@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.8.0
+
+### Markets and market insights
+
+- Add a dedicated Markets dashboard for standard Ghostfolio
+  and Ghostfolio-NG.
+- Display market benchmarks, distance from all-time highs,
+  market conditions and 50-day and 200-day trends.
+- Add a permission-aware Fear & Greed Index gauge and
+  an interactive 365-day historical chart.
+- Allow historical observations to be inspected by tapping
+  or dragging without changing the current sentiment gauge.
+- Open individual benchmark details with latest quotations,
+  interactive price charts and period-specific price extrema.
+- Support 1M, 3M, 6M, 1Y and MAX historical periods without
+  additional HTTP requests when changing the selected period.
+- Preserve original instrument currency and currencyless indices.
+- Distinguish missing history, authorization failures and
+  temporary market-data errors.
+
+### Navigation and compatibility
+
+- Move NG Portfolio Goals from Dashboard to Portfolio.
+- Preserve independent local NG navigation preferences.
+- Hide Markets in Zen mode.
+- Respect NG sentiment visibility settings and applicable
+  server permissions.
+- Keep market data independent of account and portfolio filters.
+- Discard superseded market responses after session invalidation.
+- Localize the new interface across all 14 supported languages.
+
+### Development validation
+
+- All 1,788 Flutter tests passed on the integrated candidate.
+- All 77 dedicated market-related tests passed.
+- Static analysis and localization catalog checks passed.
+- All 14 application catalogs contain the same 1,005 message keys.
+- Android debug compilation and maintainer device acceptance passed.
+- The accepted source tree was verified before and after the
+  full regression suite.
+- Application dependencies and native release infrastructure
+  remain unchanged.
+
+Signed Android qualification and experimental iOS qualification
+remain separate release gates.
+
+See the [0.8.0 release notes](docs/releases/0.8.0.md).
+
 ## 0.7.2
 
 ### Independent mobile navigation preferences
