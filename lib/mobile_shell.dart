@@ -2097,25 +2097,32 @@ class _ShellNavigation {
   }
 
   void updateVisibility({required bool showPnl, required bool showTargets}) {
-    final selected = destinationsFor(
-      _Section.dashboard,
-    )[indexFor(_Section.dashboard)];
+    final selected = {
+      for (final section in _Section.values)
+        section: destinationsFor(section)[indexFor(section)],
+    };
     this.showPnl = showPnl;
     this.showTargets = showTargets;
-    final index = destinationsFor(_Section.dashboard).indexOf(selected);
-    _indices[_Section.dashboard] = index < 0 ? 0 : index;
+    for (final section in _Section.values) {
+      final index = destinationsFor(section).indexOf(selected[section]!);
+      _indices[section] = index < 0 ? 0 : index;
+    }
   }
 
   List<_Destination> destinationsFor(_Section section) =>
-      section == _Section.dashboard
-      ? [
+      switch (section) {
+        _Section.dashboard => [
           _Destination.overview,
           if (!zen) _Destination.investedEarned,
           if (isGhostfolioNg && showPnl && !zen) _Destination.pnl,
           _Destination.allocations,
+        ],
+        _Section.portfolio => [
+          ...section.destinations,
           if (isGhostfolioNg && showTargets) _Destination.goals,
-        ]
-      : section.destinations;
+        ],
+        _Section.settings => section.destinations,
+      };
 
   _Section section = _Section.dashboard;
   final _indices = <_Section, int>{};
