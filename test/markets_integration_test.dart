@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:spookyfolio/activity_session_lease.dart';
 import 'package:spookyfolio/app_localization_delegates.dart';
 import 'package:spookyfolio/l10n/generated/app_localizations.dart';
-import 'package:spookyfolio/markets_models.dart';
 import 'package:spookyfolio/markets_page.dart';
 import 'package:spookyfolio/markets_service.dart';
 import 'package:spookyfolio/mobile_shell.dart';
